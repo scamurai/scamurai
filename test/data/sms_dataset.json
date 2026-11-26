@@ -1,0 +1,18 @@
+[
+  {
+    "id": "example-scam-1",
+    "sender": "IsraelPost",
+    "body": "דואר ישראל: החבילה שלך מעוכבת. יש לשלם 3.90 ש\"ח דמי משלוח עד היום: http://il-post-delivery.example/pay",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "made-up example, replace with real data"
+  },
+  {
+    "id": "example-safe-1",
+    "sender": "+972500000001",
+    "body": "היי אמא, נפגשים מחר ב-10 אצלך?",
+    "isContact": true,
+    "expected": "safe",
+    "source": "made-up example, replace with real data"
+  }
+]
