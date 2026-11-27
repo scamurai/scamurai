@@ -1,0 +1,94 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'message_repository.dart';
+
+/// [MessageRepository] on the phone's own SMS store, through the
+/// `safesms/sms` channel (`android/.../sms/SmsChannel.kt`).
+///
+/// Reading needs READ_SMS and writing needs the default SMS role, so until
+/// the setup screen has run, reads return an empty list instead of throwing.
+class AndroidMessageRepository implements MessageRepository {
+  /// Creates the repository. [channel] is for tests.
+  AndroidMessageRepository({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel(channelName) {
+    _channel.setMethodCallHandler(_onNativeCall);
+  }
+
+  /// Name of the platform channel; must match `SmsChannel.NAME` in Kotlin.
+  static const channelName = 'safesms/sms';
+
+  final MethodChannel _channel;
+  final _controller = StreamController<Message>.broadcast();
+
+  @override
+  Future<List<Message>> conversations() => _list('conversations');
+
+  @override
+  Future<List<Message>> messages(String address) =>
+      _list('messages', {'address': address});
+
+  @override
+  Future<void> send(String address, String body) async {
+    final stored = await _call('send', {'address': address, 'body': body});
+    if (stored != null) _controller.add(messageFromMap(stored));
+  }
+
+  @override
+  Future<void> saveIncoming(Message message) async {
+    final args = {
+      'address': message.address,
+      'body': message.body,
+      'timestamp': message.timestamp.millisecondsSinceEpoch,
+    };
+    final stored = await _call('insertIncoming', args);
+    _controller.add(stored == null ? message : messageFromMap(stored));
+  }
+
+  @override
+  Stream<Message> get newMessages => _controller.stream;
+
+  /// Saved contact name for [address], or null.
+  Future<String?> contactName(String address) =>
+      _channel.invokeMethod<String>('contactName', {'address': address});
+
+  Future<Map<Object?, Object?>?> _call(String method, Object? args) =>
+      _channel.invokeMapMethod<Object?, Object?>(method, args);
+
+  Future<List<Message>> _list(String method, [Object? args]) async {
+    try {
+      final rows = await _channel.invokeListMethod<Object?>(method, args);
+      return [
+        for (final row in rows ?? const <Object?>[])
+          messageFromMap(row! as Map<Object?, Object?>),
+      ];
+    } on PlatformException catch (e) {
+      // Usually a missing permission before setup; show an empty inbox.
+      debugPrint('SafeSMS: $method failed: ${e.code} ${e.message}');
+      return [];
+    }
+  }
+
+  /// Native code calls `onMessageStored` when a message was stored outside
+  /// this engine (for example by the background receiver).
+  Future<Object?> _onNativeCall(MethodCall call) async {
+    if (call.method == 'onMessageStored') {
+      _controller.add(messageFromMap(call.arguments as Map<Object?, Object?>));
+    }
+    return null;
+  }
+}
+
+/// Builds a [Message] from the map the Kotlin side sends.
+Message messageFromMap(Map<Object?, Object?> map) => Message(
+  id: map['id']! as String,
+  address: map['address']! as String,
+  body: map['body'] as String? ?? '',
+  timestamp: DateTime.fromMillisecondsSinceEpoch(
+    (map['timestamp']! as num).toInt(),
+  ),
+  isIncoming: map['isIncoming']! as bool,
+  contactName: map['contactName'] as String?,
+);

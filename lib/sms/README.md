@@ -6,8 +6,13 @@
 |---|---|
 | `message_repository.dart` | App-team handshake: `Message`, `MessageRepository` |
 | `fake_message_repository.dart` | In-memory version with Hebrew sample conversations, for building screens |
+| `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
 
-- **A2** writes the real `MessageRepository` on the phone's SMS store.
+The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
+
+- Reading needs `READ_SMS`; writing (sent messages, safe incoming messages) only works once SafeSMS is the **default SMS app**. Until then reads return an empty list.
+- Contact names come from `READ_CONTACTS`; a non-null name is the "Known contact" label.
+- `flutter run --dart-define=FAKE_SMS=true` uses the fake data instead of the phone.
 - **A1** receives SMS (also with the app closed), calls `SmsFilter.decide()`, and passes messages that aren't malicious to `saveIncoming()`.
 
 Tests live in `test/sms/`.
