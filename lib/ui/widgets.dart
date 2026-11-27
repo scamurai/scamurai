@@ -21,7 +21,7 @@ class KnownContactLabel extends StatelessWidget {
         Icon(Icons.verified_user, color: color, size: 22),
         const SizedBox(width: 6),
         Text(
-          Strings.knownContact,
+          Strings.of(context).knownContact,
           style: TextStyle(
             fontSize: kMinTextSize,
             fontWeight: FontWeight.bold,

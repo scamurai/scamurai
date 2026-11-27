@@ -64,6 +64,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Widget _content(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final strings = Strings.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -71,20 +72,20 @@ class _SetupScreenState extends State<SetupScreen> {
         const Icon(Icons.shield, size: 120, color: kPrimaryColor),
         const SizedBox(height: 24),
         Text(
-          Strings.setupTitle,
+          strings.setupTitle,
           style: text.headlineMedium,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
         Text(
-          Strings.setupExplanation,
+          strings.setupExplanation,
           style: text.bodyLarge,
           textAlign: TextAlign.center,
         ),
         if (_refused) ...[
           const SizedBox(height: 16),
           Text(
-            Strings.setupRefused,
+            strings.setupRefused,
             style: text.bodyLarge?.copyWith(
               color: const Color(0xFFB00020),
               fontWeight: FontWeight.bold,
@@ -97,20 +98,20 @@ class _SetupScreenState extends State<SetupScreen> {
           height: 88,
           child: FilledButton(
             onPressed: _busy ? null : _start,
-            child: const Text(
-              Strings.setupButton,
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+            child: Text(
+              strings.setupButton,
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
             ),
           ),
         ),
         if (_refused)
           TextButton(
             onPressed: widget.role.openSettings,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                Strings.setupOpenSettings,
-                style: TextStyle(fontSize: kBodyTextSize),
+                strings.setupOpenSettings,
+                style: const TextStyle(fontSize: kBodyTextSize),
               ),
             ),
           ),
