@@ -7,6 +7,9 @@
 | `message_repository.dart` | App-team handshake: `Message`, `MessageRepository` |
 | `fake_message_repository.dart` | In-memory version with Hebrew sample conversations, for building screens |
 | `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
+| `incoming_sms_handler.dart` | A1: contact lookup → `SmsFilter.decide()` → store + notify, or hide |
+| `hidden_store.dart` | Blocked messages (`blocked_sms.jsonl` in the app's folder); no screen in the MVP |
+| `background.dart` | Runs the handler in the headless engine; `activeFilter` is where the real filter is swapped in on Mon 30 |
 
 The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
 
