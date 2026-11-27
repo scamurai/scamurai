@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import com.safesms.app.contacts.ContactsChannel
 import com.safesms.app.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -13,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var smsChannel: SmsChannel? = null
+    private var contactsChannel: ContactsChannel? = null
     private var roleResult: MethodChannel.Result? = null
     private var permissionResult: MethodChannel.Result? = null
 
@@ -20,6 +22,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         smsChannel = SmsChannel.register(this, messenger)
+        contactsChannel = ContactsChannel(this, messenger)
         // A4: pass-through for the first-run setup screen (lib/setup/default_sms_role.dart).
         MethodChannel(messenger, SETUP_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -38,6 +41,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         smsChannel?.unregister()
         smsChannel = null
+        contactsChannel?.unregister()
+        contactsChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

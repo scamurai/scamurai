@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
@@ -14,10 +15,17 @@ import 'widgets.dart';
 /// stored.
 class InboxScreen extends StatefulWidget {
   /// Creates the inbox on [repository].
-  const InboxScreen({super.key, required this.repository});
+  const InboxScreen({
+    super.key,
+    required this.repository,
+    required this.contacts,
+  });
 
   /// Where messages come from.
   final MessageRepository repository;
+
+  /// Searched on the new-message screen.
+  final ContactsRepository contacts;
 
   @override
   State<InboxScreen> createState() => _InboxScreenState();
@@ -76,7 +84,10 @@ class _InboxScreenState extends State<InboxScreen> {
   Future<void> _compose() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ComposeScreen(repository: widget.repository),
+        builder: (_) => ComposeScreen(
+          repository: widget.repository,
+          contacts: widget.contacts,
+        ),
       ),
     );
     await _load();
