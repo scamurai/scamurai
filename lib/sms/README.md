@@ -9,13 +9,13 @@
 | `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
 | `incoming_sms_handler.dart` | A1: contact lookup → `SmsFilter.decide()` → store + notify, or hide |
 | `hidden_store.dart` | Blocked messages (`blocked_sms.jsonl` in the app's folder); no screen in the MVP |
-| `background.dart` | Runs the handler in the headless engine; `activeFilter` is where the real filter is swapped in on Mon 30 |
+| `background.dart` | Loads the bundled rule filter once and runs the handler in the headless engine |
 
 The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
 
 - Reading needs `READ_SMS`; writing (sent messages, safe incoming messages) only works once SafeSMS is the **default SMS app**. Until then reads return an empty list.
 - Contact names come from `READ_CONTACTS`; a non-null name is the "Known contact" label.
 - `flutter run --dart-define=FAKE_SMS=true` uses the fake data instead of the phone.
-- **A1** receives SMS (also with the app closed), calls `SmsFilter.decide()`, and passes messages that aren't malicious to `saveIncoming()`.
+- **A1** receives SMS (also with the app closed), calls `SmsFilter.decide()`, and passes only `safe` messages to `saveIncoming()`.
 
 Tests live in `test/sms/`.

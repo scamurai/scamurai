@@ -3,16 +3,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../filter/fake_sms_filter.dart';
-import '../filter/sms_filter.dart';
+import '../filter/rules_sms_filter.dart';
 import 'android_message_repository.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
-
-/// The filter every incoming SMS goes through.
-///
-/// TODO(app-team): swap in the Filter team's real SmsFilter on Mon 30 Nov.
-const SmsFilter activeFilter = FakeSmsFilter();
 
 /// Channel to `SmsBackgroundEngine.kt`.
 const _channel = MethodChannel('safesms/background');
@@ -22,6 +16,12 @@ const _channel = MethodChannel('safesms/background');
 /// the verdict's name.
 Future<void> runSmsBackground() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Load assets once per background engine, before declaring it ready.
+  final assets = await Future.wait([
+    rootBundle.loadString(RulesSmsFilter.rulesAsset),
+    rootBundle.loadString(RulesSmsFilter.blocklistAsset),
+  ]);
+  final activeFilter = RulesSmsFilter.fromJson(assets[0], assets[1]);
   final repository = AndroidMessageRepository();
   Future<void> notify(String title, String body) =>
       _channel.invokeMethod<void>('notify', {'title': title, 'body': body});

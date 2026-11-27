@@ -1,0 +1,118 @@
+[
+  {
+    "id": "he-parcel-fee",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["חבילה", "דואר ישראל", "משלוח"],
+      ["מעוכבת", "נעצרה", "לא נמסרה"],
+      ["דמי משלוח", "דמי שחרור", "לשלם"]
+    ]
+  },
+  {
+    "id": "en-parcel-fee",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["parcel", "package", "delivery"],
+      ["held", "on hold", "could not be delivered"],
+      ["delivery fee", "release fee", "redelivery fee"]
+    ]
+  },
+  {
+    "id": "he-account-verification",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["החשבון שלך", "חשבונך", "חשבון הבנק"],
+      ["נחסם", "יושעה", "יושבת", "מושעה"],
+      ["אמת", "לאמת", "אימות"]
+    ]
+  },
+  {
+    "id": "en-account-verification",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["your account", "bank account"],
+      ["suspended", "blocked", "locked"],
+      ["verify", "verification", "confirm your identity"]
+    ]
+  },
+  {
+    "id": "he-payment-update",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["כרטיס האשראי", "פרטי האשראי", "אמצעי התשלום"],
+      ["עדכן", "עדכנו", "לעדכן", "עדכון"],
+      ["למנוע חסימה", "המשך השירות", "ללא דיחוי"]
+    ]
+  },
+  {
+    "id": "en-payment-update",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["card details", "payment details", "payment method"],
+      ["update", "re-enter"],
+      ["avoid suspension", "avoid interruption", "continue using"]
+    ]
+  },
+  {
+    "id": "he-prize-fee",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["זכית", "נבחרת לזכייה"],
+      ["דמי טיפול", "עמלת שחרור", "תשלום קטן"]
+    ]
+  },
+  {
+    "id": "en-prize-fee",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["you won", "you have won", "prize winner"],
+      ["processing fee", "release fee", "small payment"]
+    ]
+  },
+  {
+    "id": "he-tax-refund",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["החזר מס", "רשות המסים"],
+      ["פרטי בנק", "פרטי חשבון", "כרטיס אשראי"],
+      ["הזן", "הזינו", "לעדכן"]
+    ]
+  },
+  {
+    "id": "en-tax-refund",
+    "verdict": "malicious",
+    "requiresLink": true,
+    "allOf": [
+      ["tax refund", "tax authority"],
+      ["bank details", "account details", "credit card"],
+      ["enter", "submit", "update"]
+    ]
+  },
+  {
+    "id": "he-urgent-verification",
+    "verdict": "suspicious",
+    "requiresLink": true,
+    "allOf": [
+      ["פעולה מיידית", "תוך 24 שעות", "הזדמנות אחרונה"],
+      ["אמת את פרטיך", "אמתו את פרטיכם", "אישור פרטי חשבון"]
+    ]
+  },
+  {
+    "id": "en-urgent-verification",
+    "verdict": "suspicious",
+    "requiresLink": true,
+    "allOf": [
+      ["immediate action", "within 24 hours", "last chance"],
+      ["verify your details", "confirm your account details", "verify your account"]
+    ]
+  }
+]
