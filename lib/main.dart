@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'setup/default_sms_role.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
 import 'sms/fake_message_repository.dart';
@@ -16,10 +17,16 @@ const _useFake = bool.fromEnvironment('FAKE_SMS');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final MessageRepository repository = Platform.isAndroid && !_useFake
+  final onPhone = Platform.isAndroid && !_useFake;
+  final MessageRepository repository = onPhone
       ? AndroidMessageRepository()
       : FakeMessageRepository();
-  runApp(SafeSmsApp(repository: repository));
+  runApp(
+    SafeSmsApp(
+      repository: repository,
+      role: onPhone ? const AndroidDefaultSmsRole() : null,
+    ),
+  );
 }
 
 /// Entry point of the headless engine that decides incoming SMS
