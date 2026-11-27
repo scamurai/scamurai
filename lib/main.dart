@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'contacts/contacts_repository.dart';
 import 'setup/default_sms_role.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
@@ -24,6 +25,7 @@ void main() {
   runApp(
     SafeSmsApp(
       repository: repository,
+      contacts: onPhone ? const AndroidContactsRepository() : null,
       role: onPhone ? const AndroidDefaultSmsRole() : null,
     ),
   );

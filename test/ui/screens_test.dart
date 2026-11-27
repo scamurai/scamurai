@@ -117,4 +117,38 @@ void main() {
 
     expect(find.text(Strings.he.numberMissing), findsOneWidget);
   });
+
+  testWidgets('new message: search a name, pick the contact, send', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.he.newMessage));
+    await tester.pumpAndSettle();
+
+    // Everyone is listed before typing.
+    expect(find.text('יונתן'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'רח');
+    await tester.pumpAndSettle();
+    expect(find.text('יונתן'), findsNothing);
+
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'מגיעה עוד שעה');
+    await tester.tap(find.text(Strings.he.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text('רחל'), findsOneWidget);
+    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    expect(find.text('מגיעה עוד שעה'), findsOneWidget);
+  });
+
+  testWidgets('new message: a name with no match says so', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.he.newMessage));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'שושנה');
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.noContactsFound), findsOneWidget);
+  });
 }

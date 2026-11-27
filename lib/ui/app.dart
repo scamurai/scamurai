@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../contacts/contacts_repository.dart';
 import '../setup/default_sms_role.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
@@ -31,12 +32,16 @@ class SafeSmsApp extends StatelessWidget {
   const SafeSmsApp({
     super.key,
     required this.repository,
+    this.contacts,
     this.role,
     this.locale,
   });
 
   /// Where every screen reads messages from.
   final MessageRepository repository;
+
+  /// Searched on the new-message screen; null uses sample contacts.
+  final ContactsRepository? contacts;
 
   /// The default-SMS-app role, or null to skip setup.
   final DefaultSmsRole? role;
@@ -47,6 +52,7 @@ class SafeSmsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = this.role;
+    final contacts = this.contacts ?? FakeContactsRepository();
     return MaterialApp(
       title: 'SafeSMS',
       debugShowCheckedModeBanner: false,
@@ -56,8 +62,8 @@ class SafeSmsApp extends StatelessWidget {
       localeListResolutionCallback: (locales, supported) => pickLocale(locales),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: role == null
-          ? InboxScreen(repository: repository)
-          : HomeGate(role: role, repository: repository),
+          ? InboxScreen(repository: repository, contacts: contacts)
+          : HomeGate(role: role, repository: repository, contacts: contacts),
     );
   }
 }

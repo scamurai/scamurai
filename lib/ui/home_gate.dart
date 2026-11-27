@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../contacts/contacts_repository.dart';
 import '../setup/default_sms_role.dart';
 import '../sms/message_repository.dart';
 import 'inbox_screen.dart';
@@ -10,13 +11,21 @@ import 'setup_screen.dart';
 /// case the user picked another SMS app in the phone's settings.
 class HomeGate extends StatefulWidget {
   /// Creates the gate.
-  const HomeGate({super.key, required this.role, required this.repository});
+  const HomeGate({
+    super.key,
+    required this.role,
+    required this.repository,
+    required this.contacts,
+  });
 
   /// Whether SafeSMS is the default SMS app.
   final DefaultSmsRole role;
 
   /// Passed on to the inbox.
   final MessageRepository repository;
+
+  /// Passed on to the inbox.
+  final ContactsRepository contacts;
 
   @override
   State<HomeGate> createState() => _HomeGateState();
@@ -56,7 +65,10 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
         role: widget.role,
         onDone: () => setState(() => _held = true),
       ),
-      true => InboxScreen(repository: widget.repository),
+      true => InboxScreen(
+        repository: widget.repository,
+        contacts: widget.contacts,
+      ),
     };
   }
 }
