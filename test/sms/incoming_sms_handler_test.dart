@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
+import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
@@ -101,5 +102,63 @@ void main() {
     );
     final blocked = await hidden.all();
     expect(blocked.single.verdict, 'timeout');
+  });
+
+  IncomingSmsHandler realHandler({String? contact}) => IncomingSmsHandler(
+    filter: RulesSmsFilter.fromJson(
+      File(RulesSmsFilter.rulesAsset).readAsStringSync(),
+      File(RulesSmsFilter.blocklistAsset).readAsStringSync(),
+    ),
+    repository: repo,
+    hiddenStore: hidden,
+    lookupContact: (_) async => contact,
+    notify: (title, body) async => notifications.add('$title: $body'),
+  );
+
+  test(
+    'real filter hides malicious and suspicious SMS once without delivery',
+    () async {
+      final before = await storedCount();
+      final real = realHandler();
+      expect(
+        await real.handle(
+          sender: 'Unknown',
+          body: 'https://il-post-delivery.example/pay',
+          timestamp: DateTime(2026, 11, 27),
+        ),
+        Verdict.malicious,
+      );
+      expect(
+        await real.handle(
+          sender: 'Unknown',
+          body:
+              'Immediate action: verify your details https://unlisted.example',
+          timestamp: DateTime(2026, 11, 27),
+        ),
+        Verdict.suspicious,
+      );
+      expect(await storedCount(), before);
+      expect(notifications, isEmpty);
+      expect((await hidden.all()).map((record) => record.verdict), [
+        'malicious',
+        'suspicious',
+      ]);
+    },
+  );
+
+  test('real filter delivers matching text from a saved contact', () async {
+    final before = await storedCount();
+    final body = 'https://il-post-delivery.example/pay';
+    expect(
+      await realHandler(contact: 'מיכל').handle(
+        sender: '+972500000001',
+        body: body,
+        timestamp: DateTime(2026, 11, 27),
+      ),
+      Verdict.safe,
+    );
+    expect(await storedCount(), before + 1);
+    expect(notifications, ['מיכל: $body']);
+    expect(await hidden.all(), isEmpty);
   });
 }

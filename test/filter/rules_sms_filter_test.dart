@@ -1,0 +1,233 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/rules_sms_filter.dart';
+import 'package:safesms/filter/sms_filter.dart';
+
+Sms sms(String body, {bool isContact = false}) => Sms(
+  sender: '+972500000000',
+  body: body,
+  timestamp: DateTime(2026, 11, 27),
+  isContact: isContact,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final rulesJson = File(RulesSmsFilter.rulesAsset).readAsStringSync();
+  final blocklistJson = File(RulesSmsFilter.blocklistAsset).readAsStringSync();
+  final definitions = (jsonDecode(rulesJson) as List)
+      .cast<Map<String, dynamic>>();
+  final examples =
+      (jsonDecode(
+                File('test/data/sprint0_rule_examples.json').readAsStringSync(),
+              )
+              as List)
+          .cast<Map<String, dynamic>>();
+  final filter = RulesSmsFilter.fromJson(rulesJson, blocklistJson);
+
+  test('Sprint 0 has 10–20 rules, each with a synthetic test case', () {
+    expect(definitions.length, inInclusiveRange(10, 20));
+    expect(
+      examples.map((e) => e['ruleId']).toSet(),
+      definitions.map((r) => r['id']).toSet(),
+    );
+    expect(examples.length, definitions.length);
+  });
+
+  for (final definition in definitions) {
+    final example = examples.singleWhere(
+      (e) => e['ruleId'] == definition['id'],
+    );
+    final expected = Verdict.values.byName(definition['verdict'] as String);
+    final isolated = RulesSmsFilter.fromJson(jsonEncode([definition]), '[]');
+
+    test(
+      '${definition['id']}: matches its example and permits its safe case',
+      () {
+        expect(isolated.decide(sms(example['body'] as String)), expected);
+        expect(
+          isolated.decide(sms(example['safeBody'] as String)),
+          Verdict.safe,
+        );
+        expect(
+          filter.decide(sms(example['body'] as String)),
+          isNot(Verdict.safe),
+        );
+        expect(filter.decide(sms(example['safeBody'] as String)), Verdict.safe);
+      },
+    );
+
+    test('${definition['id']}: saved contact always passes', () {
+      expect(
+        filter.decide(sms(example['body'] as String, isContact: true)),
+        Verdict.safe,
+      );
+    });
+  }
+
+  test('bundled JSON loads through the Flutter asset bundle', () async {
+    final bundled = RulesSmsFilter.fromJson(
+      await rootBundle.loadString(RulesSmsFilter.rulesAsset),
+      await rootBundle.loadString(RulesSmsFilter.blocklistAsset),
+    );
+    expect(
+      bundled.decide(sms('שלום https://il-post-delivery.example/pay')),
+      Verdict.malicious,
+    );
+  });
+
+  test('meets classification targets on the available shared examples', () {
+    final rows =
+        jsonDecode(File('test/data/sms_dataset.json').readAsStringSync())
+            as List;
+    var unsafe = 0;
+    var blocked = 0;
+    for (final row in rows.cast<Map<String, dynamic>>()) {
+      final result = filter.decide(
+        Sms(
+          sender: row['sender'] as String,
+          body: row['body'] as String,
+          timestamp: DateTime(2026, 11, 27),
+          isContact: row['isContact'] as bool,
+        ),
+      );
+      if (row['expected'] == 'safe') {
+        expect(result, Verdict.safe, reason: row['id'] as String);
+      } else {
+        unsafe++;
+        if (result != Verdict.safe) blocked++;
+      }
+    }
+    expect(unsafe, greaterThan(0));
+    expect(blocked / unsafe, greaterThanOrEqualTo(0.9));
+  });
+
+  test('saved contacts override even the domain blocklist', () {
+    expect(
+      filter.decide(sms('https://il-post-delivery.example', isContact: true)),
+      Verdict.safe,
+    );
+  });
+
+  test('ordinary unknown links, brands, urgency and OTPs alone pass', () {
+    for (final text in [
+      'https://unlisted.example/news',
+      'דואר ישראל: החבילה הגיעה לסניף',
+      'Urgent: please call me',
+      'קוד האימות שלך הוא 123456. אין למסור אותו לאיש.',
+      'Your bank verification code is 123456. Do not share it.',
+      '',
+    ]) {
+      expect(filter.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
+
+  final tinyRules = jsonEncode([
+    {
+      'id': 'urgent',
+      'verdict': 'suspicious',
+      'requiresLink': true,
+      'allOf': [
+        ['act now'],
+      ],
+    },
+    {
+      'id': 'fee',
+      'verdict': 'malicious',
+      'requiresLink': false,
+      'allOf': [
+        ['pay fee', 'send payment'],
+        ['parcel'],
+      ],
+    },
+  ]);
+
+  test('all groups are required; any alternative in a group may match', () {
+    final simple = RulesSmsFilter.fromJson(tinyRules, '[]');
+    expect(simple.decide(sms('Pay fee')), Verdict.safe);
+    expect(simple.decide(sms('Parcel is here')), Verdict.safe);
+    expect(simple.decide(sms('Parcel: send payment')), Verdict.malicious);
+  });
+
+  test('normalizes case, whitespace and invisible formatting characters', () {
+    final simple = RulesSmsFilter.fromJson(tinyRules, '[]');
+    expect(simple.decide(sms('PARCEL: PA\u200bY\n\tFEE')), Verdict.malicious);
+  });
+
+  test('requiresLink rejects a text-only match', () {
+    final simple = RulesSmsFilter.fromJson(tinyRules, '[]');
+    expect(simple.decide(sms('Act now')), Verdict.safe);
+    expect(
+      simple.decide(sms('Act now https://unlisted.example')),
+      Verdict.suspicious,
+    );
+  });
+
+  test('malicious takes precedence regardless of JSON order', () {
+    final text = sms('Act now, pay fee for parcel https://unlisted.example');
+    final reversed = jsonEncode(
+      (jsonDecode(tinyRules) as List).reversed.toList(),
+    );
+    for (final rules in [tinyRules, reversed]) {
+      expect(
+        RulesSmsFilter.fromJson(rules, '[]').decide(text),
+        Verdict.malicious,
+      );
+    }
+  });
+
+  test('rejects malformed, duplicate or vacuous rules at initialization', () {
+    final valid = (jsonDecode(tinyRules) as List).first as Map;
+    for (final rules in [
+      '{}',
+      '[null]',
+      jsonEncode([valid, valid]),
+      jsonEncode([
+        {...valid, 'allOf': []},
+      ]),
+      jsonEncode([
+        {
+          ...valid,
+          'allOf': [[]],
+        },
+      ]),
+      jsonEncode([
+        {
+          ...valid,
+          'allOf': [
+            [' '],
+          ],
+        },
+      ]),
+      jsonEncode([
+        {...valid, 'verdict': 'safe'},
+      ]),
+      jsonEncode([
+        {...valid, 'requiresLink': 'yes'},
+      ]),
+    ]) {
+      expect(
+        () => RulesSmsFilter.fromJson(rules, '[]'),
+        throwsFormatException,
+        reason: rules,
+      );
+    }
+  });
+
+  test('rejects blocklist entries that contain URL paths or empty labels', () {
+    for (final domains in [
+      '{}',
+      '[null]',
+      '["https://example.com/pay"]',
+      '["example..com"]',
+      '["-example.com"]',
+    ]) {
+      expect(
+        () => RulesSmsFilter.fromJson('[]', domains),
+        throwsFormatException,
+      );
+    }
+  });
+}

@@ -1,0 +1,134 @@
+import 'dart:convert';
+
+import 'link_finder.dart';
+import 'sms_filter.dart';
+
+/// Offline Sprint 0 filter. Parse bundled JSON once before receiving messages;
+/// [decide] then needs no file access, Flutter APIs, or network calls.
+class RulesSmsFilter implements SmsFilter {
+  RulesSmsFilter._(this._rules, this._blockedDomains);
+
+  /// Bundled rule definitions, shared by the app and the evaluation command.
+  static const rulesAsset = 'lib/filter/data/rules.json';
+
+  /// Bundled domains. The initial file contains a synthetic demo domain only.
+  static const blocklistAsset = 'lib/filter/data/blocked_domains.json';
+
+  /// Builds a filter from the two bundled JSON arrays.
+  /// Invalid definitions throw [FormatException] during startup.
+  factory RulesSmsFilter.fromJson(String rulesJson, String blocklistJson) {
+    final definitions = jsonDecode(rulesJson);
+    final domains = jsonDecode(blocklistJson);
+    if (definitions is! List || domains is! List) {
+      throw const FormatException('Rules and blocklist must be JSON arrays');
+    }
+    final ids = <String>{};
+    final rules = <_Rule>[];
+    for (final definition in definitions) {
+      final rule = _Rule.fromJson(definition);
+      if (!ids.add(rule.id)) {
+        throw FormatException('Duplicate rule id: ${rule.id}');
+      }
+      rules.add(rule);
+    }
+    final blockedDomains = <String>{};
+    for (final domain in domains) {
+      if (domain is! String ||
+          !_domainPattern.hasMatch(domain) ||
+          domain.contains('..')) {
+        throw FormatException('Expected a bare domain: $domain');
+      }
+      blockedDomains.add(domain.toLowerCase());
+    }
+    return RulesSmsFilter._(rules, blockedDomains);
+  }
+
+  final List<_Rule> _rules;
+  final Set<String> _blockedDomains;
+
+  @override
+  Verdict decide(Sms sms) {
+    // This precedence is the agreed Sprint 0 requirement, including bad links.
+    if (sms.isContact) return Verdict.safe;
+
+    final hosts = findLinkHosts(sms.body);
+    if (hosts.any((host) => isBlockedHost(host, _blockedDomains))) {
+      return Verdict.malicious;
+    }
+
+    final text = _normalize(sms.body);
+    var verdict = Verdict.safe;
+    for (final rule in _rules) {
+      if (rule.requiresLink && hosts.isEmpty) continue;
+      if (rule.groups.every((group) => group.any(text.contains))) {
+        if (rule.verdict == Verdict.malicious) return Verdict.malicious;
+        verdict = Verdict.suspicious;
+      }
+    }
+    return verdict;
+  }
+}
+
+final _domainPattern = RegExp(
+  r'^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?'
+  r'(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$',
+);
+final _invisibleCharacters = RegExp(
+  r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]',
+);
+final _whitespace = RegExp(r'\s+');
+
+String _normalize(String text) => text
+    .toLowerCase()
+    .replaceAll(_invisibleCharacters, '')
+    .replaceAll(_whitespace, ' ')
+    .trim();
+
+class _Rule {
+  _Rule(this.id, this.verdict, this.requiresLink, this.groups);
+
+  factory _Rule.fromJson(Object? definition) {
+    if (definition is! Map<String, dynamic>) {
+      throw const FormatException('Every rule must be a JSON object');
+    }
+    final id = definition['id'];
+    final verdict = definition['verdict'];
+    final requiresLink = definition['requiresLink'];
+    final allOf = definition['allOf'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        (verdict != 'suspicious' && verdict != 'malicious') ||
+        requiresLink is! bool ||
+        allOf is! List ||
+        allOf.isEmpty) {
+      throw const FormatException(
+        'Rule needs id, verdict, requiresLink, allOf',
+      );
+    }
+    final groups = <List<String>>[];
+    for (final group in allOf) {
+      if (group is! List || group.isEmpty) {
+        throw FormatException('$id: every allOf group needs phrases');
+      }
+      final phrases = <String>[];
+      for (final phrase in group) {
+        if (phrase is! String || _normalize(phrase).isEmpty) {
+          throw FormatException('$id: phrases must be nonempty strings');
+        }
+        phrases.add(_normalize(phrase));
+      }
+      groups.add(phrases);
+    }
+    return _Rule(
+      id,
+      verdict == 'malicious' ? Verdict.malicious : Verdict.suspicious,
+      requiresLink,
+      groups,
+    );
+  }
+
+  final String id;
+  final Verdict verdict;
+  final bool requiresLink;
+  final List<List<String>> groups;
+}

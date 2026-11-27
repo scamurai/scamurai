@@ -1,0 +1,62 @@
+[
+  {
+    "ruleId": "he-parcel-fee",
+    "body": "החבילה שלך מעוכבת. יש לשלם דמי משלוח בקישור https://unlisted.example/pay",
+    "safeBody": "החבילה שלך מוכנה לאיסוף. שעות הפתיחה מופיעות בכתובת https://unlisted.example/hours"
+  },
+  {
+    "ruleId": "en-parcel-fee",
+    "body": "Your package is on hold. Pay the redelivery fee at https://unlisted.example/pay",
+    "safeBody": "Your package is ready for collection. Opening hours: https://unlisted.example/hours"
+  },
+  {
+    "ruleId": "he-account-verification",
+    "body": "חשבונך יושעה. יש לבצע אימות בקישור https://unlisted.example/verify",
+    "safeBody": "קוד האימות לחשבון שלך הוא 123456. אין לשתף אותו עם אף אדם. מידע: https://unlisted.example/security"
+  },
+  {
+    "ruleId": "en-account-verification",
+    "body": "Your account is suspended. Verify your identity at https://unlisted.example/verify",
+    "safeBody": "Your account verification code is 123456. Do not share it. Security information: https://unlisted.example/security"
+  },
+  {
+    "ruleId": "he-payment-update",
+    "body": "עדכנו את פרטי האשראי כדי למנוע חסימה: https://unlisted.example/card",
+    "safeBody": "קבלה עבור התשלום בכרטיס האשראי זמינה בכתובת https://unlisted.example/receipt"
+  },
+  {
+    "ruleId": "en-payment-update",
+    "body": "Update your payment details to avoid interruption: https://unlisted.example/card",
+    "safeBody": "Your receipt for the card payment is available at https://unlisted.example/receipt"
+  },
+  {
+    "ruleId": "he-prize-fee",
+    "body": "זכית בפרס! יש לשלם דמי טיפול בקישור https://unlisted.example/prize",
+    "safeBody": "תוצאות ההגרלה פורסמו. הצפייה אינה כרוכה בתשלום: https://unlisted.example/results"
+  },
+  {
+    "ruleId": "en-prize-fee",
+    "body": "You have won a prize! Pay the processing fee at https://unlisted.example/prize",
+    "safeBody": "The prize draw results are published. Viewing is free: https://unlisted.example/results"
+  },
+  {
+    "ruleId": "he-tax-refund",
+    "body": "מגיע לך החזר מס. הזינו פרטי בנק לקבלתו: https://unlisted.example/refund",
+    "safeBody": "הבקשה שלך להחזר מס התקבלה. ניתן לצפות בסטטוס: https://unlisted.example/status"
+  },
+  {
+    "ruleId": "en-tax-refund",
+    "body": "Your tax refund is ready. Enter your bank details at https://unlisted.example/refund",
+    "safeBody": "Your tax refund request was received. View its status: https://unlisted.example/status"
+  },
+  {
+    "ruleId": "he-urgent-verification",
+    "body": "נדרשת פעולה מיידית! אמת את פרטיך בקישור https://unlisted.example/action",
+    "safeBody": "התור שלך יתקיים תוך 24 שעות. הוראות הגעה: https://unlisted.example/clinic"
+  },
+  {
+    "ruleId": "en-urgent-verification",
+    "body": "Immediate action required! Verify your details at https://unlisted.example/action",
+    "safeBody": "Your appointment is within 24 hours. Directions: https://unlisted.example/clinic"
+  }
+]
