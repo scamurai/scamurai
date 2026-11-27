@@ -158,7 +158,7 @@ class MessageBubble extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                _timeLabel(message.timestamp),
+                _timeLabel(message.timestamp, Strings.of(context)),
                 style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
             ],
@@ -170,8 +170,8 @@ class MessageBubble extends StatelessWidget {
 }
 
 /// `HH:mm` for today, otherwise the day followed by `HH:mm`.
-String _timeLabel(DateTime time) {
-  final day = formatMessageTime(time);
+String _timeLabel(DateTime time, Strings strings) {
+  final day = formatMessageTime(time, yesterday: strings.yesterday);
   final clock = formatClock(time);
   return day == clock ? clock : '$day $clock';
 }
@@ -208,10 +208,10 @@ class _ReplyBoxState extends State<ReplyBox> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              Strings.sendFailed,
-              style: TextStyle(fontSize: kBodyTextSize),
+              Strings.of(context).sendFailed,
+              style: const TextStyle(fontSize: kBodyTextSize),
             ),
           ),
         );
@@ -223,6 +223,7 @@ class _ReplyBoxState extends State<ReplyBox> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
@@ -235,14 +236,14 @@ class _ReplyBoxState extends State<ReplyBox> {
               maxLines: 4,
               textInputAction: TextInputAction.newline,
               style: const TextStyle(fontSize: kBodyTextSize),
-              decoration: const InputDecoration(hintText: Strings.replyHint),
+              decoration: InputDecoration(hintText: strings.replyHint),
             ),
           ),
           const SizedBox(width: 10),
           FilledButton.icon(
             onPressed: _sending ? null : _send,
             icon: const Icon(Icons.send, size: 28),
-            label: const Text(Strings.send),
+            label: Text(strings.send),
           ),
         ],
       ),

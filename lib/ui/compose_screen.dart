@@ -47,8 +47,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text(Strings.newMessage)),
+      appBar: AppBar(title: Text(strings.newMessage)),
       body: SafeArea(
         child: Column(
           children: [
@@ -64,9 +65,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   if (_missingNumber) setState(() => _missingNumber = false);
                 },
                 decoration: InputDecoration(
-                  labelText: Strings.toNumber,
+                  labelText: strings.toNumber,
                   labelStyle: const TextStyle(fontSize: kBodyTextSize),
-                  errorText: _missingNumber ? Strings.numberMissing : null,
+                  errorText: _missingNumber ? strings.numberMissing : null,
                   errorStyle: const TextStyle(fontSize: kMinTextSize),
                 ),
               ),

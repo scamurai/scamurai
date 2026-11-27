@@ -15,7 +15,7 @@ Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
 void main() {
   testWidgets('UI is right-to-left', (tester) async {
     await _pumpApp(tester);
-    final context = tester.element(find.text(Strings.inboxTitle));
+    final context = tester.element(find.text(Strings.he.inboxTitle));
     expect(Directionality.of(context), TextDirection.rtl);
   });
 
@@ -33,7 +33,7 @@ void main() {
   ) async {
     await _pumpApp(tester);
     // Three saved contacts in the fake data: מיכל, יונתן, רחל.
-    expect(find.text(Strings.knownContact), findsNWidgets(3));
+    expect(find.text(Strings.he.knownContact), findsNWidgets(3));
   });
 
   testWidgets('no text on the inbox is smaller than 20', (tester) async {
@@ -55,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('בוקר טוב אמא, איך ישנת?'), findsOneWidget);
     expect(find.text('אל תשכחי לקחת את הכדורים'), findsOneWidget);
-    expect(find.text(Strings.send), findsOneWidget);
+    expect(find.text(Strings.he.send), findsOneWidget);
   });
 
   testWidgets('sending a reply shows it and clears the box', (tester) async {
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'תודה רבה!');
-    await tester.tap(find.text(Strings.send));
+    await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
     expect(find.text('תודה רבה!'), findsOneWidget);
@@ -94,12 +94,12 @@ void main() {
     tester,
   ) async {
     await _pumpApp(tester);
-    await tester.tap(find.text(Strings.newMessage));
+    await tester.tap(find.text(Strings.he.newMessage));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, '050-111 2222');
     await tester.enterText(find.byType(TextField).last, 'היי');
-    await tester.tap(find.text(Strings.send));
+    await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
     expect(find.text('0501112222'), findsOneWidget);
@@ -108,13 +108,13 @@ void main() {
 
   testWidgets('new message without a number asks for one', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.text(Strings.newMessage));
+    await tester.tap(find.text(Strings.he.newMessage));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).last, 'היי');
-    await tester.tap(find.text(Strings.send));
+    await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
-    expect(find.text(Strings.numberMissing), findsOneWidget);
+    expect(find.text(Strings.he.numberMissing), findsOneWidget);
   });
 }

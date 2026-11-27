@@ -4,7 +4,8 @@
 
 - Hebrew, right-to-left, text 20pt or larger, high contrast.
 - Read data only through `MessageRepository` (`lib/sms/`). Use `FakeMessageRepository` until the real one is ready.
-- All Hebrew text lives in `strings.dart`, so wording can change after the senior test.
+- Hebrew or Arabic, following the phone's language (`pickLocale` in `app.dart`); anything else falls back to Hebrew. Both are right-to-left.
+- All text lives in `strings.dart` (`Strings.he`, `Strings.ar`); widgets use `Strings.of(context)`. Add a text to both languages.
 
 | File | Package | What |
 |---|---|---|

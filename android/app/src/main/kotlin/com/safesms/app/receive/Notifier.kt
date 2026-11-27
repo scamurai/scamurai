@@ -7,18 +7,22 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.safesms.app.MainActivity
+import com.safesms.app.R
 
 /** Shows the "new message" notification. Called only for safe messages. */
 object Notifier {
     private const val CHANNEL_ID = "messages"
-    private const val CHANNEL_NAME = "הודעות"
 
     /** Shows [body] from [title]; silently does nothing without permission. */
     fun show(context: Context, title: String, body: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.channel_messages),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ),
             )
         }
         val open = PendingIntent.getActivity(
