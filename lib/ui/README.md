@@ -4,4 +4,16 @@
 
 - Hebrew, right-to-left, text 20pt or larger, high contrast.
 - Read data only through `MessageRepository` (`lib/sms/`). Use `FakeMessageRepository` until the real one is ready.
-- A3: inbox, conversation, reply box. A4: first-run setup screen.
+- Hebrew or Arabic, following the phone's language (`pickLocale` in `app.dart`); anything else falls back to Hebrew. Both are right-to-left.
+- All text lives in `strings.dart` (`Strings.he`, `Strings.ar`); widgets use `Strings.of(context)`. Add a text to both languages.
+
+| File | Package | What |
+|---|---|---|
+| `theme.dart` | A3 | Colours, text sizes (minimum 20), button sizes |
+| `app.dart` | A3 | `SafeSmsApp`: Hebrew locale, RTL, theme |
+| `inbox_screen.dart` | A3 | Conversations, newest first, live updates, "Known contact" label |
+| `conversation_screen.dart` | A3 | Message bubbles and the reply box |
+| `widgets.dart`, `format.dart`, `strings.dart` | A3 | Shared pieces |
+| `setup_screen.dart`, `home_gate.dart` | A4 | First-run screen with one big button; setup until SafeSMS is the default SMS app |
+
+Tests live in `test/ui/` and `test/setup/`.

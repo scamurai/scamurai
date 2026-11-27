@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
@@ -14,10 +15,17 @@ import 'widgets.dart';
 /// stored.
 class InboxScreen extends StatefulWidget {
   /// Creates the inbox on [repository].
-  const InboxScreen({super.key, required this.repository});
+  const InboxScreen({
+    super.key,
+    required this.repository,
+    required this.contacts,
+  });
 
   /// Where messages come from.
   final MessageRepository repository;
+
+  /// Searched on the new-message screen.
+  final ContactsRepository contacts;
 
   @override
   State<InboxScreen> createState() => _InboxScreenState();
@@ -61,13 +69,14 @@ class _InboxScreenState extends State<InboxScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text(Strings.inboxTitle)),
-      body: _body(),
+      appBar: AppBar(title: Text(strings.inboxTitle)),
+      body: _body(strings),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _compose,
         icon: const Icon(Icons.edit, size: 28),
-        label: const Text(Strings.newMessage),
+        label: Text(strings.newMessage),
       ),
     );
   }
@@ -75,19 +84,22 @@ class _InboxScreenState extends State<InboxScreen> {
   Future<void> _compose() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ComposeScreen(repository: widget.repository),
+        builder: (_) => ComposeScreen(
+          repository: widget.repository,
+          contacts: widget.contacts,
+        ),
       ),
     );
     await _load();
   }
 
-  Widget _body() {
+  Widget _body(Strings strings) {
     final conversations = _conversations;
     if (conversations == null) {
       return const Center(child: CircularProgressIndicator());
     }
     if (conversations.isEmpty) {
-      return const Center(child: Text(Strings.inboxEmpty));
+      return Center(child: Text(strings.inboxEmpty));
     }
     return ListView.separated(
       itemCount: conversations.length,
@@ -108,9 +120,10 @@ class _ConversationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
     final preview = latest.isIncoming
         ? latest.body
-        : '${Strings.youPrefix}${latest.body}';
+        : '${strings.youPrefix}${latest.body}';
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -134,7 +147,10 @@ class _ConversationTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        formatMessageTime(latest.timestamp),
+                        formatMessageTime(
+                          latest.timestamp,
+                          yesterday: strings.yesterday,
+                        ),
                         style: const TextStyle(
                           fontSize: kMinTextSize,
                           color: Color(0xFF333333),

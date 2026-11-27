@@ -7,6 +7,6 @@ void main() {
   testWidgets('app starts on the inbox', (tester) async {
     await tester.pumpWidget(SafeSmsApp(repository: FakeMessageRepository()));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.inboxTitle), findsOneWidget);
+    expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
 }
