@@ -1,19 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'sms/fake_message_repository.dart';
+import 'ui/app.dart';
+
+export 'ui/app.dart' show SafeSmsApp;
+
 void main() {
-  runApp(const SafeSmsApp());
-}
-
-/// Root widget. Placeholder until A3 adds the theme and screens.
-class SafeSmsApp extends StatelessWidget {
-  /// Creates the app.
-  const SafeSmsApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'SafeSMS',
-      home: Scaffold(body: Center(child: Text('SafeSMS'))),
-    );
-  }
+  // Fake data until A2's real repository is ready.
+  runApp(SafeSmsApp(repository: FakeMessageRepository()));
 }

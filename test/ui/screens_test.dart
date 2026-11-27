@@ -1,0 +1,120 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/strings.dart';
+
+Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
+  final repo = FakeMessageRepository();
+  await tester.pumpWidget(SafeSmsApp(repository: repo));
+  await tester.pumpAndSettle();
+  return repo;
+}
+
+void main() {
+  testWidgets('UI is right-to-left', (tester) async {
+    await _pumpApp(tester);
+    final context = tester.element(find.text(Strings.inboxTitle));
+    expect(Directionality.of(context), TextDirection.rtl);
+  });
+
+  testWidgets('inbox lists every conversation once', (tester) async {
+    await _pumpApp(tester);
+    expect(find.text('מיכל'), findsOneWidget);
+    expect(find.text('יונתן'), findsOneWidget);
+    expect(find.text('רחל'), findsOneWidget);
+    expect(find.text('Clinic'), findsOneWidget);
+    expect(find.text('+972500000099'), findsOneWidget);
+  });
+
+  testWidgets('known contacts get the label, unknown senders do not', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    // Three saved contacts in the fake data: מיכל, יונתן, רחל.
+    expect(find.text(Strings.knownContact), findsNWidgets(3));
+  });
+
+  testWidgets('no text on the inbox is smaller than 20', (tester) async {
+    await _pumpApp(tester);
+    for (final element in find.byType(Text).evaluate()) {
+      final text = element.widget as Text;
+      final style = DefaultTextStyle.of(element).style.merge(text.style);
+      expect(
+        style.fontSize,
+        greaterThanOrEqualTo(20),
+        reason: '"${text.data}" is too small',
+      );
+    }
+  });
+
+  testWidgets('tapping a conversation opens it', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('מיכל'));
+    await tester.pumpAndSettle();
+    expect(find.text('בוקר טוב אמא, איך ישנת?'), findsOneWidget);
+    expect(find.text('אל תשכחי לקחת את הכדורים'), findsOneWidget);
+    expect(find.text(Strings.send), findsOneWidget);
+  });
+
+  testWidgets('sending a reply shows it and clears the box', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'תודה רבה!');
+    await tester.tap(find.text(Strings.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text('תודה רבה!'), findsOneWidget);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, isEmpty);
+  });
+
+  testWidgets('a new incoming message appears live in the inbox', (
+    tester,
+  ) async {
+    final repo = await _pumpApp(tester);
+    await repo.saveIncoming(
+      Message(
+        id: 'live-1',
+        address: '+972500000123',
+        body: 'שלום מהשכנה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('+972500000123'), findsOneWidget);
+    expect(find.text('שלום מהשכנה'), findsOneWidget);
+  });
+
+  testWidgets('new message: send to a number opens its conversation', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.newMessage));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '050-111 2222');
+    await tester.enterText(find.byType(TextField).last, 'היי');
+    await tester.tap(find.text(Strings.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0501112222'), findsOneWidget);
+    expect(find.text('היי'), findsOneWidget);
+  });
+
+  testWidgets('new message without a number asks for one', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.newMessage));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'היי');
+    await tester.tap(find.text(Strings.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.numberMissing), findsOneWidget);
+  });
+}
