@@ -1,0 +1,93 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/sms/android_message_repository.dart';
+import 'package:safesms/sms/message_repository.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel(AndroidMessageRepository.channelName);
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  final calls = <MethodCall>[];
+
+  Map<String, Object?> row(String id, {bool incoming = true}) => {
+    'id': id,
+    'address': '+972500000001',
+    'body': 'שלום $id',
+    'timestamp': 1764230400000,
+    'isIncoming': incoming,
+    'contactName': 'מיכל',
+  };
+
+  setUp(() {
+    calls.clear();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      final args = call.arguments as Map<Object?, Object?>?;
+      switch (call.method) {
+        case 'conversations':
+          return [row('1')];
+        case 'messages':
+          return [row('1'), row('2', incoming: false)];
+        case 'send':
+          return {...row('3', incoming: false), 'body': args!['body']};
+        case 'insertIncoming':
+          return {...row('4'), 'body': args!['body']};
+      }
+      return null;
+    });
+  });
+
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('reads conversations into Messages', () async {
+    final list = await AndroidMessageRepository().conversations();
+    expect(list, hasLength(1));
+    expect(list.single.id, '1');
+    expect(list.single.contactName, 'מיכל');
+    expect(list.single.isIncoming, isTrue);
+    expect(
+      list.single.timestamp,
+      DateTime.fromMillisecondsSinceEpoch(1764230400000),
+    );
+  });
+
+  test('reads one conversation by address', () async {
+    final list = await AndroidMessageRepository().messages('+972500000001');
+    expect(list.map((m) => m.isIncoming), [true, false]);
+    expect(calls.single.arguments, {'address': '+972500000001'});
+  });
+
+  test('send stores and announces the sent message', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    await repo.send('+972500000001', 'מה נשמע?');
+    final sent = await next;
+    expect(sent.body, 'מה נשמע?');
+    expect(sent.isIncoming, isFalse);
+  });
+
+  test('saveIncoming stores and announces the message', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    await repo.saveIncoming(
+      Message(
+        id: 'tmp',
+        address: '+972500000001',
+        body: 'הגעתי',
+        timestamp: DateTime(2026, 11, 27),
+        isIncoming: true,
+      ),
+    );
+    expect((await next).id, '4');
+    expect(calls.single.method, 'insertIncoming');
+  });
+
+  test('a missing permission gives an empty list, not a crash', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'SecurityException');
+    });
+    expect(await AndroidMessageRepository().conversations(), isEmpty);
+  });
+}
