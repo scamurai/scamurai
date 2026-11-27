@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'sms/android_message_repository.dart';
+import 'sms/background.dart';
 import 'sms/fake_message_repository.dart';
 import 'sms/message_repository.dart';
 import 'ui/app.dart';
@@ -20,3 +21,8 @@ void main() {
       : FakeMessageRepository();
   runApp(SafeSmsApp(repository: repository));
 }
+
+/// Entry point of the headless engine that decides incoming SMS
+/// (`SmsBackgroundEngine.kt` starts it by this name; keep the pragma).
+@pragma('vm:entry-point')
+Future<void> smsBackgroundMain() => runSmsBackground();

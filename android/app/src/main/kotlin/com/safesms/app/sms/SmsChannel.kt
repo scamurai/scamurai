@@ -25,6 +25,23 @@ class SmsChannel private constructor(
 
     init {
         channel.setMethodCallHandler(this)
+        live.add(this)
+    }
+
+    /** Stops this channel, for example when its engine is destroyed. */
+    fun unregister() {
+        channel.setMethodCallHandler(null)
+        live.remove(this)
+    }
+
+    /**
+     * Tells every other engine (usually the open app, when the message was
+     * stored by the background engine) that [message] was stored.
+     */
+    private fun announce(message: Any?) {
+        for (other in live) {
+            if (other !== this) other.channel.invokeMethod("onMessageStored", message)
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -46,7 +63,12 @@ class SmsChannel private constructor(
                     else -> NOT_IMPLEMENTED
                 }
                 main.post {
-                    if (value === NOT_IMPLEMENTED) result.notImplemented() else result.success(value)
+                    if (value === NOT_IMPLEMENTED) {
+                        result.notImplemented()
+                    } else {
+                        result.success(value)
+                        if (call.method == "insertIncoming") announce(value)
+                    }
                 }
             } catch (e: Exception) {
                 main.post { result.error(e.javaClass.simpleName, e.message, null) }
@@ -59,6 +81,9 @@ class SmsChannel private constructor(
         const val NAME = "safesms/sms"
 
         private val NOT_IMPLEMENTED = Any()
+
+        /** Channels of engines that are alive; touched on the main thread only. */
+        private val live = ArrayList<SmsChannel>()
 
         /** One worker thread, so writes happen in order. */
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
