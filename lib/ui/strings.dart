@@ -33,4 +33,22 @@ abstract final class Strings {
 
   /// "Yesterday", for message times.
   static const yesterday = 'אתמול';
+
+  /// Setup screen title.
+  static const setupTitle = 'ברוכים הבאים ל-SafeSMS';
+
+  /// One-sentence explanation on the setup screen.
+  static const setupExplanation =
+      'SafeSMS מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
+      'לחצו על הכפתור ובחרו ב-SafeSMS.';
+
+  /// The one big button.
+  static const setupButton = 'התחילו';
+
+  /// Shown if the user said no in Android's dialog.
+  static const setupRefused =
+      'SafeSMS עדיין לא מגן עליכם. לחצו שוב ובחרו ב-SafeSMS.';
+
+  /// Opens Android's default-apps settings.
+  static const setupOpenSettings = 'פתיחת הגדרות הטלפון';
 }
