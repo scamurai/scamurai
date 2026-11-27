@@ -22,6 +22,15 @@ abstract final class Strings {
   /// Shown when sending fails.
   static const sendFailed = 'ההודעה לא נשלחה. נסו שוב.';
 
+  /// Button on the inbox and title of the new-message screen.
+  static const newMessage = 'הודעה חדשה';
+
+  /// Label of the phone number field.
+  static const toNumber = 'למספר';
+
+  /// Shown when sending without a number.
+  static const numberMissing = 'כתבו מספר טלפון';
+
   /// "Yesterday", for message times.
   static const yesterday = 'אתמול';
 }

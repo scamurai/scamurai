@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
+import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
 import 'strings.dart';
@@ -63,7 +64,21 @@ class _InboxScreenState extends State<InboxScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text(Strings.inboxTitle)),
       body: _body(),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _compose,
+        icon: const Icon(Icons.edit, size: 28),
+        label: const Text(Strings.newMessage),
+      ),
     );
+  }
+
+  Future<void> _compose() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ComposeScreen(repository: widget.repository),
+      ),
+    );
+    await _load();
   }
 
   Widget _body() {

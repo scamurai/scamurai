@@ -75,6 +75,12 @@ ThemeData buildSafeSmsTheme() {
         textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
       ),
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: kPrimaryColor,
+      foregroundColor: Colors.white,
+      extendedTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      extendedSizeConstraints: BoxConstraints(minHeight: 64),
+    ),
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),

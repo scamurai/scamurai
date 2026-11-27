@@ -80,13 +80,41 @@ void main() {
       Message(
         id: 'live-1',
         address: '+972500000123',
-        body: 'הודעה חדשה',
+        body: 'שלום מהשכנה',
         timestamp: DateTime.now(),
         isIncoming: true,
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('+972500000123'), findsOneWidget);
-    expect(find.text('הודעה חדשה'), findsOneWidget);
+    expect(find.text('שלום מהשכנה'), findsOneWidget);
+  });
+
+  testWidgets('new message: send to a number opens its conversation', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.newMessage));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '050-111 2222');
+    await tester.enterText(find.byType(TextField).last, 'היי');
+    await tester.tap(find.text(Strings.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0501112222'), findsOneWidget);
+    expect(find.text('היי'), findsOneWidget);
+  });
+
+  testWidgets('new message without a number asks for one', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text(Strings.newMessage));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'היי');
+    await tester.tap(find.text(Strings.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.numberMissing), findsOneWidget);
   });
 }
