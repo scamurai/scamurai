@@ -10,9 +10,9 @@ import 'dart:io';
 ///   dart tool/device_test.dart send  [--app-closed] [options]
 ///   dart tool/device_test.dart check [options]
 ///
-/// Options: --dataset <path> (default test/data/sms_dataset.json),
-/// --serial <adb serial> (default: the only connected device),
-/// --gap-ms <ms between messages> (default 1500).
+/// Options: `--dataset path` (default `test/data/sms_dataset.json`),
+/// `--serial id` (adb serial; default: the only connected device),
+/// `--gap-ms ms` (pause between messages; default 1500).
 ///
 /// `send` uses `adb emu sms send`, so it works on an emulator only. On a real
 /// phone run `send --manual`: it records the start time and the message list
@@ -83,10 +83,15 @@ class _Options {
 
 /// Runs adb and returns its standard output; throws if adb fails.
 Future<String> _adb(_Options options, List<String> args) async {
-  final result = await Process.run('adb', [
-    if (options.serial != null) ...['-s', options.serial!],
-    ...args,
-  ], stdoutEncoding: utf8, stderrEncoding: utf8);
+  final result = await Process.run(
+    'adb',
+    [
+      if (options.serial != null) ...['-s', options.serial!],
+      ...args,
+    ],
+    stdoutEncoding: utf8,
+    stderrEncoding: utf8,
+  );
   if (result.exitCode != 0) {
     throw ProcessException(
       'adb',
@@ -218,10 +223,7 @@ Future<void> _check(_Options options) async {
 
   // 4. Decision timing from SmsDeliverReceiver's log line.
   final log = await _adb(options, ['logcat', '-d', '-s', 'SafeSMS:I']);
-  final times = _decided
-      .allMatches(log)
-      .map((m) => int.parse(m[2]!))
-      .toList()
+  final times = _decided.allMatches(log).map((m) => int.parse(m[2]!)).toList()
     ..sort();
 
   final rows = <String>[];
