@@ -52,7 +52,11 @@ class SmsStore(private val context: Context) {
         return result
     }
 
-    /** Sends [body] to [address] and stores it in the Sent box. */
+    /**
+     * Stores [body] to [address] in the Outbox, then sends it. When Android
+     * reports the result, [SmsSentReceiver] moves it to Sent or marks it
+     * failed, so a message that never left the phone is not shown as sent.
+     */
     fun send(address: String, body: String): Map<String, Any?> {
         val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(SmsManager::class.java)
@@ -61,7 +65,6 @@ class SmsStore(private val context: Context) {
             SmsManager.getDefault()
         }
         val parts = manager.divideMessage(body)
-        manager.sendMultipartTextMessage(address, null, parts, null, null)
 
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
@@ -70,10 +73,35 @@ class SmsStore(private val context: Context) {
             put(Telephony.Sms.DATE, now)
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.SEEN, 1)
-            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
         }
-        val uri = resolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+        val uri = resolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+        val sentIntents = uri?.let { SmsSentReceiver.intentsFor(context, it, parts.size) }
+        try {
+            manager.sendMultipartTextMessage(address, null, parts, sentIntents, null)
+        } catch (e: Exception) {
+            uri?.let { setType(it, Telephony.Sms.MESSAGE_TYPE_FAILED) }
+            throw e
+        }
         return message(uri, address, body, now, incoming = false)
+    }
+
+    /**
+     * Sets the box of the stored message at [uri] (Sent, Failed, ...) and
+     * returns it as a message map, or null if it is gone. With [onlyIfType],
+     * changes it only while it still has that type.
+     */
+    fun setType(uri: Uri, type: Int, onlyIfType: Int? = null): Map<String, Any?>? {
+        val values = ContentValues().apply { put(Telephony.Sms.TYPE, type) }
+        val (where, args) = if (onlyIfType != null) {
+            "${Telephony.Sms.TYPE} = ?" to arrayOf(onlyIfType.toString())
+        } else {
+            null to null
+        }
+        resolver.update(uri, values, where, args)
+        return resolver.query(uri, PROJECTION, null, null, null)?.use { c ->
+            if (c.moveToFirst()) toMessage(c) else null
+        }
     }
 
     /**
@@ -137,6 +165,7 @@ class SmsStore(private val context: Context) {
             "body" to (c.getString(c.getColumnIndexOrThrow(Telephony.Sms.BODY)) ?: ""),
             "timestamp" to c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE)),
             "isIncoming" to (type == Telephony.Sms.MESSAGE_TYPE_INBOX),
+            "failed" to (type == Telephony.Sms.MESSAGE_TYPE_FAILED),
             "contactName" to contactName(address),
         )
     }
@@ -154,6 +183,7 @@ class SmsStore(private val context: Context) {
         "body" to body,
         "timestamp" to timestamp,
         "isIncoming" to incoming,
+        "failed" to false,
         "contactName" to contactName(address),
     )
 

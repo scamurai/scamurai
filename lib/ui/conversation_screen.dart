@@ -63,7 +63,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
       _load();
       return;
     }
-    if (messages.any((m) => m.id == message.id)) return;
+    final index = messages.indexWhere((m) => m.id == message.id);
+    if (index >= 0) {
+      // A message we already show changed, for example its send failed.
+      setState(() => _messages = [...messages]..[index] = message);
+      return;
+    }
     setState(() => _messages = [...messages, message]);
   }
 
@@ -161,9 +166,49 @@ class MessageBubble extends StatelessWidget {
                 _timeLabel(message.timestamp, Strings.of(context)),
                 style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
+              if (message.failed) ...[
+                const SizedBox(height: 6),
+                _NotSentLabel(text: Strings.of(context).sendFailed),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// White box with dark red text under a sent message that did not go out.
+/// Readable on the blue bubble and does not rely on colour alone.
+class _NotSentLabel extends StatelessWidget {
+  const _NotSentLabel({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error, color: Color(0xFFB00020), size: 24),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: kMinTextSize,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFB00020),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -88,6 +88,14 @@ class SmsChannel private constructor(
         /** One worker thread, so writes happen in order. */
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
 
+        /**
+         * Tells every open engine that a stored message changed (for example,
+         * a sent message failed). Call on the main thread.
+         */
+        fun announceChanged(message: Map<String, Any?>) {
+            for (each in live) each.channel.invokeMethod("onMessageChanged", message)
+        }
+
         /** Registers the channel on [messenger] (one per Flutter engine). */
         fun register(context: Context, messenger: BinaryMessenger): SmsChannel =
             SmsChannel(context, messenger)

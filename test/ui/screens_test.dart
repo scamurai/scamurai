@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/conversation_screen.dart';
+import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
@@ -150,5 +152,35 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'שושנה');
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.noContactsFound), findsOneWidget);
+  });
+  testWidgets('a sent message that fails is marked "not sent" in place', (
+    tester,
+  ) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '+972500000055'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.send('+972500000055', 'אני מאחרת');
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.sendFailed), findsNothing);
+
+    final sent = (await repo.messages('+972500000055')).single;
+    repo.announceChanged(
+      Message(
+        id: sent.id,
+        address: sent.address,
+        body: sent.body,
+        timestamp: sent.timestamp,
+        isIncoming: false,
+        failed: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.sendFailed), findsOneWidget);
   });
 }

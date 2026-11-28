@@ -67,6 +67,10 @@
                 <data android:mimeType="application/vnd.wap.mms-message" />
             </intent-filter>
         </receiver>
+        <!-- A2: Android's "sent / not sent" result for messages we send -->
+        <receiver
+            android:name=".sms.SmsSentReceiver"
+            android:exported="false" />
         <service
             android:name=".receive.HeadlessSmsSendService"
             android:exported="true"

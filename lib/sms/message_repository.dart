@@ -17,6 +17,7 @@ class Message {
     required this.timestamp,
     required this.isIncoming,
     this.contactName,
+    this.failed = false,
   });
 
   /// Unique within the repository.
@@ -37,6 +38,9 @@ class Message {
   /// Saved contact name, or null if [address] is not a saved contact.
   /// Non-null means the "Known contact" trust label (the only one in the MVP).
   final String? contactName;
+
+  /// True for a sent message that Android could not send.
+  final bool failed;
 }
 
 /// Where the screens read messages from and send them through.
@@ -54,6 +58,8 @@ abstract interface class MessageRepository {
   /// Blocked messages never come here; they go to the hidden store.
   Future<void> saveIncoming(Message message);
 
-  /// Every message stored from now on, incoming or sent.
+  /// Every message stored from now on, incoming or sent, and every stored
+  /// message that changed (for example, a sent message that [Message.failed]).
+  /// A changed message keeps its [Message.id].
   Stream<Message> get newMessages;
 }
