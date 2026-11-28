@@ -9,6 +9,7 @@ import 'sms/background.dart';
 import 'sms/fake_message_repository.dart';
 import 'sms/message_repository.dart';
 import 'ui/app.dart';
+import 'ui/notification_taps.dart';
 
 export 'ui/app.dart' show SafeSmsApp;
 
@@ -27,6 +28,7 @@ void main() {
       repository: repository,
       contacts: onPhone ? const AndroidContactsRepository() : null,
       role: onPhone ? const AndroidDefaultSmsRole() : null,
+      notificationTaps: onPhone ? AndroidNotificationTaps() : null,
     ),
   );
 }

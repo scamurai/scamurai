@@ -13,6 +13,7 @@ void main() {
   late FakeMessageRepository repo;
   late HiddenStore hidden;
   late List<String> notifications;
+  late List<String> notifiedAddresses;
   late IncomingSmsHandler handler;
 
   setUp(() async {
@@ -20,13 +21,17 @@ void main() {
     repo = FakeMessageRepository();
     hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
     notifications = [];
+    notifiedAddresses = [];
     handler = IncomingSmsHandler(
       filter: const FakeSmsFilter(),
       repository: repo,
       hiddenStore: hidden,
       lookupContact: (address) async =>
           address == '+972500000001' ? 'מיכל' : null,
-      notify: (title, body) async => notifications.add('$title: $body'),
+      notify: (address, title, body) async {
+        notifications.add('$title: $body');
+        notifiedAddresses.add(address);
+      },
     );
   });
 
@@ -55,6 +60,7 @@ void main() {
     expect(stored.body, 'אני בדרך');
     expect(stored.contactName, 'מיכל');
     expect(notifications, ['מיכל: אני בדרך']);
+    expect(notifiedAddresses, ['+972500000001']);
     expect(await hidden.all(), isEmpty);
   });
 
@@ -85,7 +91,7 @@ void main() {
       repository: repo,
       hiddenStore: hidden,
       lookupContact: (_) async => throw Exception('no permission'),
-      notify: (title, body) async => notifications.add(title),
+      notify: (address, title, body) async => notifications.add(title),
     );
     final verdict = await handler.handle(
       sender: '+972500000077',
@@ -112,7 +118,7 @@ void main() {
     repository: repo,
     hiddenStore: hidden,
     lookupContact: (_) async => contact,
-    notify: (title, body) async => notifications.add('$title: $body'),
+    notify: (address, title, body) async => notifications.add('$title: $body'),
   );
 
   test(

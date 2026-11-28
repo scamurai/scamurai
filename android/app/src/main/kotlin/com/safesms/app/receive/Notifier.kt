@@ -13,8 +13,14 @@ import com.safesms.app.R
 object Notifier {
     private const val CHANNEL_ID = "messages"
 
-    /** Shows [body] from [title]; silently does nothing without permission. */
-    fun show(context: Context, title: String, body: String) {
+    /** Intent extra: the sender whose conversation the tap should open. */
+    const val EXTRA_ADDRESS = "com.safesms.app.ADDRESS"
+
+    /**
+     * Shows [body] from [title]; tapping it opens the conversation with
+     * [address]. Silently does nothing without permission.
+     */
+    fun show(context: Context, address: String, title: String, body: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
@@ -25,10 +31,13 @@ object Notifier {
                 ),
             )
         }
+        // One request code per sender, so each notification keeps its own
+        // address instead of the latest one overwriting it.
         val open = PendingIntent.getActivity(
             context,
-            0,
+            address.hashCode(),
             Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_ADDRESS, address)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

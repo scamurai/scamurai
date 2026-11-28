@@ -5,8 +5,10 @@ import 'message_repository.dart';
 /// Looks up the saved contact name for an address, or null.
 typedef ContactLookup = Future<String?> Function(String address);
 
-/// Shows a "new message" notification.
-typedef Notify = Future<void> Function(String title, String body);
+/// Shows a "new message" notification for a message from [address];
+/// tapping it opens that conversation.
+typedef Notify =
+    Future<void> Function(String address, String title, String body);
 
 /// What happens to every incoming SMS, in Dart:
 ///
@@ -74,7 +76,7 @@ class IncomingSmsHandler {
           contactName: name,
         ),
       );
-      await notify(name ?? sender, body);
+      await notify(sender, name ?? sender, body);
     } else {
       await hiddenStore.add(
         BlockedSms(
