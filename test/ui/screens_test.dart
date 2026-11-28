@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/conversation_screen.dart';
+import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
@@ -150,5 +152,27 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'שושנה');
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.noContactsFound), findsOneWidget);
+  });
+  testWidgets('an open conversation shows a new message live even when the '
+      'number is written +972 instead of 05', (tester) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '0501234567'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.saveIncoming(
+      Message(
+        id: 'intl-1',
+        address: '+972501234567',
+        body: 'הגעתי הביתה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי הביתה'), findsOneWidget);
   });
 }
