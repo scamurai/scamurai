@@ -153,6 +153,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.noContactsFound), findsOneWidget);
   });
+  testWidgets('an open conversation shows a new message live even when the '
+      'number is written +972 instead of 05', (tester) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '0501234567'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.saveIncoming(
+      Message(
+        id: 'intl-1',
+        address: '+972501234567',
+        body: 'הגעתי הביתה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי הביתה'), findsOneWidget);
+  });
   testWidgets('a sent message that fails is marked "not sent" in place', (
     tester,
   ) async {

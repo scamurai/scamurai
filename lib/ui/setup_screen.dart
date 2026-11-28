@@ -27,10 +27,21 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Future<void> _start() async {
     setState(() => _busy = true);
-    final granted = await widget.role.request();
+    var granted = false;
+    try {
+      granted = await widget.role.request();
+    } on Object catch (e) {
+      // Treat an error like a "no": the button comes back with the
+      // explanation and the settings link, instead of staying greyed out.
+      debugPrint('SafeSMS: asking for the SMS role failed: $e');
+    }
     if (granted) {
-      // Refusing these still leaves a working app (no names, no sound).
-      await widget.role.requestPermissions();
+      try {
+        // Refusing these still leaves a working app (no names, no sound).
+        await widget.role.requestPermissions();
+      } on Object catch (e) {
+        debugPrint('SafeSMS: asking for permissions failed: $e');
+      }
       widget.onDone();
       return;
     }
