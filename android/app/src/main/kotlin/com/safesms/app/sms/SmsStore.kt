@@ -90,7 +90,11 @@ class SmsStore(private val context: Context) {
             put(Telephony.Sms.SEEN, 0)
             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
         }
+        // A null uri means the store refused it (for example, SafeSMS is not
+        // the default SMS app). Throw so Dart can retry and keep the message
+        // instead of believing it was saved.
         val uri = resolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
+            ?: throw IllegalStateException("The SMS store did not save the message")
         return message(uri, address, body, timestamp, incoming = true)
     }
 
