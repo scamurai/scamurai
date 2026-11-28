@@ -15,9 +15,11 @@ class Strings {
     required this.replyHint,
     required this.send,
     required this.sendFailed,
+    required this.notSent,
+    required this.tryAgain,
     required this.newMessage,
     required this.toNumber,
-    required this.numberMissing,
+    required this.writeTo,
     required this.noContactsFound,
     required this.yesterday,
     required this.setupTitle,
@@ -36,9 +38,11 @@ class Strings {
     replyHint: 'כתבו הודעה…',
     send: 'שלח',
     sendFailed: 'ההודעה לא נשלחה. נסו שוב.',
+    notSent: 'לא נשלחה',
+    tryAgain: 'שלחו שוב',
     newMessage: 'הודעה חדשה',
     toNumber: 'אל: שם או מספר',
-    numberMissing: 'בחרו איש קשר או כתבו מספר טלפון',
+    writeTo: 'כתיבה למספר',
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
     setupTitle: 'ברוכים הבאים ל-SafeSMS',
@@ -59,9 +63,11 @@ class Strings {
     replyHint: 'اكتب رسالة…',
     send: 'إرسال',
     sendFailed: 'لم تُرسل الرسالة. حاول مرة أخرى.',
+    notSent: 'لم تُرسل',
+    tryAgain: 'أعد الإرسال',
     newMessage: 'رسالة جديدة',
     toNumber: 'إلى: اسم أو رقم',
-    numberMissing: 'اختر جهة اتصال أو اكتب رقم هاتف',
+    writeTo: 'اكتب إلى الرقم',
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
     setupTitle: 'مرحبًا بك في SafeSMS',
@@ -102,14 +108,20 @@ class Strings {
   /// Shown when sending fails.
   final String sendFailed;
 
+  /// Under a sent message that did not go out.
+  final String notSent;
+
+  /// Button that sends a failed message again.
+  final String tryAgain;
+
   /// Button on the inbox and title of the new-message screen.
   final String newMessage;
 
   /// Label of the recipient field (search by name, or type a number).
   final String toNumber;
 
-  /// Shown when sending without a recipient.
-  final String numberMissing;
+  /// Row on the new-message screen that opens the chat with a typed number.
+  final String writeTo;
 
   /// Shown when a name search finds no contact.
   final String noContactsFound;

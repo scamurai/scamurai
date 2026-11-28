@@ -27,12 +27,25 @@ class AndroidMessageRepository implements MessageRepository {
   Future<List<Message>> conversations() => _list('conversations');
 
   @override
-  Future<List<Message>> messages(String address) =>
-      _list('messages', {'address': address});
+  Future<List<Message>> messages(
+    String address, {
+    DateTime? before,
+    int limit = messagePageSize,
+  }) => _list('messages', {
+    'address': address,
+    'before': before?.millisecondsSinceEpoch,
+    'limit': limit,
+  });
 
   @override
   Future<void> send(String address, String body) async {
     final stored = await _call('send', {'address': address, 'body': body});
+    if (stored != null) _controller.add(messageFromMap(stored));
+  }
+
+  @override
+  Future<void> resend(Message message) async {
+    final stored = await _call('resend', {'id': message.id});
     if (stored != null) _controller.add(messageFromMap(stored));
   }
 
@@ -79,9 +92,10 @@ class AndroidMessageRepository implements MessageRepository {
   }
 
   /// Native code calls `onMessageStored` when a message was stored outside
-  /// this engine (for example by the background receiver).
+  /// this engine (for example by the background receiver), and
+  /// `onMessageChanged` when a stored message changed (a send failed).
   Future<Object?> _onNativeCall(MethodCall call) async {
-    if (call.method == 'onMessageStored') {
+    if (call.method == 'onMessageStored' || call.method == 'onMessageChanged') {
       _controller.add(messageFromMap(call.arguments as Map<Object?, Object?>));
     }
     return null;
@@ -98,4 +112,5 @@ Message messageFromMap(Map<Object?, Object?> map) => Message(
   ),
   isIncoming: map['isIncoming']! as bool,
   contactName: map['contactName'] as String?,
+  failed: map['failed'] as bool? ?? false,
 );

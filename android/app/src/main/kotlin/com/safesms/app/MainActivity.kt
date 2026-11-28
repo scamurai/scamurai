@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import com.safesms.app.contacts.ContactsChannel
 import com.safesms.app.receive.Notifier
+import com.safesms.app.receive.SmsBackgroundEngine
 import com.safesms.app.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -45,6 +46,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         smsChannel = SmsChannel.register(this, messenger)
+        // Start the SMS engine shortly after the app opens (not during the
+        // first frame), so an SMS that arrives while the app is open does not
+        // freeze the screen while Flutter starts a second engine.
+        window.decorView.postDelayed({
+            if (isDefaultSmsApp()) SmsBackgroundEngine.warmUp(this)
+        }, WARM_UP_DELAY_MS)
         contactsChannel = ContactsChannel(this, messenger)
         // Opening the conversation of a tapped notification (lib/ui/notification_taps.dart).
         openChannel = MethodChannel(messenger, OPEN_CHANNEL).apply {
@@ -151,5 +158,6 @@ class MainActivity : FlutterActivity() {
         const val OPEN_CHANNEL = "safesms/open"
         const val REQUEST_ROLE = 4201
         const val REQUEST_PERMISSIONS = 4202
+        const val WARM_UP_DELAY_MS = 1_500L
     }
 }

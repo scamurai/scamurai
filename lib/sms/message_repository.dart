@@ -17,6 +17,7 @@ class Message {
     required this.timestamp,
     required this.isIncoming,
     this.contactName,
+    this.failed = false,
   });
 
   /// Unique within the repository.
@@ -37,18 +38,35 @@ class Message {
   /// Saved contact name, or null if [address] is not a saved contact.
   /// Non-null means the "Known contact" trust label (the only one in the MVP).
   final String? contactName;
+
+  /// True for a sent message that Android could not send.
+  final bool failed;
 }
+
+/// How many messages one page of a conversation holds.
+const messagePageSize = 100;
 
 /// Where the screens read messages from and send them through.
 abstract interface class MessageRepository {
   /// The latest message of every conversation, newest first.
   Future<List<Message>> conversations();
 
-  /// Every message with [address], oldest first.
-  Future<List<Message>> messages(String address);
+  /// The newest [limit] messages with [address] (only those older than
+  /// [before], when given), oldest first. Screens load one page when a
+  /// conversation opens and older pages as the user scrolls up, so a long
+  /// history does not make opening slow.
+  Future<List<Message>> messages(
+    String address, {
+    DateTime? before,
+    int limit = messagePageSize,
+  });
 
   /// Sends [body] to [address] and stores it as sent.
   Future<void> send(String address, String body);
+
+  /// Sends a [Message.failed] message again, keeping it as the same message
+  /// (no copy). Its new state arrives on [newMessages] with the same id.
+  Future<void> resend(Message message);
 
   /// Stores a received message the filter judged [Verdict.safe] (called by A1).
   /// Blocked messages never come here; they go to the hidden store.
@@ -58,6 +76,8 @@ abstract interface class MessageRepository {
   /// contact. Matches the number however it is written (+972 or 05).
   Future<String?> contactName(String address);
 
-  /// Every message stored from now on, incoming or sent.
+  /// Every message stored from now on, incoming or sent, and every stored
+  /// message that changed (for example, a sent message that [Message.failed]).
+  /// A changed message keeps its [Message.id].
   Stream<Message> get newMessages;
 }

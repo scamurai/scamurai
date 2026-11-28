@@ -51,7 +51,7 @@ class _InboxScreenState extends State<InboxScreen> {
         if (address != null) _openAddress(address);
       });
     }
-    _subscription = widget.repository.newMessages.listen((_) => _load());
+    _subscription = widget.repository.newMessages.listen(_onNewMessage);
     _load();
   }
 
@@ -60,6 +60,35 @@ class _InboxScreenState extends State<InboxScreen> {
     _subscription?.cancel();
     _tapSubscription?.cancel();
     super.dispose();
+  }
+
+  /// Moves the conversation of [message] to the top with it as the preview,
+  /// without reading the whole SMS store again (that made the open chat
+  /// stutter on every new message). Unknown senders still reload.
+  void _onNewMessage(Message message) {
+    final conversations = _conversations;
+    final index =
+        conversations?.indexWhere((c) => c.address == message.address) ?? -1;
+    if (conversations == null || index < 0) {
+      _load();
+      return;
+    }
+    final previous = conversations[index];
+    final updated = Message(
+      id: message.id,
+      address: message.address,
+      body: message.body,
+      timestamp: message.timestamp,
+      isIncoming: message.isIncoming,
+      contactName: message.contactName ?? previous.contactName,
+    );
+    setState(() {
+      _conversations = [
+        updated,
+        for (var i = 0; i < conversations.length; i++)
+          if (i != index) conversations[i],
+      ];
+    });
   }
 
   Future<void> _load() async {

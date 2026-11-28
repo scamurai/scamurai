@@ -7,6 +7,7 @@ import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/incoming_sms_handler.dart';
+import 'package:safesms/sms/message_repository.dart';
 
 void main() {
   late Directory dir;
@@ -167,4 +168,79 @@ void main() {
     expect(notifications, ['מיכל: $body']);
     expect(await hidden.all(), isEmpty);
   });
+
+  test('a safe SMS whose first save fails is saved on retry', () async {
+    final flaky = _FailingSaves(failures: 1);
+    handler = IncomingSmsHandler(
+      filter: const FakeSmsFilter(),
+      repository: flaky,
+      hiddenStore: hidden,
+      lookupContact: (_) async => null,
+      notify: (address, title, body) async => notifications.add(body),
+    );
+    final verdict = await handler.handle(
+      sender: '+972500000088',
+      body: 'נסיון שני',
+      timestamp: DateTime(2026, 11, 27),
+    );
+    expect(verdict, Verdict.safe);
+    expect(flaky.attempts, 2);
+    expect((await flaky.messages('+972500000088')).single.body, 'נסיון שני');
+    expect(notifications, ['נסיון שני']);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a safe SMS the store keeps refusing is notified and kept, '
+      'not reported as an error', () async {
+    handler = IncomingSmsHandler(
+      filter: const FakeSmsFilter(),
+      repository: _FailingSaves(failures: 99),
+      hiddenStore: hidden,
+      lookupContact: (_) async => null,
+      notify: (address, title, body) async => notifications.add(body),
+    );
+    final verdict = await handler.handle(
+      sender: '+972500000089',
+      body: 'חשוב',
+      timestamp: DateTime(2026, 11, 27),
+    );
+    expect(verdict, Verdict.safe);
+    expect(notifications, ['חשוב']);
+    final kept = await hidden.all();
+    expect(kept.single.verdict, saveFailedVerdict);
+    expect(kept.single.body, 'חשוב');
+  });
+
+  test('a failing notification does not hide a stored safe SMS', () async {
+    handler = IncomingSmsHandler(
+      filter: const FakeSmsFilter(),
+      repository: repo,
+      hiddenStore: hidden,
+      lookupContact: (_) async => null,
+      notify: (address, title, body) async => throw Exception('no permission'),
+    );
+    final verdict = await handler.handle(
+      sender: '+972500000090',
+      body: 'בלי התראה',
+      timestamp: DateTime(2026, 11, 27),
+    );
+    expect(verdict, Verdict.safe);
+    expect((await repo.messages('+972500000090')).single.body, 'בלי התראה');
+    expect(await hidden.all(), isEmpty);
+  });
+}
+
+/// Fails the first [failures] saves, then stores like the fake repository.
+class _FailingSaves extends FakeMessageRepository {
+  _FailingSaves({required this.failures});
+
+  final int failures;
+  int attempts = 0;
+
+  @override
+  Future<void> saveIncoming(Message message) async {
+    attempts++;
+    if (attempts <= failures) throw Exception('store refused');
+    await super.saveIncoming(message);
+  }
 }

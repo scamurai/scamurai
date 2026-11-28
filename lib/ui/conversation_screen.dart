@@ -46,11 +46,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
 
+  /// True while there may be older messages than the ones loaded.
+  bool _hasOlder = false;
+  bool _loadingOlder = false;
+
   @override
   void initState() {
     super.initState();
     _subscription = widget.repository.newMessages
-        .where((m) => m.address == widget.address)
+        .where((m) => sameAddress(m.address, widget.address))
         .listen(_add);
     _load();
     widget.onSeen?.call(widget.address);
@@ -63,11 +67,42 @@ class _ConversationScreenState extends State<ConversationScreen> {
     super.dispose();
   }
 
+  /// Loads the newest page only, so a long history opens fast.
   Future<void> _load() async {
     final messages = await widget.repository.messages(widget.address);
     if (!mounted) return;
     if (_contactName == null) _findContactName(messages);
-    setState(() => _messages = messages);
+    setState(() {
+      _messages = messages;
+      _hasOlder = messages.length >= messagePageSize;
+    });
+  }
+
+  /// Loads the page before the oldest message shown (user scrolled up).
+  Future<void> _loadOlder() async {
+    final messages = _messages;
+    if (messages == null || messages.isEmpty || !_hasOlder || _loadingOlder) {
+      return;
+    }
+    setState(() => _loadingOlder = true);
+    final older = await widget.repository.messages(
+      widget.address,
+      before: messages.first.timestamp,
+    );
+    if (!mounted) return;
+    final shown = {for (final m in messages) m.id};
+    setState(() {
+      _messages = [...older.where((m) => !shown.contains(m.id)), ...messages];
+      _hasOlder = older.length >= messagePageSize;
+      _loadingOlder = false;
+    });
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    // The list is reversed, so the end of the scroll is the oldest message.
+    final position = notification.metrics;
+    if (position.pixels >= position.maxScrollExtent - 400) _loadOlder();
+    return false;
   }
 
   Future<void> _findContactName(List<Message> messages) async {
@@ -88,7 +123,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
       _load();
       return;
     }
-    if (messages.any((m) => m.id == message.id)) return;
+    final index = messages.indexWhere((m) => m.id == message.id);
+    if (index >= 0) {
+      // A message we already show changed, for example its send failed or
+      // it was sent again (new time, so it moves to the bottom).
+      setState(() {
+        _messages = [...messages]
+          ..[index] = message
+          ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      });
+      return;
+    }
     setState(() => _messages = [...messages, message]);
   }
 
@@ -129,13 +174,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     // Reversed so the newest message sits just above the reply box and the
-    // list opens scrolled to the bottom.
-    return ListView.builder(
-      reverse: true,
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      itemCount: messages.length,
-      itemBuilder: (context, index) =>
-          MessageBubble(message: messages[messages.length - 1 - index]),
+    // list opens scrolled to the bottom. One extra row at the top shows
+    // progress while an older page loads.
+    final extra = _hasOlder ? 1 : 0;
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        itemCount: messages.length + extra,
+        itemBuilder: (context, index) {
+          if (index == messages.length) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return MessageBubble(
+            message: messages[messages.length - 1 - index],
+            onRetry: widget.repository.resend,
+          );
+        },
+      ),
     );
   }
 }
@@ -144,10 +204,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
   /// Creates a bubble for [message].
-  const MessageBubble({super.key, required this.message});
+  const MessageBubble({super.key, required this.message, this.onRetry});
 
   /// The message to show.
   final Message message;
+
+  /// Sends a [Message.failed] message again; null hides the button.
+  final Future<void> Function(Message message)? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +235,9 @@ class MessageBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText(
+              // Plain text: selectable text opened a copy / share menu on a
+              // long press, which confused seniors and cost time to build.
+              Text(
                 message.body,
                 style: TextStyle(
                   fontSize: kBodyTextSize,
@@ -185,9 +250,96 @@ class MessageBubble extends StatelessWidget {
                 _timeLabel(message.timestamp, Strings.of(context)),
                 style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
+              if (message.failed) ...[
+                const SizedBox(height: 6),
+                _NotSent(message: message, onRetry: onRetry),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// White box under a sent message that did not go out: "not sent" in dark
+/// red (with an icon, so it does not rely on colour alone) and a large
+/// "send again" button that resends the same message.
+class _NotSent extends StatefulWidget {
+  const _NotSent({required this.message, required this.onRetry});
+
+  final Message message;
+  final Future<void> Function(Message message)? onRetry;
+
+  @override
+  State<_NotSent> createState() => _NotSentState();
+}
+
+class _NotSentState extends State<_NotSent> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    final onRetry = widget.onRetry;
+    if (onRetry == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await onRetry(widget.message);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              Strings.of(context).sendFailed,
+              style: const TextStyle(fontSize: kBodyTextSize),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFB00020);
+    final strings = Strings.of(context);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error, color: red, size: 24),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  strings.notSent,
+                  style: const TextStyle(
+                    fontSize: kMinTextSize,
+                    fontWeight: FontWeight.bold,
+                    color: red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (widget.onRetry != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy ? null : _retry,
+              icon: const Icon(Icons.refresh, size: 28),
+              label: Text(strings.tryAgain),
+            ),
+          ],
+        ],
       ),
     );
   }

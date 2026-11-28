@@ -63,6 +63,20 @@ object SmsBackgroundEngine {
         if (ready) send(sms, finish) else pending.add(sms to finish)
     }
 
+    /**
+     * Starts the engine ahead of time, so the first SMS does not pay for
+     * starting Flutter. Creating an engine has to happen on the main thread,
+     * so when this happened on SMS arrival with the app open, the screen
+     * froze for that time. Safe to call more than once.
+     */
+    fun warmUp(context: Context) {
+        try {
+            start(context.applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not warm up the background engine", e)
+        }
+    }
+
     private fun start(app: Context) {
         if (engine != null) return
         val loader = FlutterInjector.instance().flutterLoader()

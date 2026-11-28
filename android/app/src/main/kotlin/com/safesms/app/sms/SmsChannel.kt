@@ -3,6 +3,8 @@ package com.safesms.app.sms
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -46,14 +48,20 @@ class SmsChannel private constructor(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         io.execute {
+            val started = SystemClock.elapsedRealtime()
             try {
                 val value: Any? = when (call.method) {
                     "conversations" -> store.conversations()
-                    "messages" -> store.messages(call.argument<String>("address")!!)
+                    "messages" -> store.messages(
+                        call.argument<String>("address")!!,
+                        before = call.argument<Number>("before")?.toLong(),
+                        limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
+                    )
                     "send" -> store.send(
                         call.argument<String>("address")!!,
                         call.argument<String>("body")!!,
                     )
+                    "resend" -> store.resend(call.argument<String>("id")!!)
                     "insertIncoming" -> store.insertIncoming(
                         call.argument<String>("address")!!,
                         call.argument<String>("body")!!,
@@ -62,6 +70,7 @@ class SmsChannel private constructor(
                     "contactName" -> store.contactName(call.argument<String>("address")!!)
                     else -> NOT_IMPLEMENTED
                 }
+                Log.d(TAG, "${call.method} took ${SystemClock.elapsedRealtime() - started}ms")
                 main.post {
                     if (value === NOT_IMPLEMENTED) {
                         result.notImplemented()
@@ -80,6 +89,11 @@ class SmsChannel private constructor(
         /** Channel name; must match `lib/sms/android_message_repository.dart`. */
         const val NAME = "safesms/sms"
 
+        private const val TAG = "SafeSMS"
+
+        /** Default page size; must match `messagePageSize` in Dart. */
+        private const val PAGE_SIZE = 100
+
         private val NOT_IMPLEMENTED = Any()
 
         /** Channels of engines that are alive; touched on the main thread only. */
@@ -87,6 +101,14 @@ class SmsChannel private constructor(
 
         /** One worker thread, so writes happen in order. */
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
+
+        /**
+         * Tells every open engine that a stored message changed (for example,
+         * a sent message failed). Call on the main thread.
+         */
+        fun announceChanged(message: Map<String, Any?>) {
+            for (each in live) each.channel.invokeMethod("onMessageChanged", message)
+        }
 
         /** Registers the channel on [messenger] (one per Flutter engine). */
         fun register(context: Context, messenger: BinaryMessenger): SmsChannel =
