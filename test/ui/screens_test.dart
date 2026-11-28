@@ -188,7 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     await repo.send('+972500000055', 'אני מאחרת');
     await tester.pumpAndSettle();
-    expect(find.text(Strings.he.sendFailed), findsNothing);
+    expect(find.text(Strings.he.notSent), findsNothing);
 
     final sent = (await repo.messages('+972500000055')).single;
     repo.announceChanged(
@@ -203,6 +203,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('אני מאחרת'), findsOneWidget);
-    expect(find.text(Strings.he.sendFailed), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsOneWidget);
+
+    // Tapping "send again" resends the same message: no copy, no label.
+    await tester.tap(find.text(Strings.he.tryAgain));
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsNothing);
+    expect(
+      (await repo.messages(
+        '+972500000055',
+      )).where((m) => m.body == 'אני מאחרת'),
+      hasLength(1),
+    );
   });
 }

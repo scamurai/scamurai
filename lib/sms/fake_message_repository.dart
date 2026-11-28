@@ -49,6 +49,18 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<void> resend(Message message) async => announceChanged(
+    Message(
+      id: message.id,
+      address: message.address,
+      body: message.body,
+      timestamp: DateTime.now(),
+      isIncoming: false,
+      contactName: message.contactName,
+    ),
+  );
+
+  @override
   Future<void> saveIncoming(Message message) async => _store(message);
 
   @override

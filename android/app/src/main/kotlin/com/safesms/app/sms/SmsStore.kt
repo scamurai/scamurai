@@ -58,12 +58,7 @@ class SmsStore(private val context: Context) {
      * failed, so a message that never left the phone is not shown as sent.
      */
     fun send(address: String, body: String): Map<String, Any?> {
-        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getDefault()
-        }
+        val manager = smsManager()
         val parts = manager.divideMessage(body)
 
         val now = System.currentTimeMillis()
@@ -85,6 +80,55 @@ class SmsStore(private val context: Context) {
         }
         return message(uri, address, body, now, incoming = false)
     }
+
+    /**
+     * Sends the stored message with [id] again (a failed one): moves the same
+     * row back to the Outbox with the current time, so no copy appears, and
+     * [SmsSentReceiver] moves it to Sent or Failed as for a new message.
+     */
+    fun resend(id: String): Map<String, Any?> {
+        val uri = Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id)
+        val (address, body) = resolver.query(
+            uri,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY),
+            null,
+            null,
+            null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) to (c.getString(1) ?: "") else null }
+            ?: throw IllegalArgumentException("No stored message $id")
+        if (address == null) throw IllegalArgumentException("Message $id has no address")
+
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
+            put(Telephony.Sms.DATE, now)
+        }
+        resolver.update(uri, values, null, null)
+
+        val manager = smsManager()
+        val parts = manager.divideMessage(body)
+        try {
+            manager.sendMultipartTextMessage(
+                address,
+                null,
+                parts,
+                SmsSentReceiver.intentsFor(context, uri, parts.size),
+                null,
+            )
+        } catch (e: Exception) {
+            setType(uri, Telephony.Sms.MESSAGE_TYPE_FAILED)
+            throw e
+        }
+        return message(uri, address, body, now, incoming = false)
+    }
+
+    private fun smsManager(): SmsManager =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            SmsManager.getDefault()
+        }
 
     /**
      * Sets the box of the stored message at [uri] (Sent, Failed, ...) and
