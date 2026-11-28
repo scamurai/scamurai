@@ -33,6 +33,11 @@ class ConversationScreen extends StatefulWidget {
 }
 
 class _ConversationScreenState extends State<ConversationScreen> {
+  /// The contact name shown in the title: the one passed in, else the one
+  /// the loaded messages carry, else the phone's contacts. Opening from a
+  /// notification passes no name when the inbox has not loaded yet.
+  late String? _contactName = widget.contactName;
+
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
 
@@ -54,7 +59,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Future<void> _load() async {
     final messages = await widget.repository.messages(widget.address);
     if (!mounted) return;
+    if (_contactName == null) _findContactName(messages);
     setState(() => _messages = messages);
+  }
+
+  Future<void> _findContactName(List<Message> messages) async {
+    for (final m in messages) {
+      final name = m.contactName;
+      if (name != null) {
+        setState(() => _contactName = name);
+        return;
+      }
+    }
+    final name = await widget.repository.contactName(widget.address);
+    if (name != null && mounted) setState(() => _contactName = name);
   }
 
   void _add(Message message) {
@@ -71,17 +89,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: widget.contactName != null ? 96 : 72,
+        toolbarHeight: _contactName != null ? 96 : 72,
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SenderName(
               address: widget.address,
-              contactName: widget.contactName,
+              contactName: _contactName,
               style: Theme.of(context).appBarTheme.titleTextStyle,
             ),
-            if (widget.contactName != null)
-              const KnownContactLabel(onDark: true),
+            if (_contactName != null) const KnownContactLabel(onDark: true),
           ],
         ),
       ),

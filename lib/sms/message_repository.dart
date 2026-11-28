@@ -54,6 +54,10 @@ abstract interface class MessageRepository {
   /// Blocked messages never come here; they go to the hidden store.
   Future<void> saveIncoming(Message message);
 
+  /// The saved contact name for [address], or null if it is not a saved
+  /// contact. Matches the number however it is written (+972 or 05).
+  Future<String?> contactName(String address);
+
   /// Every message stored from now on, incoming or sent.
   Stream<Message> get newMessages;
 }

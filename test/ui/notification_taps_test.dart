@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/conversation_screen.dart';
 import 'package:safesms/ui/notification_taps.dart';
@@ -53,4 +54,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
+  testWidgets('a chat opened from a notification shows the contact name and '
+      'label, not the number', (tester) async {
+    await tester.pumpWidget(
+      SafeSmsApp(
+        repository: FakeMessageRepository(),
+        notificationTaps: FakeNotificationTaps(launch: '+972500000001'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationScreen), findsOneWidget);
+    expect(find.text('מיכל'), findsWidgets);
+    expect(find.text('+972500000001'), findsNothing);
+    expect(find.text(Strings.he.knownContact), findsOneWidget);
+  });
+
+  testWidgets('a chat with no messages yet asks the contacts for the name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(
+          repository: _ContactsOnly(),
+          address: '+972503719031',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('דנה'), findsOneWidget);
+    expect(find.text('+972503719031'), findsNothing);
+    expect(find.text(Strings.he.knownContact), findsOneWidget);
+  });
+}
+
+/// No messages with the sender, but the phone's contacts know them.
+class _ContactsOnly extends FakeMessageRepository {
+  @override
+  Future<String?> contactName(String address) async =>
+      address == '+972503719031' ? 'דנה' : null;
 }
