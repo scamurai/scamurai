@@ -153,6 +153,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.noContactsFound), findsOneWidget);
   });
+  testWidgets('an open conversation shows a new message live even when the '
+      'number is written +972 instead of 05', (tester) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '0501234567'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.saveIncoming(
+      Message(
+        id: 'intl-1',
+        address: '+972501234567',
+        body: 'הגעתי הביתה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי הביתה'), findsOneWidget);
+  });
+  testWidgets('a sent message that fails is marked "not sent" in place', (
+    tester,
+  ) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '+972500000055'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.send('+972500000055', 'אני מאחרת');
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.notSent), findsNothing);
+
+    final sent = (await repo.messages('+972500000055')).single;
+    repo.announceChanged(
+      Message(
+        id: sent.id,
+        address: sent.address,
+        body: sent.body,
+        timestamp: sent.timestamp,
+        isIncoming: false,
+        failed: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsOneWidget);
+
+    // Tapping "send again" resends the same message: no copy, no label.
+    await tester.tap(find.text(Strings.he.tryAgain));
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsNothing);
+    expect(
+      (await repo.messages(
+        '+972500000055',
+      )).where((m) => m.body == 'אני מאחרת'),
+      hasLength(1),
+    );
+  });
   testWidgets('a long conversation opens on the newest page and loads older '
       'messages when scrolling up', (tester) async {
     final repo = FakeMessageRepository();

@@ -50,6 +50,8 @@ void main() {
       ar.replyHint,
       ar.send,
       ar.sendFailed,
+      ar.notSent,
+      ar.tryAgain,
       ar.newMessage,
       ar.toNumber,
       ar.numberMissing,

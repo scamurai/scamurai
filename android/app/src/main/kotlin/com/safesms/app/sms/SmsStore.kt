@@ -73,16 +73,14 @@ class SmsStore(private val context: Context) {
         return result
     }
 
-    /** Sends [body] to [address] and stores it in the Sent box. */
+    /**
+     * Stores [body] to [address] in the Outbox, then sends it. When Android
+     * reports the result, [SmsSentReceiver] moves it to Sent or marks it
+     * failed, so a message that never left the phone is not shown as sent.
+     */
     fun send(address: String, body: String): Map<String, Any?> {
-        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getDefault()
-        }
+        val manager = smsManager()
         val parts = manager.divideMessage(body)
-        manager.sendMultipartTextMessage(address, null, parts, null, null)
 
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
@@ -91,10 +89,84 @@ class SmsStore(private val context: Context) {
             put(Telephony.Sms.DATE, now)
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.SEEN, 1)
-            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
         }
-        val uri = resolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+        val uri = resolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+        val sentIntents = uri?.let { SmsSentReceiver.intentsFor(context, it, parts.size) }
+        try {
+            manager.sendMultipartTextMessage(address, null, parts, sentIntents, null)
+        } catch (e: Exception) {
+            uri?.let { setType(it, Telephony.Sms.MESSAGE_TYPE_FAILED) }
+            throw e
+        }
         return message(uri, address, body, now, incoming = false)
+    }
+
+    /**
+     * Sends the stored message with [id] again (a failed one): moves the same
+     * row back to the Outbox with the current time, so no copy appears, and
+     * [SmsSentReceiver] moves it to Sent or Failed as for a new message.
+     */
+    fun resend(id: String): Map<String, Any?> {
+        val uri = Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id)
+        val (address, body) = resolver.query(
+            uri,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY),
+            null,
+            null,
+            null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) to (c.getString(1) ?: "") else null }
+            ?: throw IllegalArgumentException("No stored message $id")
+        if (address == null) throw IllegalArgumentException("Message $id has no address")
+
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX)
+            put(Telephony.Sms.DATE, now)
+        }
+        resolver.update(uri, values, null, null)
+
+        val manager = smsManager()
+        val parts = manager.divideMessage(body)
+        try {
+            manager.sendMultipartTextMessage(
+                address,
+                null,
+                parts,
+                SmsSentReceiver.intentsFor(context, uri, parts.size),
+                null,
+            )
+        } catch (e: Exception) {
+            setType(uri, Telephony.Sms.MESSAGE_TYPE_FAILED)
+            throw e
+        }
+        return message(uri, address, body, now, incoming = false)
+    }
+
+    private fun smsManager(): SmsManager =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            SmsManager.getDefault()
+        }
+
+    /**
+     * Sets the box of the stored message at [uri] (Sent, Failed, ...) and
+     * returns it as a message map, or null if it is gone. With [onlyIfType],
+     * changes it only while it still has that type.
+     */
+    fun setType(uri: Uri, type: Int, onlyIfType: Int? = null): Map<String, Any?>? {
+        val values = ContentValues().apply { put(Telephony.Sms.TYPE, type) }
+        val (where, args) = if (onlyIfType != null) {
+            "${Telephony.Sms.TYPE} = ?" to arrayOf(onlyIfType.toString())
+        } else {
+            null to null
+        }
+        resolver.update(uri, values, where, args)
+        return resolver.query(uri, PROJECTION, null, null, null)?.use { c ->
+            if (c.moveToFirst()) toMessage(c) else null
+        }
     }
 
     /**
@@ -111,7 +183,11 @@ class SmsStore(private val context: Context) {
             put(Telephony.Sms.SEEN, 0)
             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
         }
+        // A null uri means the store refused it (for example, SafeSMS is not
+        // the default SMS app). Throw so Dart can retry and keep the message
+        // instead of believing it was saved.
         val uri = resolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
+            ?: throw IllegalStateException("The SMS store did not save the message")
         return message(uri, address, body, timestamp, incoming = true)
     }
 
@@ -158,6 +234,7 @@ class SmsStore(private val context: Context) {
             "body" to (c.getString(c.getColumnIndexOrThrow(Telephony.Sms.BODY)) ?: ""),
             "timestamp" to c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE)),
             "isIncoming" to (type == Telephony.Sms.MESSAGE_TYPE_INBOX),
+            "failed" to (type == Telephony.Sms.MESSAGE_TYPE_FAILED),
             "contactName" to contactName(address),
         )
     }
@@ -175,6 +252,7 @@ class SmsStore(private val context: Context) {
         "body" to body,
         "timestamp" to timestamp,
         "isIncoming" to incoming,
+        "failed" to false,
         "contactName" to contactName(address),
     )
 

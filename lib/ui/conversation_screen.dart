@@ -44,7 +44,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     _subscription = widget.repository.newMessages
-        .where((m) => m.address == widget.address)
+        .where((m) => sameAddress(m.address, widget.address))
         .listen(_add);
     _load();
   }
@@ -98,7 +98,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
       _load();
       return;
     }
-    if (messages.any((m) => m.id == message.id)) return;
+    final index = messages.indexWhere((m) => m.id == message.id);
+    if (index >= 0) {
+      // A message we already show changed, for example its send failed or
+      // it was sent again (new time, so it moves to the bottom).
+      setState(() {
+        _messages = [...messages]
+          ..[index] = message
+          ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      });
+      return;
+    }
     setState(() => _messages = [...messages, message]);
   }
 
@@ -156,7 +166,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          return MessageBubble(message: messages[messages.length - 1 - index]);
+          return MessageBubble(
+            message: messages[messages.length - 1 - index],
+            onRetry: widget.repository.resend,
+          );
         },
       ),
     );
@@ -167,10 +180,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
   /// Creates a bubble for [message].
-  const MessageBubble({super.key, required this.message});
+  const MessageBubble({super.key, required this.message, this.onRetry});
 
   /// The message to show.
   final Message message;
+
+  /// Sends a [Message.failed] message again; null hides the button.
+  final Future<void> Function(Message message)? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -210,9 +226,96 @@ class MessageBubble extends StatelessWidget {
                 _timeLabel(message.timestamp, Strings.of(context)),
                 style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
+              if (message.failed) ...[
+                const SizedBox(height: 6),
+                _NotSent(message: message, onRetry: onRetry),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// White box under a sent message that did not go out: "not sent" in dark
+/// red (with an icon, so it does not rely on colour alone) and a large
+/// "send again" button that resends the same message.
+class _NotSent extends StatefulWidget {
+  const _NotSent({required this.message, required this.onRetry});
+
+  final Message message;
+  final Future<void> Function(Message message)? onRetry;
+
+  @override
+  State<_NotSent> createState() => _NotSentState();
+}
+
+class _NotSentState extends State<_NotSent> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    final onRetry = widget.onRetry;
+    if (onRetry == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await onRetry(widget.message);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              Strings.of(context).sendFailed,
+              style: const TextStyle(fontSize: kBodyTextSize),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFB00020);
+    final strings = Strings.of(context);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error, color: red, size: 24),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  strings.notSent,
+                  style: const TextStyle(
+                    fontSize: kMinTextSize,
+                    fontWeight: FontWeight.bold,
+                    color: red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (widget.onRetry != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy ? null : _retry,
+              icon: const Icon(Icons.refresh, size: 28),
+              label: Text(strings.tryAgain),
+            ),
+          ],
+        ],
       ),
     );
   }

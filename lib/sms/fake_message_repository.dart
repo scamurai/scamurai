@@ -59,10 +59,30 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<void> resend(Message message) async => announceChanged(
+    Message(
+      id: message.id,
+      address: message.address,
+      body: message.body,
+      timestamp: DateTime.now(),
+      isIncoming: false,
+      contactName: message.contactName,
+    ),
+  );
+
+  @override
   Future<void> saveIncoming(Message message) async => _store(message);
 
   @override
   Stream<Message> get newMessages => _controller.stream;
+
+  /// Replaces the stored message with [changed]'s id and announces it, the
+  /// way the phone reports a send that failed after the fact.
+  void announceChanged(Message changed) {
+    final index = _messages.indexWhere((m) => m.id == changed.id);
+    if (index >= 0) _messages[index] = changed;
+    _controller.add(changed);
+  }
 
   void _store(Message m) {
     _messages.add(m);
