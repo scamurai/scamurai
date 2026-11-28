@@ -49,11 +49,16 @@ class MainActivity : FlutterActivity() {
         // Opening the conversation of a tapped notification (lib/ui/notification_taps.dart).
         openChannel = MethodChannel(messenger, OPEN_CHANNEL).apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "takeLaunchConversation") {
-                    result.success(launchAddress)
-                    launchAddress = null
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "takeLaunchConversation" -> {
+                        result.success(launchAddress)
+                        launchAddress = null
+                    }
+                    "clearNotification" -> {
+                        Notifier.cancel(this@MainActivity, call.argument<String>("address") ?: "")
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         }

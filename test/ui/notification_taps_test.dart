@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
-import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/conversation_screen.dart';
 import 'package:safesms/ui/notification_taps.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/theme.dart';
 
 void main() {
   testWidgets('a notification that started the app opens its conversation', (
@@ -54,6 +54,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
+
   testWidgets('a chat opened from a notification shows the contact name and '
       'label, not the number', (tester) async {
     await tester.pumpWidget(
@@ -86,9 +87,27 @@ void main() {
     expect(find.text('+972503719031'), findsNothing);
     expect(find.text(Strings.he.knownContact), findsOneWidget);
   });
+
+  testWidgets('opening a conversation removes its notification, and so '
+      'does leaving it', (tester) async {
+    final taps = FakeNotificationTaps();
+    await tester.pumpWidget(
+      SafeSmsApp(repository: FakeMessageRepository(), notificationTaps: taps),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('מיכל'));
+    await tester.pumpAndSettle();
+    expect(taps.cleared, hasLength(1));
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(taps.cleared, hasLength(2));
+    expect(taps.cleared.toSet(), hasLength(1));
+  });
 }
 
 /// No messages with the sender, but the phone's contacts know them.
+
 class _ContactsOnly extends FakeMessageRepository {
   @override
   Future<String?> contactName(String address) async =>

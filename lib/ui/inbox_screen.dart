@@ -82,6 +82,7 @@ class _InboxScreenState extends State<InboxScreen> {
           contactName: known == null || known.isEmpty
               ? null
               : known.first.contactName,
+          onSeen: widget.notificationTaps?.clear,
         ),
       ),
     );
@@ -95,6 +96,7 @@ class _InboxScreenState extends State<InboxScreen> {
           repository: widget.repository,
           address: latest.address,
           contactName: latest.contactName,
+          onSeen: widget.notificationTaps?.clear,
         ),
       ),
     );

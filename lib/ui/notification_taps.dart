@@ -13,6 +13,10 @@ abstract interface class NotificationTaps {
 
   /// Conversations of notifications tapped while the app is open.
   Stream<String> get taps;
+
+  /// Removes the notification of the conversation with [address] (the
+  /// senior is looking at it).
+  Future<void> clear(String address);
 }
 
 /// [NotificationTaps] through the `safesms/open` channel in `MainActivity.kt`.
@@ -42,6 +46,17 @@ class AndroidNotificationTaps implements NotificationTaps {
 
   @override
   Stream<String> get taps => _taps.stream;
+
+  @override
+  Future<void> clear(String address) async {
+    try {
+      await _channel.invokeMethod<void>('clearNotification', {
+        'address': address,
+      });
+    } on PlatformException {
+      // Nothing to clear.
+    }
+  }
 }
 
 /// In-memory [NotificationTaps] for tests and for running off a phone.
@@ -53,6 +68,9 @@ class FakeNotificationTaps implements NotificationTaps {
   String? launch;
 
   final _taps = StreamController<String>.broadcast();
+
+  /// Addresses whose notification was cleared, in order.
+  final cleared = <String>[];
 
   /// Simulates tapping a notification for [address].
   void tap(String address) => _taps.add(address);
@@ -66,4 +84,7 @@ class FakeNotificationTaps implements NotificationTaps {
 
   @override
   Stream<String> get taps => _taps.stream;
+
+  @override
+  Future<void> clear(String address) async => cleared.add(address);
 }

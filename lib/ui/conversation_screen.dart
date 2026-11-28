@@ -17,6 +17,7 @@ class ConversationScreen extends StatefulWidget {
     required this.repository,
     required this.address,
     this.contactName,
+    this.onSeen,
   });
 
   /// Where messages come from and are sent through.
@@ -27,6 +28,10 @@ class ConversationScreen extends StatefulWidget {
 
   /// Saved contact name, or null if [address] is not a saved contact.
   final String? contactName;
+
+  /// Called with [address] when the conversation opens and when it closes,
+  /// to remove its notification (messages that arrived meanwhile were seen).
+  final void Function(String address)? onSeen;
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
@@ -48,10 +53,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
         .where((m) => m.address == widget.address)
         .listen(_add);
     _load();
+    widget.onSeen?.call(widget.address);
   }
 
   @override
   void dispose() {
+    widget.onSeen?.call(widget.address);
     _subscription?.cancel();
     super.dispose();
   }
