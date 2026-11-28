@@ -8,8 +8,8 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `sms_filter.dart` | Shared `Sms`, `Verdict`, `SmsFilter` interface; changes need both leads |
 | `rules_sms_filter.dart` | Rule engine; parse JSON once, call `decide()` for each SMS |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
-| `data/rules.json` | 12 initial Hebrew/English rules; tune using F2's real messages |
-| `data/blocked_domains.json` | **Demo seed only:** reserved `il-post-delivery.example`, not a real threat feed |
+| `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
+| `data/blocked_domains.json` | Scam domains named in public Israeli warnings (sources below), plus the reserved demo domain `il-post-delivery.example` used by tests |
 | `fake_sms_filter.dart` | Original `SCAM` fake, retained for existing App-team tests |
 
 ## Decisions
@@ -22,7 +22,7 @@ The engine and link finder use pure Dart, with no platform or network calls.
 4. A `malicious` match overrides `suspicious`, regardless of rule order.
 5. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
 
-The initial rules all require links plus phrase combinations. They are a baseline,
+All rules require links plus phrase combinations. They are a baseline,
 not a validated scam detector. They do not authenticate brands or detect every
 scam, including scams without links. Phrase matching can also flag a legitimate
 warning that quotes scam text; review false blocks with F2's dataset. Both
@@ -42,8 +42,19 @@ this first implementation. No backend, online lookup or machine-learning model.
 ```
 
 Keep rules in the JSON array. Blocklist entries are bare ASCII domains, not URLs.
-F3 must replace/extend the demo seed with reviewed malicious domains and record
-their source/license before claiming real-world domain protection.
+### Blocklist sources
+
+| Domain | Impersonates | Source |
+|---|---|---|
+| `il-post-delivery.example` | — | Reserved demo domain, kept for tests |
+| `isrilpost.co` | Israel Post | ice.co.il/digital-140/news/article/977573 |
+| `israelpost.paliet.top` | Israel Post | israelhayom.co.il/tech/tech-news/article/20019049 (Mar 2026) |
+| `iec-tet.net` | Israel Electric | eset.com/il/blog/home/scams/iec-phishing (May 2022) |
+
+These are facts reported in public warnings, not a licensed threat feed. Scam
+domains are short-lived, so this list mainly protects against repeats; the rules
+do most of the work. Never add shared shorteners such as `tinyurl.com` or
+`bit.ly`: blocking them would block legitimate messages too.
 
 ## Integration
 
