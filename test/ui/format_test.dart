@@ -28,4 +28,16 @@ void main() {
     expect(isPhoneNumber('Clinic'), isFalse);
     expect(isPhoneNumber('IsraelPost'), isFalse);
   });
+  test('the same number written differently is the same sender', () {
+    expect(sameAddress('+972501234567', '0501234567'), isTrue);
+    expect(sameAddress('+972 50-123-4567', '972501234567'), isTrue);
+    expect(sameAddress('0501234567', '0501234568'), isFalse);
+  });
+
+  test('sender names match exactly, ignoring case; short codes exactly', () {
+    expect(sameAddress('Clinic', 'clinic'), isTrue);
+    expect(sameAddress('Clinic', 'Bank'), isFalse);
+    expect(sameAddress('5555', '5555'), isTrue);
+    expect(sameAddress('5555', '15555'), isFalse);
+  });
 }

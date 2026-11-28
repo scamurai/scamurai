@@ -40,7 +40,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void initState() {
     super.initState();
     _subscription = widget.repository.newMessages
-        .where((m) => m.address == widget.address)
+        .where((m) => sameAddress(m.address, widget.address))
         .listen(_add);
     _load();
   }
