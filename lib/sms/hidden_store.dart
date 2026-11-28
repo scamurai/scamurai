@@ -31,8 +31,9 @@ class BlockedSms {
   /// When it was received.
   final DateTime timestamp;
 
-  /// `malicious`, `suspicious`, or `error`/`timeout` when native code had to
-  /// hide it without a decision.
+  /// `malicious`, `suspicious`, `error`/`timeout` when native code had to
+  /// hide it without a decision, or `save_failed` for a safe message the
+  /// phone's SMS store refused (not a scam).
   final String verdict;
 
   /// One line of the hidden store.

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import com.safesms.app.contacts.ContactsChannel
+import com.safesms.app.receive.SmsBackgroundEngine
 import com.safesms.app.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +23,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         smsChannel = SmsChannel.register(this, messenger)
+        // Start the SMS engine shortly after the app opens (not during the
+        // first frame), so an SMS that arrives while the app is open does not
+        // freeze the screen while Flutter starts a second engine.
+        window.decorView.postDelayed({
+            if (isDefaultSmsApp()) SmsBackgroundEngine.warmUp(this)
+        }, WARM_UP_DELAY_MS)
         contactsChannel = ContactsChannel(this, messenger)
         // A4: pass-through for the first-run setup screen (lib/setup/default_sms_role.dart).
         MethodChannel(messenger, SETUP_CHANNEL).setMethodCallHandler { call, result ->
@@ -109,5 +116,6 @@ class MainActivity : FlutterActivity() {
         const val SETUP_CHANNEL = "safesms/setup"
         const val REQUEST_ROLE = 4201
         const val REQUEST_PERMISSIONS = 4202
+        const val WARM_UP_DELAY_MS = 1_500L
     }
 }

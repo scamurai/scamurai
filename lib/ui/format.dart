@@ -28,3 +28,23 @@ String formatClock(DateTime time) {
 /// so it should be laid out left-to-right inside the Hebrew UI.
 bool isPhoneNumber(String address) =>
     RegExp(r'^\+?[0-9][0-9\- ]*$').hasMatch(address);
+
+/// True when [a] and [b] are the same sender, even if the phone wrote the
+/// number differently: `+972 50-123-4567`, `0501234567` and `972501234567`
+/// all match. Phone numbers are compared on their last 9 digits (the length
+/// of an Israeli number without its 0 or 972); sender names such as
+/// `Clinic` must match exactly, ignoring case.
+bool sameAddress(String a, String b) {
+  if (a == b) return true;
+  if (!isPhoneNumber(a) || !isPhoneNumber(b)) {
+    return a.toLowerCase() == b.toLowerCase();
+  }
+  final digitsA = a.replaceAll(RegExp(r'\D'), '');
+  final digitsB = b.replaceAll(RegExp(r'\D'), '');
+  const significant = 9;
+  if (digitsA.length < significant || digitsB.length < significant) {
+    return digitsA == digitsB; // Short codes such as 5555 match exactly.
+  }
+  return digitsA.substring(digitsA.length - significant) ==
+      digitsB.substring(digitsB.length - significant);
+}

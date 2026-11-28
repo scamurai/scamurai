@@ -5,7 +5,9 @@ import 'package:safesms/sms/message_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
   const channel = MethodChannel(AndroidMessageRepository.channelName);
+
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -30,6 +32,8 @@ void main() {
           return [row('1')];
         case 'messages':
           return [row('1'), row('2', incoming: false)];
+        case 'resend':
+          return {...row(args!['id']! as String, incoming: false)};
         case 'send':
           return {...row('3', incoming: false), 'body': args!['body']};
         case 'insertIncoming':
@@ -56,7 +60,11 @@ void main() {
   test('reads one conversation by address', () async {
     final list = await AndroidMessageRepository().messages('+972500000001');
     expect(list.map((m) => m.isIncoming), [true, false]);
-    expect(calls.single.arguments, {'address': '+972500000001'});
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': null,
+      'limit': 100,
+    });
   });
 
   test('send stores and announces the sent message', () async {
@@ -89,5 +97,63 @@ void main() {
       throw PlatformException(code: 'SecurityException');
     });
     expect(await AndroidMessageRepository().conversations(), isEmpty);
+  });
+
+  test('a send that fails later is announced as failed, same id', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    // What SmsSentReceiver.kt does through SmsChannel.announceChanged.
+    await messenger.handlePlatformMessage(
+      AndroidMessageRepository.channelName,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('onMessageChanged', {
+          ...row('3', incoming: false),
+          'failed': true,
+        }),
+      ),
+      (_) {},
+    );
+    final changed = await next;
+    expect(changed.id, '3');
+    expect(changed.failed, isTrue);
+  });
+
+  test('rows without the failed key read as not failed', () async {
+    final list = await AndroidMessageRepository().conversations();
+    expect(list.single.failed, isFalse);
+  });
+
+  test('resend sends the same message again and announces it', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    await repo.resend(
+      Message(
+        id: '3',
+        address: '+972500000001',
+        body: 'שלום 3',
+        timestamp: DateTime(2026, 11, 27),
+        isIncoming: false,
+        failed: true,
+      ),
+    );
+    expect(calls.single.method, 'resend');
+    expect(calls.single.arguments, {'id': '3'});
+    final again = await next;
+    expect(again.id, '3');
+    expect(again.failed, isFalse);
+  });
+
+  test('older pages ask for messages before a time', () async {
+    final before = DateTime.fromMillisecondsSinceEpoch(1764230400000);
+    await AndroidMessageRepository().messages(
+      '+972500000001',
+      before: before,
+      limit: 50,
+    );
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': 1764230400000,
+      'limit': 50,
+    });
   });
 }

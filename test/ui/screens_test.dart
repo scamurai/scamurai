@@ -4,6 +4,7 @@ import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/conversation_screen.dart';
+import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
@@ -145,4 +146,132 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.noContactsFound), findsOneWidget);
   });
+  testWidgets('an open conversation shows a new message live even when the '
+      'number is written +972 instead of 05', (tester) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '0501234567'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.saveIncoming(
+      Message(
+        id: 'intl-1',
+        address: '+972501234567',
+        body: 'הגעתי הביתה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי הביתה'), findsOneWidget);
+  });
+  testWidgets('a sent message that fails is marked "not sent" in place', (
+    tester,
+  ) async {
+    final repo = FakeMessageRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '+972500000055'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await repo.send('+972500000055', 'אני מאחרת');
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.notSent), findsNothing);
+
+    final sent = (await repo.messages('+972500000055')).single;
+    repo.announceChanged(
+      Message(
+        id: sent.id,
+        address: sent.address,
+        body: sent.body,
+        timestamp: sent.timestamp,
+        isIncoming: false,
+        failed: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsOneWidget);
+
+    // Tapping "send again" resends the same message: no copy, no label.
+    await tester.tap(find.text(Strings.he.tryAgain));
+    await tester.pumpAndSettle();
+    expect(find.text('אני מאחרת'), findsOneWidget);
+    expect(find.text(Strings.he.notSent), findsNothing);
+    expect(
+      (await repo.messages(
+        '+972500000055',
+      )).where((m) => m.body == 'אני מאחרת'),
+      hasLength(1),
+    );
+  });
+  testWidgets('a long conversation opens on the newest page and loads older '
+      'messages when scrolling up', (tester) async {
+    final repo = FakeMessageRepository();
+    final start = DateTime(2026, 1, 1);
+    for (var i = 0; i < 150; i++) {
+      await repo.saveIncoming(
+        Message(
+          id: 'long-$i',
+          address: '+972500000777',
+          body: 'הודעה מספר $i',
+          timestamp: start.add(Duration(minutes: i)),
+          isIncoming: true,
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: ConversationScreen(repository: repo, address: '+972500000777'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הודעה מספר 149'), findsOneWidget);
+    expect(find.text('הודעה מספר 0'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('הודעה מספר 0'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('הודעה מספר 0'), findsOneWidget);
+  });
+  testWidgets('a new message from a listed sender moves it to the top '
+      'without reading the whole SMS store again', (tester) async {
+    final repo = _CountingRepository();
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pumpAndSettle();
+    final reads = repo.conversationReads;
+    final last = (await repo.conversations()).last;
+    repo.conversationReads = reads;
+
+    await repo.saveIncoming(
+      Message(
+        id: 'top-1',
+        address: last.address,
+        body: 'הודעה חדשה למעלה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הודעה חדשה למעלה'), findsOneWidget);
+    expect(repo.conversationReads, reads);
+  });
+}
+
+class _CountingRepository extends FakeMessageRepository {
+  int conversationReads = 0;
+
+  @override
+  Future<List<Message>> conversations() {
+    conversationReads++;
+    return super.conversations();
+  }
 }

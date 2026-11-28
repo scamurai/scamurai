@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../filter/sms_filter.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
@@ -64,17 +66,7 @@ class IncomingSmsHandler {
     );
 
     if (verdict == Verdict.safe) {
-      await repository.saveIncoming(
-        Message(
-          id: 'incoming-${timestamp.microsecondsSinceEpoch}',
-          address: sender,
-          body: body,
-          timestamp: timestamp,
-          isIncoming: true,
-          contactName: name,
-        ),
-      );
-      await notify(name ?? sender, body);
+      await _deliverSafe(sender, body, timestamp, name);
     } else {
       await hiddenStore.add(
         BlockedSms(
@@ -87,4 +79,62 @@ class IncomingSmsHandler {
     }
     return verdict;
   }
+
+  /// Stores and notifies a safe message. A safe message must never end up
+  /// hidden, so failures here do not escape (an escaping error would make the
+  /// native side hide the message as "error"):
+  ///
+  /// - saving is tried twice; if it still fails, the message is kept in the
+  ///   [HiddenStore] as `save_failed` so it can be recovered, and the
+  ///   notification still shows its text;
+  /// - a failed notification is only logged; the message is already stored.
+  Future<void> _deliverSafe(
+    String sender,
+    String body,
+    DateTime timestamp,
+    String? name,
+  ) async {
+    final message = Message(
+      id: 'incoming-${timestamp.microsecondsSinceEpoch}',
+      address: sender,
+      body: body,
+      timestamp: timestamp,
+      isIncoming: true,
+      contactName: name,
+    );
+    var saved = false;
+    for (var attempt = 0; attempt < 2 && !saved; attempt++) {
+      try {
+        await repository.saveIncoming(message);
+        saved = true;
+      } on Object catch (e) {
+        _log('saving a safe SMS failed (attempt ${attempt + 1}): $e');
+      }
+    }
+    if (!saved) {
+      try {
+        await hiddenStore.add(
+          BlockedSms(
+            sender: sender,
+            body: body,
+            timestamp: timestamp,
+            verdict: saveFailedVerdict,
+          ),
+        );
+      } on Object catch (e) {
+        _log('keeping an unsaved safe SMS failed: $e');
+      }
+    }
+    try {
+      await notify(name ?? sender, body);
+    } on Object catch (e) {
+      _log('notifying a safe SMS failed: $e');
+    }
+  }
+
+  void _log(String text) => debugPrint('SafeSMS: $text');
 }
+
+/// [BlockedSms.verdict] of a safe message the phone's SMS store refused.
+/// It was not a scam; a later recovery screen should give it back.
+const saveFailedVerdict = 'save_failed';
