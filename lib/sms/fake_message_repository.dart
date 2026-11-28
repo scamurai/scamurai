@@ -29,9 +29,19 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
-  Future<List<Message>> messages(String address) async =>
-      _messages.where((m) => m.address == address).toList()
-        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  Future<List<Message>> messages(
+    String address, {
+    DateTime? before,
+    int limit = messagePageSize,
+  }) async {
+    final all =
+        _messages
+            .where((m) => m.address == address)
+            .where((m) => before == null || m.timestamp.isBefore(before))
+            .toList()
+          ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return all.length <= limit ? all : all.sublist(all.length - limit);
+  }
 
   @override
   Future<void> send(String address, String body) async {

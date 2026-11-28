@@ -5,7 +5,9 @@ import 'package:safesms/sms/message_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
   const channel = MethodChannel(AndroidMessageRepository.channelName);
+
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -58,7 +60,11 @@ void main() {
   test('reads one conversation by address', () async {
     final list = await AndroidMessageRepository().messages('+972500000001');
     expect(list.map((m) => m.isIncoming), [true, false]);
-    expect(calls.single.arguments, {'address': '+972500000001'});
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': null,
+      'limit': 100,
+    });
   });
 
   test('send stores and announces the sent message', () async {
@@ -92,6 +98,7 @@ void main() {
     });
     expect(await AndroidMessageRepository().conversations(), isEmpty);
   });
+
   test('a send that fails later is announced as failed, same id', () async {
     final repo = AndroidMessageRepository();
     final next = repo.newMessages.first;
@@ -115,6 +122,7 @@ void main() {
     final list = await AndroidMessageRepository().conversations();
     expect(list.single.failed, isFalse);
   });
+
   test('resend sends the same message again and announces it', () async {
     final repo = AndroidMessageRepository();
     final next = repo.newMessages.first;
@@ -133,5 +141,19 @@ void main() {
     final again = await next;
     expect(again.id, '3');
     expect(again.failed, isFalse);
+  });
+
+  test('older pages ask for messages before a time', () async {
+    final before = DateTime.fromMillisecondsSinceEpoch(1764230400000);
+    await AndroidMessageRepository().messages(
+      '+972500000001',
+      before: before,
+      limit: 50,
+    );
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': 1764230400000,
+      'limit': 50,
+    });
   });
 }

@@ -36,6 +36,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
 
+  /// True while there may be older messages than the ones loaded.
+  bool _hasOlder = false;
+  bool _loadingOlder = false;
+
   @override
   void initState() {
     super.initState();
@@ -51,10 +55,41 @@ class _ConversationScreenState extends State<ConversationScreen> {
     super.dispose();
   }
 
+  /// Loads the newest page only, so a long history opens fast.
   Future<void> _load() async {
     final messages = await widget.repository.messages(widget.address);
     if (!mounted) return;
-    setState(() => _messages = messages);
+    setState(() {
+      _messages = messages;
+      _hasOlder = messages.length >= messagePageSize;
+    });
+  }
+
+  /// Loads the page before the oldest message shown (user scrolled up).
+  Future<void> _loadOlder() async {
+    final messages = _messages;
+    if (messages == null || messages.isEmpty || !_hasOlder || _loadingOlder) {
+      return;
+    }
+    setState(() => _loadingOlder = true);
+    final older = await widget.repository.messages(
+      widget.address,
+      before: messages.first.timestamp,
+    );
+    if (!mounted) return;
+    final shown = {for (final m in messages) m.id};
+    setState(() {
+      _messages = [...older.where((m) => !shown.contains(m.id)), ...messages];
+      _hasOlder = older.length >= messagePageSize;
+      _loadingOlder = false;
+    });
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    // The list is reversed, so the end of the scroll is the oldest message.
+    final position = notification.metrics;
+    if (position.pixels >= position.maxScrollExtent - 400) _loadOlder();
+    return false;
   }
 
   void _add(Message message) {
@@ -115,14 +150,27 @@ class _ConversationScreenState extends State<ConversationScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     // Reversed so the newest message sits just above the reply box and the
-    // list opens scrolled to the bottom.
-    return ListView.builder(
-      reverse: true,
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      itemCount: messages.length,
-      itemBuilder: (context, index) => MessageBubble(
-        message: messages[messages.length - 1 - index],
-        onRetry: widget.repository.resend,
+    // list opens scrolled to the bottom. One extra row at the top shows
+    // progress while an older page loads.
+    final extra = _hasOlder ? 1 : 0;
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        itemCount: messages.length + extra,
+        itemBuilder: (context, index) {
+          if (index == messages.length) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return MessageBubble(
+            message: messages[messages.length - 1 - index],
+            onRetry: widget.repository.resend,
+          );
+        },
       ),
     );
   }
@@ -163,7 +211,9 @@ class MessageBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SelectableText(
+              // Plain text: selectable text opened a copy / share menu on a
+              // long press, which confused seniors and cost time to build.
+              Text(
                 message.body,
                 style: TextStyle(
                   fontSize: kBodyTextSize,
