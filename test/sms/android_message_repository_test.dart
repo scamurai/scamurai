@@ -90,4 +90,27 @@ void main() {
     });
     expect(await AndroidMessageRepository().conversations(), isEmpty);
   });
+  test('a send that fails later is announced as failed, same id', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    // What SmsSentReceiver.kt does through SmsChannel.announceChanged.
+    await messenger.handlePlatformMessage(
+      AndroidMessageRepository.channelName,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('onMessageChanged', {
+          ...row('3', incoming: false),
+          'failed': true,
+        }),
+      ),
+      (_) {},
+    );
+    final changed = await next;
+    expect(changed.id, '3');
+    expect(changed.failed, isTrue);
+  });
+
+  test('rows without the failed key read as not failed', () async {
+    final list = await AndroidMessageRepository().conversations();
+    expect(list.single.failed, isFalse);
+  });
 }
