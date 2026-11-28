@@ -98,6 +98,7 @@ object SmsBackgroundEngine {
                 "notify" -> {
                     Notifier.show(
                         app,
+                        call.argument<String>("address") ?: "",
                         call.argument<String>("title") ?: "",
                         call.argument<String>("body") ?: "",
                     )

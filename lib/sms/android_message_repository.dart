@@ -63,9 +63,16 @@ class AndroidMessageRepository implements MessageRepository {
   @override
   Stream<Message> get newMessages => _controller.stream;
 
-  /// Saved contact name for [address], or null.
-  Future<String?> contactName(String address) =>
-      _channel.invokeMethod<String>('contactName', {'address': address});
+  @override
+  Future<String?> contactName(String address) async {
+    try {
+      return await _channel.invokeMethod<String>('contactName', {
+        'address': address,
+      });
+    } on PlatformException {
+      return null; // No contacts permission: show the number.
+    }
+  }
 
   Future<Map<Object?, Object?>?> _call(String method, Object? args) =>
       _channel.invokeMapMethod<Object?, Object?>(method, args);

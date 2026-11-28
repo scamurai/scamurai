@@ -4,6 +4,7 @@ import '../contacts/contacts_repository.dart';
 import '../setup/default_sms_role.dart';
 import '../sms/message_repository.dart';
 import 'inbox_screen.dart';
+import 'notification_taps.dart';
 import 'setup_screen.dart';
 
 /// Shows the setup screen until SafeSMS is the default SMS app, then the
@@ -16,6 +17,7 @@ class HomeGate extends StatefulWidget {
     required this.role,
     required this.repository,
     required this.contacts,
+    this.notificationTaps,
   });
 
   /// Whether SafeSMS is the default SMS app.
@@ -26,6 +28,9 @@ class HomeGate extends StatefulWidget {
 
   /// Passed on to the inbox.
   final ContactsRepository contacts;
+
+  /// Passed on to the inbox.
+  final NotificationTaps? notificationTaps;
 
   @override
   State<HomeGate> createState() => _HomeGateState();
@@ -68,6 +73,7 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
       true => InboxScreen(
         repository: widget.repository,
         contacts: widget.contacts,
+        notificationTaps: widget.notificationTaps,
       ),
     };
   }

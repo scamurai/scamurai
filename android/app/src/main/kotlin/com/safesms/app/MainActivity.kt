@@ -5,8 +5,10 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import com.safesms.app.contacts.ContactsChannel
+import com.safesms.app.receive.Notifier
 import com.safesms.app.receive.SmsBackgroundEngine
 import com.safesms.app.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
@@ -18,6 +20,27 @@ class MainActivity : FlutterActivity() {
     private var contactsChannel: ContactsChannel? = null
     private var roleResult: MethodChannel.Result? = null
     private var permissionResult: MethodChannel.Result? = null
+    private var openChannel: MethodChannel? = null
+
+    /** Conversation a tapped notification asked for, until Dart takes it. */
+    private var launchAddress: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Only on a fresh start: a recreated activity (rotation, language
+        // change) must not open the conversation again.
+        if (savedInstanceState == null) {
+            launchAddress = intent?.getStringExtra(Notifier.EXTRA_ADDRESS)
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    /** A notification tapped while the app is already open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val address = intent.getStringExtra(Notifier.EXTRA_ADDRESS) ?: return
+        openChannel?.invokeMethod("openConversation", address)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -30,6 +53,22 @@ class MainActivity : FlutterActivity() {
             if (isDefaultSmsApp()) SmsBackgroundEngine.warmUp(this)
         }, WARM_UP_DELAY_MS)
         contactsChannel = ContactsChannel(this, messenger)
+        // Opening the conversation of a tapped notification (lib/ui/notification_taps.dart).
+        openChannel = MethodChannel(messenger, OPEN_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "takeLaunchConversation" -> {
+                        result.success(launchAddress)
+                        launchAddress = null
+                    }
+                    "clearNotification" -> {
+                        Notifier.cancel(this@MainActivity, call.argument<String>("address") ?: "")
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         // A4: pass-through for the first-run setup screen (lib/setup/default_sms_role.dart).
         MethodChannel(messenger, SETUP_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -46,6 +85,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        openChannel?.setMethodCallHandler(null)
+        openChannel = null
         smsChannel?.unregister()
         smsChannel = null
         contactsChannel?.unregister()
@@ -114,6 +155,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val SETUP_CHANNEL = "safesms/setup"
+        const val OPEN_CHANNEL = "safesms/open"
         const val REQUEST_ROLE = 4201
         const val REQUEST_PERMISSIONS = 4202
         const val WARM_UP_DELAY_MS = 1_500L

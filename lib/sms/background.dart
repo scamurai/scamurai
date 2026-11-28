@@ -23,8 +23,12 @@ Future<void> runSmsBackground() async {
   ]);
   final activeFilter = RulesSmsFilter.fromJson(assets[0], assets[1]);
   final repository = AndroidMessageRepository();
-  Future<void> notify(String title, String body) =>
-      _channel.invokeMethod<void>('notify', {'title': title, 'body': body});
+  Future<void> notify(String address, String title, String body) =>
+      _channel.invokeMethod<void>('notify', {
+        'address': address,
+        'title': title,
+        'body': body,
+      });
   final filesDir = await _channel.invokeMethod<String>('filesDir');
   final handler = IncomingSmsHandler(
     filter: activeFilter,

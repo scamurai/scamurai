@@ -7,6 +7,7 @@ import '../sms/message_repository.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
+import 'notification_taps.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -19,6 +20,7 @@ class InboxScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.contacts,
+    this.notificationTaps,
   });
 
   /// Where messages come from.
@@ -27,6 +29,9 @@ class InboxScreen extends StatefulWidget {
   /// Searched on the new-message screen.
   final ContactsRepository contacts;
 
+  /// Tapped notifications open their conversation; null means none.
+  final NotificationTaps? notificationTaps;
+
   @override
   State<InboxScreen> createState() => _InboxScreenState();
 }
@@ -34,10 +39,18 @@ class InboxScreen extends StatefulWidget {
 class _InboxScreenState extends State<InboxScreen> {
   List<Message>? _conversations;
   StreamSubscription<Message>? _subscription;
+  StreamSubscription<String>? _tapSubscription;
 
   @override
   void initState() {
     super.initState();
+    final taps = widget.notificationTaps;
+    if (taps != null) {
+      _tapSubscription = taps.taps.listen(_openAddress);
+      taps.takeLaunchConversation().then((address) {
+        if (address != null) _openAddress(address);
+      });
+    }
     _subscription = widget.repository.newMessages.listen(_onNewMessage);
     _load();
   }
@@ -45,6 +58,7 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   void dispose() {
     _subscription?.cancel();
+    _tapSubscription?.cancel();
     super.dispose();
   }
 
@@ -83,6 +97,27 @@ class _InboxScreenState extends State<InboxScreen> {
     setState(() => _conversations = conversations);
   }
 
+  /// Opens the conversation with [address] on top of the inbox (closing any
+  /// other open screen first), for a tapped notification.
+  Future<void> _openAddress(String address) async {
+    if (!mounted) return;
+    final known = _conversations?.where((c) => c.address == address);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationScreen(
+          repository: widget.repository,
+          address: address,
+          contactName: known == null || known.isEmpty
+              ? null
+              : known.first.contactName,
+          onSeen: widget.notificationTaps?.clear,
+        ),
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _open(Message latest) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -90,6 +125,7 @@ class _InboxScreenState extends State<InboxScreen> {
           repository: widget.repository,
           address: latest.address,
           contactName: latest.contactName,
+          onSeen: widget.notificationTaps?.clear,
         ),
       ),
     );

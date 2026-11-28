@@ -74,6 +74,14 @@ class FakeMessageRepository implements MessageRepository {
   Future<void> saveIncoming(Message message) async => _store(message);
 
   @override
+  Future<String?> contactName(String address) async {
+    for (final m in _messages) {
+      if (m.address == address && m.contactName != null) return m.contactName;
+    }
+    return null;
+  }
+
+  @override
   Stream<Message> get newMessages => _controller.stream;
 
   /// Replaces the stored message with [changed]'s id and announces it, the

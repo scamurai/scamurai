@@ -6,6 +6,7 @@ import '../setup/default_sms_role.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
+import 'notification_taps.dart';
 import 'theme.dart';
 
 /// The languages SafeSMS speaks. Both are right-to-left.
@@ -34,6 +35,7 @@ class SafeSmsApp extends StatelessWidget {
     required this.repository,
     this.contacts,
     this.role,
+    this.notificationTaps,
     this.locale,
   });
 
@@ -42,6 +44,9 @@ class SafeSmsApp extends StatelessWidget {
 
   /// Searched on the new-message screen; null uses sample contacts.
   final ContactsRepository? contacts;
+
+  /// Taps on "new message" notifications; null means none (tests).
+  final NotificationTaps? notificationTaps;
 
   /// The default-SMS-app role, or null to skip setup.
   final DefaultSmsRole? role;
@@ -53,6 +58,7 @@ class SafeSmsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final role = this.role;
     final contacts = this.contacts ?? FakeContactsRepository();
+    final taps = notificationTaps;
     return MaterialApp(
       title: 'SafeSMS',
       debugShowCheckedModeBanner: false,
@@ -62,8 +68,17 @@ class SafeSmsApp extends StatelessWidget {
       localeListResolutionCallback: (locales, supported) => pickLocale(locales),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: role == null
-          ? InboxScreen(repository: repository, contacts: contacts)
-          : HomeGate(role: role, repository: repository, contacts: contacts),
+          ? InboxScreen(
+              repository: repository,
+              contacts: contacts,
+              notificationTaps: taps,
+            )
+          : HomeGate(
+              role: role,
+              repository: repository,
+              contacts: contacts,
+              notificationTaps: taps,
+            ),
     );
   }
 }
