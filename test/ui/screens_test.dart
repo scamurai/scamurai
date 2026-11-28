@@ -249,4 +249,36 @@ void main() {
     );
     expect(find.text('הודעה מספר 0'), findsOneWidget);
   });
+  testWidgets('a new message from a listed sender moves it to the top '
+      'without reading the whole SMS store again', (tester) async {
+    final repo = _CountingRepository();
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pumpAndSettle();
+    final reads = repo.conversationReads;
+    final last = (await repo.conversations()).last;
+    repo.conversationReads = reads;
+
+    await repo.saveIncoming(
+      Message(
+        id: 'top-1',
+        address: last.address,
+        body: 'הודעה חדשה למעלה',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('הודעה חדשה למעלה'), findsOneWidget);
+    expect(repo.conversationReads, reads);
+  });
+}
+
+class _CountingRepository extends FakeMessageRepository {
+  int conversationReads = 0;
+
+  @override
+  Future<List<Message>> conversations() {
+    conversationReads++;
+    return super.conversations();
+  }
 }
