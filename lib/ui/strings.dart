@@ -15,6 +15,8 @@ class Strings {
     required this.replyHint,
     required this.send,
     required this.sendFailed,
+    required this.notSent,
+    required this.tryAgain,
     required this.newMessage,
     required this.toNumber,
     required this.numberMissing,
@@ -36,6 +38,8 @@ class Strings {
     replyHint: 'כתבו הודעה…',
     send: 'שלח',
     sendFailed: 'ההודעה לא נשלחה. נסו שוב.',
+    notSent: 'לא נשלחה',
+    tryAgain: 'שלחו שוב',
     newMessage: 'הודעה חדשה',
     toNumber: 'אל: שם או מספר',
     numberMissing: 'בחרו איש קשר או כתבו מספר טלפון',
@@ -59,6 +63,8 @@ class Strings {
     replyHint: 'اكتب رسالة…',
     send: 'إرسال',
     sendFailed: 'لم تُرسل الرسالة. حاول مرة أخرى.',
+    notSent: 'لم تُرسل',
+    tryAgain: 'أعد الإرسال',
     newMessage: 'رسالة جديدة',
     toNumber: 'إلى: اسم أو رقم',
     numberMissing: 'اختر جهة اتصال أو اكتب رقم هاتف',
@@ -101,6 +107,12 @@ class Strings {
 
   /// Shown when sending fails.
   final String sendFailed;
+
+  /// Under a sent message that did not go out.
+  final String notSent;
+
+  /// Button that sends a failed message again.
+  final String tryAgain;
 
   /// Button on the inbox and title of the new-message screen.
   final String newMessage;

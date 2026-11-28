@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/setup/default_sms_role.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -47,4 +49,27 @@ void main() {
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
     expect(find.text(Strings.he.setupButton), findsNothing);
   });
+  testWidgets('an error from Android brings the button back with the '
+      'explanation', (tester) async {
+    final role = _ThrowingRole();
+    await pump(tester, role);
+    await tester.tap(find.text(Strings.he.setupButton));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.setupRefused), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNotNull);
+
+    await tester.tap(find.text(Strings.he.setupButton));
+    await tester.pumpAndSettle();
+    expect(role.requests, 2);
+  });
+}
+
+/// The role request fails the way a platform error would.
+class _ThrowingRole extends FakeDefaultSmsRole {
+  @override
+  Future<bool> request() async {
+    requests++;
+    throw PlatformException(code: 'ActivityNotFoundException');
+  }
 }
