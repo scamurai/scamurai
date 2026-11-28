@@ -92,35 +92,27 @@ void main() {
     expect(find.text('שלום מהשכנה'), findsOneWidget);
   });
 
-  testWidgets('new message: send to a number opens its conversation', (
-    tester,
-  ) async {
+  testWidgets('new message: a typed number opens its conversation, and the '
+      'screen has no write bar', (tester) async {
     await _pumpApp(tester);
     await tester.tap(find.text(Strings.he.newMessage));
     await tester.pumpAndSettle();
+    expect(find.byType(ReplyBox), findsNothing);
 
-    await tester.enterText(find.byType(TextField).first, '050-111 2222');
-    await tester.enterText(find.byType(TextField).last, 'היי');
-    await tester.tap(find.text(Strings.he.send));
+    await tester.enterText(find.byType(TextField), '050-111 2222');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.he.writeTo));
     await tester.pumpAndSettle();
 
+    expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('0501112222'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'היי');
+    await tester.tap(find.text(Strings.he.send));
+    await tester.pumpAndSettle();
     expect(find.text('היי'), findsOneWidget);
   });
 
-  testWidgets('new message without a number asks for one', (tester) async {
-    await _pumpApp(tester);
-    await tester.tap(find.text(Strings.he.newMessage));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).last, 'היי');
-    await tester.tap(find.text(Strings.he.send));
-    await tester.pumpAndSettle();
-
-    expect(find.text(Strings.he.numberMissing), findsOneWidget);
-  });
-
-  testWidgets('new message: search a name, pick the contact, send', (
+  testWidgets('new message: tapping a contact opens the chat with them', (
     tester,
   ) async {
     await _pumpApp(tester);
@@ -130,18 +122,19 @@ void main() {
     // Everyone is listed before typing.
     expect(find.text('יונתן'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'רח');
+    await tester.enterText(find.byType(TextField), 'רח');
     await tester.pumpAndSettle();
     expect(find.text('יונתן'), findsNothing);
 
     await tester.tap(find.text('רחל'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'מגיעה עוד שעה');
-    await tester.tap(find.text(Strings.he.send));
-    await tester.pumpAndSettle();
-
+    expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('רחל'), findsOneWidget);
     expect(find.text(Strings.he.knownContact), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
+    await tester.tap(find.text(Strings.he.send));
+    await tester.pumpAndSettle();
     expect(find.text('מגיעה עוד שעה'), findsOneWidget);
   });
 

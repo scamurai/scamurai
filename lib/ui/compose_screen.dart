@@ -7,9 +7,9 @@ import 'strings.dart';
 import 'theme.dart';
 
 /// New message. The top field searches saved contacts by name or number as
-/// the user types (the whole list shows before typing); tapping a contact
-/// picks it. A typed number works too. After sending, the screen is
-/// replaced by the conversation.
+/// the user types (the whole list shows before typing). Tapping a contact,
+/// or "write to" a typed number, replaces this screen with that
+/// conversation, where the message is written.
 class ComposeScreen extends StatefulWidget {
   /// Creates the screen.
   const ComposeScreen({
@@ -18,7 +18,7 @@ class ComposeScreen extends StatefulWidget {
     required this.contacts,
   });
 
-  /// Where the message is sent through.
+  /// Passed on to the conversation.
   final MessageRepository repository;
 
   /// Where contacts are searched.
@@ -31,8 +31,6 @@ class ComposeScreen extends StatefulWidget {
 class _ComposeScreenState extends State<ComposeScreen> {
   final _query = TextEditingController();
   List<Contact> _results = const [];
-  Contact? _selected;
-  bool _missingRecipient = false;
   int _searchId = 0;
 
   @override
@@ -55,47 +53,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
     setState(() => _results = results);
   }
 
-  void _onQueryChanged(String query) {
-    if (_missingRecipient) setState(() => _missingRecipient = false);
-    _search(query);
-  }
-
-  void _pick(Contact contact) {
-    setState(() {
-      _selected = contact;
-      _missingRecipient = false;
-    });
-  }
-
-  void _clear() {
-    _query.clear();
-    setState(() => _selected = null);
-    _search('');
-  }
-
-  /// The number to send to: the picked contact's, or a typed number.
-  String? _recipient() {
-    final selected = _selected;
-    if (selected != null) return selected.number;
+  /// The typed text as a phone number, or null if it is not one.
+  String? _typedNumber() {
     final typed = _query.text.replaceAll(RegExp(r'[\s\-()]'), '');
     return RegExp(r'^\+?[0-9]{3,}$').hasMatch(typed) ? typed : null;
   }
 
-  Future<void> _send(String text) async {
-    final address = _recipient();
-    if (address == null) {
-      setState(() => _missingRecipient = true);
-      throw StateError('No recipient');
-    }
-    await widget.repository.send(address, text);
-    if (!mounted) return;
-    // Not awaited: this screen is gone once the conversation replaces it.
+  /// Replaces this screen with the conversation with [number]; the reply
+  /// box there is where the message is written.
+  void _openConversation(String number, {String? name}) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => ConversationScreen(
           repository: widget.repository,
-          address: address,
-          contactName: _selected?.name,
+          address: number.replaceAll(RegExp(r'[\s\-()]'), ''),
+          contactName: name,
         ),
       ),
     );
@@ -104,6 +76,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
+    // No reply box here: picking a contact or a number opens the
+    // conversation, which has one. One place to write, nothing to confuse.
     return Scaffold(
       appBar: AppBar(title: Text(strings.newMessage)),
       body: SafeArea(
@@ -111,49 +85,101 @@ class _ComposeScreenState extends State<ComposeScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: _recipientField(strings),
+              child: _searchField(strings),
             ),
             Expanded(child: _resultList(strings)),
-            const Divider(height: 1),
-            ReplyBox(onSend: _send),
           ],
         ),
       ),
     );
   }
 
-  Widget _recipientField(Strings strings) {
-    final selected = _selected;
-    if (selected != null) {
-      return _SelectedContact(contact: selected, onClear: _clear);
-    }
-    final error = _missingRecipient ? strings.numberMissing : null;
+  Widget _searchField(Strings strings) {
     return TextField(
       controller: _query,
       autofocus: true,
       style: const TextStyle(fontSize: 26),
-      onChanged: _onQueryChanged,
+      onChanged: (query) {
+        setState(() {}); // Shows or hides the "write to this number" row.
+        _search(query);
+      },
       decoration: InputDecoration(
         labelText: strings.toNumber,
         labelStyle: const TextStyle(fontSize: kBodyTextSize),
         prefixIcon: const Icon(Icons.search, size: 30),
-        errorText: error,
-        errorStyle: const TextStyle(fontSize: kMinTextSize),
       ),
     );
   }
 
   Widget _resultList(Strings strings) {
-    if (_selected != null) return const SizedBox.shrink();
-    if (_results.isEmpty && _query.text.trim().isNotEmpty) {
+    final number = _typedNumber();
+    if (_results.isEmpty && number == null && _query.text.trim().isNotEmpty) {
       return Center(child: Text(strings.noContactsFound));
     }
+    final extra = number == null ? 0 : 1;
     return ListView.separated(
-      itemCount: _results.length,
+      itemCount: _results.length + extra,
       separatorBuilder: (context, index) => const Divider(height: 1),
-      itemBuilder: (context, index) => _ContactTile(
-        contact: _results[index],
-        onTap: () => _pick(_results[index]),
+      itemBuilder: (context, index) {
+        if (number != null && index == 0) {
+          return _WriteToNumberTile(
+            label: strings.writeTo,
+            number: number,
+            onTap: () => _openConversation(number),
+          );
+        }
+        final contact = _results[index - extra];
+        return _ContactTile(
+          contact: contact,
+          onTap: () => _openConversation(contact.number, name: contact.name),
+        );
+      },
+    );
+  }
+}
+
+/// "Write to 050…": opens the conversation with a typed number.
+class _WriteToNumberTile extends StatelessWidget {
+  const _WriteToNumberTile({
+    required this.label,
+    required this.number,
+    required this.onTap,
+  });
+
+  final String label;
+  final String number;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 26,
+              backgroundColor: kPrimaryColor,
+              foregroundColor: Colors.white,
+              child: Icon(Icons.dialpad, size: 28),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    number,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: kBodyTextSize),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -172,37 +198,6 @@ class _ContactTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: _ContactRow(contact: contact),
-      ),
-    );
-  }
-}
-
-class _SelectedContact extends StatelessWidget {
-  const _SelectedContact({required this.contact, required this.onClear});
-
-  final Contact contact;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: kPrimaryColor, width: 2),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-        child: Row(
-          children: [
-            Expanded(child: _ContactRow(contact: contact)),
-            IconButton(
-              onPressed: onClear,
-              iconSize: 32,
-              icon: const Icon(Icons.close),
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 
 /**
@@ -212,7 +213,15 @@ class SmsStore(private val context: Context) {
         }
     }
 
+    /**
+     * The conversation with [address]. Tries the exact address first, then
+     * the same number written another way (+972 54… vs 054…, spaces), so
+     * opening a contact shows the history stored under another format.
+     */
     private fun threadIdFor(address: String): Long? =
+        exactThreadIdFor(address) ?: matchingThreadIdFor(address)
+
+    private fun exactThreadIdFor(address: String): Long? =
         query(
             Telephony.Sms.CONTENT_URI,
             "${Telephony.Sms.ADDRESS} = ?",
@@ -221,6 +230,26 @@ class SmsStore(private val context: Context) {
         )?.use { c ->
             if (c.moveToFirst()) c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)) else null
         }
+
+    private fun matchingThreadIdFor(address: String): Long? {
+        if (!address.any { it.isDigit() } || address.any { it.isLetter() }) return null
+        resolver.query(
+            Telephony.Sms.CONTENT_URI,
+            arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS),
+            null,
+            null,
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { c ->
+            val seen = HashSet<Long>()
+            while (c.moveToNext()) {
+                val thread = c.getLong(0)
+                if (!seen.add(thread)) continue
+                val other = c.getString(1) ?: continue
+                if (PhoneNumberUtils.compare(context, address, other)) return thread
+            }
+        }
+        return null
+    }
 
     private fun query(uri: Uri, selection: String?, args: Array<String>?, order: String): Cursor? =
         resolver.query(uri, PROJECTION, selection, args, order)

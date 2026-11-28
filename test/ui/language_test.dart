@@ -54,7 +54,7 @@ void main() {
       ar.tryAgain,
       ar.newMessage,
       ar.toNumber,
-      ar.numberMissing,
+      ar.writeTo,
       ar.noContactsFound,
       ar.yesterday,
       ar.setupTitle,
