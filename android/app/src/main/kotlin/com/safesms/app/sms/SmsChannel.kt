@@ -54,6 +54,7 @@ class SmsChannel private constructor(
                         call.argument<String>("address")!!,
                         call.argument<String>("body")!!,
                     )
+                    "resend" -> store.resend(call.argument<String>("id")!!)
                     "insertIncoming" -> store.insertIncoming(
                         call.argument<String>("address")!!,
                         call.argument<String>("body")!!,

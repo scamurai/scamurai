@@ -30,6 +30,8 @@ void main() {
           return [row('1')];
         case 'messages':
           return [row('1'), row('2', incoming: false)];
+        case 'resend':
+          return {...row(args!['id']! as String, incoming: false)};
         case 'send':
           return {...row('3', incoming: false), 'body': args!['body']};
         case 'insertIncoming':
@@ -112,5 +114,24 @@ void main() {
   test('rows without the failed key read as not failed', () async {
     final list = await AndroidMessageRepository().conversations();
     expect(list.single.failed, isFalse);
+  });
+  test('resend sends the same message again and announces it', () async {
+    final repo = AndroidMessageRepository();
+    final next = repo.newMessages.first;
+    await repo.resend(
+      Message(
+        id: '3',
+        address: '+972500000001',
+        body: 'שלום 3',
+        timestamp: DateTime(2026, 11, 27),
+        isIncoming: false,
+        failed: true,
+      ),
+    );
+    expect(calls.single.method, 'resend');
+    expect(calls.single.arguments, {'id': '3'});
+    final again = await next;
+    expect(again.id, '3');
+    expect(again.failed, isFalse);
   });
 }

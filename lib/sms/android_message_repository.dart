@@ -37,6 +37,12 @@ class AndroidMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<void> resend(Message message) async {
+    final stored = await _call('resend', {'id': message.id});
+    if (stored != null) _controller.add(messageFromMap(stored));
+  }
+
+  @override
   Future<void> saveIncoming(Message message) async {
     final args = {
       'address': message.address,

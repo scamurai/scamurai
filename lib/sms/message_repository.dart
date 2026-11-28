@@ -54,6 +54,10 @@ abstract interface class MessageRepository {
   /// Sends [body] to [address] and stores it as sent.
   Future<void> send(String address, String body);
 
+  /// Sends a [Message.failed] message again, keeping it as the same message
+  /// (no copy). Its new state arrives on [newMessages] with the same id.
+  Future<void> resend(Message message);
+
   /// Stores a received message the filter judged [Verdict.safe] (called by A1).
   /// Blocked messages never come here; they go to the hidden store.
   Future<void> saveIncoming(Message message);
