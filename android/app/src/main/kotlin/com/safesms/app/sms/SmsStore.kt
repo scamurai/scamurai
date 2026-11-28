@@ -37,18 +37,39 @@ class SmsStore(private val context: Context) {
         return latestByThread.values.toList()
     }
 
-    /** Every message in the conversation with [address], oldest first. */
-    fun messages(address: String): List<Map<String, Any?>> {
+    /**
+     * The newest [limit] messages in the conversation with [address] (only
+     * those older than [before], in ms, when given), oldest first. Reading a
+     * page instead of the whole history keeps opening a chat fast.
+     */
+    fun messages(address: String, before: Long? = null, limit: Int = 100): List<Map<String, Any?>> {
         val thread = threadIdFor(address)
-        val (selection, args) = if (thread != null) {
-            "${Telephony.Sms.THREAD_ID} = ?" to arrayOf(thread.toString())
+        val where = StringBuilder()
+        val args = ArrayList<String>()
+        if (thread != null) {
+            where.append("${Telephony.Sms.THREAD_ID} = ?")
+            args.add(thread.toString())
         } else {
-            "${Telephony.Sms.ADDRESS} = ?" to arrayOf(address)
+            where.append("${Telephony.Sms.ADDRESS} = ?")
+            args.add(address)
+        }
+        if (before != null) {
+            where.append(" AND ${Telephony.Sms.DATE} < ?")
+            args.add(before.toString())
+        }
+        val max = limit.coerceIn(1, 500)
+        val order = "${Telephony.Sms.DATE} DESC"
+        val cursor = try {
+            query(Telephony.Sms.CONTENT_URI, where.toString(), args.toTypedArray(), "$order LIMIT $max")
+        } catch (e: IllegalArgumentException) {
+            // Some phone makers' SMS stores refuse LIMIT; read and stop early.
+            query(Telephony.Sms.CONTENT_URI, where.toString(), args.toTypedArray(), order)
         }
         val result = ArrayList<Map<String, Any?>>()
-        query(Telephony.Sms.CONTENT_URI, selection, args, "${Telephony.Sms.DATE} ASC")?.use { c ->
-            while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        cursor?.use { c ->
+            while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
+        result.reverse()
         return result
     }
 

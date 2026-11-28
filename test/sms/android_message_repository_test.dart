@@ -56,7 +56,11 @@ void main() {
   test('reads one conversation by address', () async {
     final list = await AndroidMessageRepository().messages('+972500000001');
     expect(list.map((m) => m.isIncoming), [true, false]);
-    expect(calls.single.arguments, {'address': '+972500000001'});
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': null,
+      'limit': 100,
+    });
   });
 
   test('send stores and announces the sent message', () async {
@@ -89,5 +93,18 @@ void main() {
       throw PlatformException(code: 'SecurityException');
     });
     expect(await AndroidMessageRepository().conversations(), isEmpty);
+  });
+  test('older pages ask for messages before a time', () async {
+    final before = DateTime.fromMillisecondsSinceEpoch(1764230400000);
+    await AndroidMessageRepository().messages(
+      '+972500000001',
+      before: before,
+      limit: 50,
+    );
+    expect(calls.single.arguments, {
+      'address': '+972500000001',
+      'before': 1764230400000,
+      'limit': 50,
+    });
   });
 }

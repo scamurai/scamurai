@@ -27,8 +27,15 @@ class AndroidMessageRepository implements MessageRepository {
   Future<List<Message>> conversations() => _list('conversations');
 
   @override
-  Future<List<Message>> messages(String address) =>
-      _list('messages', {'address': address});
+  Future<List<Message>> messages(
+    String address, {
+    DateTime? before,
+    int limit = messagePageSize,
+  }) => _list('messages', {
+    'address': address,
+    'before': before?.millisecondsSinceEpoch,
+    'limit': limit,
+  });
 
   @override
   Future<void> send(String address, String body) async {
