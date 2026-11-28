@@ -78,5 +78,15 @@
     "ruleId": "he-debt-threat",
     "body": "קיים חוב בחשבונך. אי תשלום יועבר להוצאה לפועל: https://unlisted.example/d",
     "safeBody": "תודה, החוב שולם במלואו. קבלה: https://unlisted.example/d"
+  },
+  {
+    "ruleId": "he-loan-offer",
+    "body": "הלוואה מיידית עד 50,000 ש\"ח! לפרטים: https://unlisted.example/l",
+    "safeBody": "בקשת ההלוואה שלך התקבלה ונמצאת בטיפול. מעקב: https://unlisted.example/l"
+  },
+  {
+    "ruleId": "he-entitlement-lead",
+    "body": "מגיע לך החזר מס! לבדיקת זכאות: https://unlisted.example/e",
+    "safeBody": "החזר המס שלך אושר ויועבר לחשבונך. פרטים: https://unlisted.example/e"
   }
 ]
