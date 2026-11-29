@@ -106,10 +106,15 @@ Future<String> _adb(_Options options, List<String> args) async {
 Future<int> _deviceTimeMs(_Options options) async =>
     int.parse((await _adb(options, ['shell', 'date', '+%s'])).trim()) * 1000;
 
-/// Text used to find a message again: whitespace-collapsed, first 40 chars.
+/// Letters and digits only. The emulator cannot send emoji (they arrive as
+/// '?' or vanish), so spaces, punctuation and emoji are ignored when matching.
+String _squash(String text) =>
+    text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+
+/// Text used to find a message again: its first 30 letters and digits.
 String _key(String body) {
-  final text = body.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return text.length <= 40 ? text : text.substring(0, 40);
+  final text = _squash(body);
+  return text.length <= 30 ? text : text.substring(0, 30);
 }
 
 Future<void> _send(_Options options) async {
@@ -160,7 +165,9 @@ Future<void> _send(_Options options) async {
       'sms',
       'send',
       number,
-      entry['body'] as String,
+      // The emulator console reads one line per command, so a newline
+      // would cut the message; whitespace does not change the verdict.
+      (entry['body'] as String).replaceAll(RegExp(r'\s+'), ' '),
     ]);
     if (reply.contains('KO')) {
       throw StateError('Emulator refused ${entry['id']}: ${reply.trim()}');
@@ -199,10 +206,10 @@ Future<void> _check(_Options options) async {
     "content query --uri content://sms/inbox --projection address:body:date "
         "--where 'date>=$startedMs'",
   ]);
-  final inboxText = inbox.replaceAll(RegExp(r'\s+'), ' ');
+  final inboxText = _squash(inbox);
 
   // 2. SafeSMS's hidden store (debug builds allow run-as).
-  final hidden = <String, int>{};
+  final hidden = <String>[];
   final hiddenRaw = await _adb(options, [
     'shell',
     'run-as $_package cat files/blocked_sms.jsonl 2>/dev/null || true',
@@ -211,15 +218,13 @@ Future<void> _check(_Options options) async {
     if (line.trim().isEmpty) continue;
     final record = jsonDecode(line) as Map<String, dynamic>;
     if ((record['timestamp'] as num) < startedMs) continue;
-    final key = _key(record['body'] as String);
-    hidden[key] = (hidden[key] ?? 0) + 1;
+    hidden.add(_squash(record['body'] as String));
   }
 
   // 3. Notifications currently shown.
-  final notifications = (await _adb(options, [
-    'shell',
-    'dumpsys notification --noredact',
-  ])).replaceAll(RegExp(r'\s+'), ' ');
+  final notifications = _squash(
+    await _adb(options, ['shell', 'dumpsys notification --noredact']),
+  );
 
   // 4. Decision timing from SmsDeliverReceiver's log line.
   final log = await _adb(options, ['logcat', '-d', '-s', 'SafeSMS:I']);
@@ -232,10 +237,10 @@ Future<void> _check(_Options options) async {
   final unreceived = <String>[];
   for (final m in messages) {
     final id = m['id'] as String;
-    final key = m['key'] as String;
+    final key = _key(m['key'] as String);
     final inInbox = inboxText.contains(key);
     final notified = notifications.contains(key);
-    final hiddenCount = hidden[key] ?? 0;
+    final hiddenCount = hidden.where((body) => body.startsWith(key)).length;
     String outcome;
     if (m['expected'] == 'safe') {
       safeTotal++;
