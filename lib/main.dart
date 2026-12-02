@@ -1,0 +1,39 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import 'contacts/contacts_repository.dart';
+import 'setup/default_sms_role.dart';
+import 'sms/android_message_repository.dart';
+import 'sms/background.dart';
+import 'sms/fake_message_repository.dart';
+import 'sms/message_repository.dart';
+import 'ui/app.dart';
+import 'ui/notification_taps.dart';
+
+export 'ui/app.dart' show SafeSmsApp;
+
+/// Run with `--dart-define=FAKE_SMS=true` to use the Hebrew sample data
+/// instead of the phone's SMS store.
+const _useFake = bool.fromEnvironment('FAKE_SMS');
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final onPhone = Platform.isAndroid && !_useFake;
+  final MessageRepository repository = onPhone
+      ? AndroidMessageRepository()
+      : FakeMessageRepository();
+  runApp(
+    SafeSmsApp(
+      repository: repository,
+      contacts: onPhone ? const AndroidContactsRepository() : null,
+      role: onPhone ? const AndroidDefaultSmsRole() : null,
+      notificationTaps: onPhone ? AndroidNotificationTaps() : null,
+    ),
+  );
+}
+
+/// Entry point of the headless engine that decides incoming SMS
+/// (`SmsBackgroundEngine.kt` starts it by this name; keep the pragma).
+@pragma('vm:entry-point')
+Future<void> smsBackgroundMain() => runSmsBackground();

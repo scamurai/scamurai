@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/strings.dart';
+
+void main() {
+  group('pickLocale follows the phone', () {
+    test('Arabic phone gets Arabic', () {
+      expect(pickLocale(const [Locale('ar', 'IL')]), const Locale('ar'));
+    });
+
+    test('Hebrew phone gets Hebrew', () {
+      expect(pickLocale(const [Locale('he', 'IL')]), const Locale('he'));
+    });
+
+    test('first supported language in the list wins', () {
+      const locales = [Locale('en'), Locale('ar'), Locale('he')];
+      expect(pickLocale(locales), const Locale('ar'));
+    });
+
+    test('anything else gets Hebrew', () {
+      expect(pickLocale(const [Locale('ru')]), const Locale('he'));
+      expect(pickLocale(null), const Locale('he'));
+    });
+  });
+
+  testWidgets('Arabic: Arabic texts, right-to-left', (tester) async {
+    await tester.pumpWidget(
+      SafeSmsApp(
+        repository: FakeMessageRepository(),
+        locale: const Locale('ar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.ar.inboxTitle), findsOneWidget);
+    expect(find.text(Strings.ar.knownContact), findsNWidgets(3));
+    expect(find.text(Strings.he.inboxTitle), findsNothing);
+    final context = tester.element(find.text(Strings.ar.inboxTitle));
+    expect(Directionality.of(context), TextDirection.rtl);
+  });
+
+  test('every Arabic text is filled in', () {
+    const ar = Strings.ar;
+    final texts = [
+      ar.inboxTitle,
+      ar.inboxEmpty,
+      ar.knownContact,
+      ar.replyHint,
+      ar.send,
+      ar.sendFailed,
+      ar.notSent,
+      ar.tryAgain,
+      ar.newMessage,
+      ar.toNumber,
+      ar.writeTo,
+      ar.noContactsFound,
+      ar.yesterday,
+      ar.setupTitle,
+      ar.setupExplanation,
+      ar.setupButton,
+      ar.setupRefused,
+      ar.setupOpenSettings,
+    ];
+    expect(texts.where((t) => t.trim().isEmpty), isEmpty);
+  });
+}
