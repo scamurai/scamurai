@@ -2,7 +2,7 @@
 
 Scamurai is an Android SMS app for older adults. It helps users avoid fraud and phishing by screening incoming texts before they reach the inbox. The app appears as **SafeSMS** on Android.
 
-## MVP 0.1.0
+## Android MVP 0.1.0+1
 
 - Guided setup makes SafeSMS the default SMS app.
 - Bundled offline rules screen incoming SMS from unknown senders. Safe texts reach the inbox and can trigger a notification. Texts classified as suspicious or malicious stay out of the Android SMS inbox and notifications.
@@ -14,7 +14,7 @@ The filter uses the bundled rules and blocklist. It can miss scams or flag legit
 
 ## Install the submission APK
 
-1. Download the APK and its accompanying `BUILD_INFO.txt`, `SHA256SUMS`, [license](LICENSE), and third-party notices from the submission package. The build record identifies the exact source commit.
+1. Open the [v0.1.1 GitHub release](https://github.com/scamurai/scamurai/releases/tag/v0.1.1) and unpack the submission ZIP. It contains the APK, `BUILD_INFO.txt`, `SHA256SUMS`, the [license](LICENSE), and third-party notices. The v0.1.1 documentation release uses the verified SafeSMS 0.1.0+1 APK from v0.1.0. The build record identifies the original APK source commit.
 2. Use an Android 10 (API 29) or later phone with USB debugging enabled, or a running Android emulator with SMS support. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and add its directory to your `PATH`. On a phone, accept the computer’s USB debugging prompt.
 3. Run the following commands from the downloaded package directory. Select your target serial from `adb devices -l`. The example uses a single emulator.
 
@@ -49,7 +49,7 @@ You need access to the private GitHub repository, Git, [Flutter 3.44.0 stable](h
 Accept the Android SDK terms when installing the packages in Android Studio. Use the Android SDK location shown in Android Studio for `ANDROID_HOME` if Flutter does not detect it. Put Flutter’s `bin` and the SDK’s `platform-tools` on your `PATH`. An internet connection is needed on the first source build to fetch Dart and Gradle dependencies. Flutter generates the project-local Gradle wrapper and `local.properties`.
 
 ```sh
-git clone --branch release/0.1.0 https://github.com/scamurai/scamurai.git
+git clone --branch v0.1.1 https://github.com/scamurai/scamurai.git
 cd scamurai
 git rev-parse HEAD
 flutter --version
@@ -61,7 +61,7 @@ flutter pub get
 
 Recent Android command-line tools may say that `--licenses` is no longer needed while Flutter 3.44.0 reports license status as unknown. This combination built successfully with the SDK packages and licenses installed. If Gradle reports an unaccepted license for a required package, use Android Studio’s SDK Manager to install that package and accept its terms. Xcode and CocoaPods checks apply to other platforms.
 
-Compare the checkout SHA with `BUILD_INFO.txt` and check out the recorded commit if they differ. After the release tag is published, you can substitute `v0.1.0` for the release branch in the clone command. Start your Android target and select its serial as in the APK instructions, then run:
+The clone command pins the checkout to the published `v0.1.1` tag. The documentation revision and the original APK source commit are recorded separately in `BUILD_INFO.txt`. Start your Android target and select its serial as in the APK instructions, then run the command below.
 
 ```sh
 flutter run -d "$ANDROID_SERIAL"
