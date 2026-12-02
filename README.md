@@ -14,7 +14,7 @@ The filter uses the bundled rules and blocklist. It can miss scams or flag legit
 
 ## Install the submission APK
 
-1. Open the [GitHub Releases page](https://github.com/scamurai/scamurai/releases) and unpack the submission ZIP. It contains the APK, `BUILD_INFO.txt`, `SHA256SUMS`, the [license](LICENSE), and third-party notices. The v0.1.1 documentation release uses the verified SafeSMS 0.1.0+1 APK from v0.1.0. The build record identifies the original APK source commit.
+1. Open the [v0.1.1 GitHub release](https://github.com/scamurai/scamurai/releases/tag/v0.1.1) and unpack the submission ZIP. It contains the APK, `BUILD_INFO.txt`, `SHA256SUMS`, the [license](LICENSE), and third-party notices. The v0.1.1 documentation release uses the verified SafeSMS 0.1.0+1 APK from v0.1.0. The build record identifies the original APK source commit.
 2. Use an Android 10 (API 29) or later phone with USB debugging enabled, or a running Android emulator with SMS support. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and add its directory to your `PATH`. On a phone, accept the computer’s USB debugging prompt.
 3. Run the following commands from the downloaded package directory. Select your target serial from `adb devices -l`. The example uses a single emulator.
 
