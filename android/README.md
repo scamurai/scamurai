@@ -14,5 +14,6 @@ Only **A1** edits native code here: the receiver classes every default SMS app n
 | `receive/MmsDeliverReceiver`, `receive/HeadlessSmsSendService` | Required by Android for the default SMS role; do nothing in sprint 0 |
 | `sms/SmsChannel`, `sms/SmsStore` (A2) | Read / send / insert SMS for Dart on the `safesms/sms` channel |
 
-Watch timing on a device: `adb logcat -s SafeSMS`.
-Send a test SMS to the emulator: `adb emu sms send 0501234567 "SCAM test"`.
+To exercise the release filter and Android setup, follow the
+[verified demonstration scenarios](../README.md#demonstrate-the-mvp).
+Inspect verdicts and timings with `adb -s "$ANDROID_SERIAL" logcat -d -s SafeSMS`.

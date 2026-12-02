@@ -1,14 +1,36 @@
-# Third-party code and packages
+# Third-party licenses and attributions
 
-Every external package, copied snippet or tool goes here before it's merged.
+The [MIT License](LICENSE) covers Scamurai’s original software and associated documentation. The components below retain the upstream notices and licenses. The resolved versions are recorded in [pubspec.lock](pubspec.lock) and in the Android release dependency inventory supplied with the APK.
 
-**Allowed:** MIT, BSD, Apache-2.0 (keep their copyright notice).
-**Not allowed:** GPL, AGPL, LGPL, or code with no license. Fossify Messages is GPL-3: read it, don't copy it.
-Anything else: ask your team lead first.
+## Flutter and Dart
 
-| Name | Link | License | Why we use it |
-|---|---|---|---|
-| Flutter SDK | https://github.com/flutter/flutter | BSD-3-Clause | App framework |
-| flutter_lints (dev) | https://pub.dev/packages/flutter_lints | BSD-3-Clause | Lint rules for `flutter analyze` |
-| actions/checkout (CI) | https://github.com/actions/checkout | MIT | Checks out the repo in CI |
-| subosito/flutter-action (CI) | https://github.com/subosito/flutter-action | MIT | Installs Flutter in CI |
+| Component | License and notice |
+|---|---|
+| Flutter 3.44.0 framework, `flutter_localizations`, and `flutter_test` | BSD-3-Clause. [Flutter license](https://github.com/flutter/flutter/blob/3.44.0/LICENSE). `flutter_test` is development-only. |
+| Flutter engine, Android embedding, and `sky_engine` | The Flutter engine has its own dependency notices. Keep the generated `assets/flutter_assets/NOTICES.Z` in the APK and distribute the readable Flutter notices from the submission package. [Flutter licensing FAQ](https://docs.flutter.dev/resources/faq#which-software-licenses-apply-to-flutter-and-its-dependencies). |
+| `async`, `boolean_selector`, `characters`, `collection`, `flutter_lints`, `intl`, `leak_tracker`, `leak_tracker_flutter_testing`, `leak_tracker_testing`, `lints`, `matcher`, `meta`, `path`, `source_span`, `stack_trace`, `stream_channel`, `string_scanner`, `term_glyph`, `test_api`, `vm_service` | BSD-3-Clause. Each pinned package supplies its own copyright notice in its package `LICENSE`. |
+| [`vector_math` 2.2.0](https://pub.dev/packages/vector_math/versions/2.2.0/license) | BSD-3-Clause with a zlib notice for included code. Preserve both notices. |
+| [`clock` 1.1.2](https://pub.dev/packages/clock/versions/1.1.2/license), [`fake_async` 1.3.3](https://pub.dev/packages/fake_async/versions/1.3.3/license), [`material_color_utilities` 0.13.0](https://pub.dev/packages/material_color_utilities/versions/0.13.0/license) | Apache-2.0 with package-specific attribution. |
+
+The generated Flutter engine notices include an MPL-2.0 notice for Dart’s fallback root certificates. The pinned Dart build enables that target on Linux, Windows, and Fuchsia. The Android artifact retains the upstream notice bundle. [Dart build rules](https://github.com/dart-lang/sdk/blob/98116461144f4429ab873f8497023a5ec3b08127/runtime/bin/BUILD.gn#L584-L590)
+
+## Android release dependencies
+
+The Flutter embedding resolves AndroidX Activity, Annotation, Arch Core, Collection, Concurrent, Core, CustomView, ExifInterface, Fragment, Interpolator, Lifecycle, Loader, ProfileInstaller, SavedState, Startup, Tracing, VersionedParcelable, ViewPager, and Window components. It also resolves Kotlin standard libraries, Kotlin coroutines, JetBrains annotations, JSpecify, ReLinker, and Guava ListenableFuture. These artifacts use [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0.html). The submission package contains the exact Maven coordinates, the Apache-2.0 text, and applicable upstream notices.
+
+## Assets
+
+- **Material Icons**, copyright 2019 Google LLC. The font is from [Flutter 3.44.0’s pinned fonts archive](https://storage.googleapis.com/flutter_infra_release/flutter/fonts/3012db47f3130e62f7cc0beabff968a33cbec8d8/fonts.zip), whose `MaterialIcons_LICENSE.txt` specifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Flutter subsets the font in the release APK. The submission package carries the upstream font license.
+- **Flutter launcher artwork and Android template**. The stock launcher PNGs in `android/app/src/main/res/mipmap-*/` match the Flutter Android template and retain the [Flutter template notice](docs/licenses/flutter-template.txt). The Flutter name and logo are subject to [Google’s Flutter brand guidelines](https://docs.flutter.dev/brand).
+
+## Build and CI tools
+
+| Tool | License |
+|---|---|
+| [Gradle 9.1.0](https://github.com/gradle/gradle/blob/v9.1.0/LICENSE), [Android Gradle Plugin 9.0.1](https://developer.android.com/build/releases/agp-9-0-0-release-notes), [Kotlin Gradle plugin 2.3.20](https://github.com/JetBrains/kotlin/tree/v2.3.20/license) | Apache-2.0 |
+| [`actions/checkout@v5`](https://github.com/actions/checkout/blob/v5/LICENSE) | MIT |
+| [`subosito/flutter-action@v2`](https://github.com/subosito/flutter-action/blob/v2/LICENSE) | MIT |
+
+## Adding dependencies or copied material
+
+Record new dependencies and copied material here and retain their original notices. For directly selected code and packages, use MIT, BSD, or Apache-2.0 unless the team approves another license. [Fossify Messages](https://github.com/FossifyOrg/Messages/blob/main/LICENSE) is GPL-3.0 and is a reference only.
