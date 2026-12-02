@@ -46,7 +46,7 @@ You need access to the private GitHub repository, Git, [Flutter 3.44.0 stable](h
 - Android NDK (Side by side) `28.2.13676358`
 - Android Emulator and a system image with SMS support if using an emulator. The verification used an Android 14 (API 34) Google APIs image.
 
-Use the Android SDK location shown in Android Studio for `ANDROID_HOME` if Flutter does not detect it. Put Flutter’s `bin` and the SDK’s `platform-tools` on your `PATH`. An internet connection is needed on the first source build to fetch Dart and Gradle dependencies. Flutter generates the project-local Gradle wrapper and `local.properties`.
+Accept the Android SDK terms when installing the packages in Android Studio. Use the Android SDK location shown in Android Studio for `ANDROID_HOME` if Flutter does not detect it. Put Flutter’s `bin` and the SDK’s `platform-tools` on your `PATH`. An internet connection is needed on the first source build to fetch Dart and Gradle dependencies. Flutter generates the project-local Gradle wrapper and `local.properties`.
 
 ```sh
 git clone --branch release/0.1.0 https://github.com/scamurai/scamurai.git
@@ -58,6 +58,8 @@ flutter doctor
 flutter devices
 flutter pub get
 ```
+
+Recent Android command-line tools may say that `--licenses` is no longer needed while Flutter 3.44.0 reports license status as unknown. This combination built successfully with the SDK packages and licenses installed. If Gradle reports an unaccepted license for a required package, use Android Studio’s SDK Manager to install that package and accept its terms. Xcode and CocoaPods checks apply to other platforms.
 
 Compare the checkout SHA with `BUILD_INFO.txt` and check out the recorded commit if they differ. After the release tag is published, you can substitute `v0.1.0` for the release branch in the clone command. Start your Android target and select its serial as in the APK instructions, then run:
 
