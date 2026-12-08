@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'about_screen.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
@@ -136,7 +137,16 @@ class _InboxScreenState extends State<InboxScreen> {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(strings.inboxTitle)),
+      appBar: AppBar(
+        title: Text(strings.inboxTitle),
+        actions: [
+          IconButton(
+            tooltip: strings.about,
+            onPressed: () => AboutScreen.open(context),
+            icon: const Icon(Icons.info_outline),
+          ),
+        ],
+      ),
       body: _body(strings),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _compose,

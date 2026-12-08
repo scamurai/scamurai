@@ -27,7 +27,10 @@ class Strings {
     required this.setupButton,
     required this.setupRefused,
     required this.setupOpenSettings,
+    required this.about,
   });
+
+  static const appName = 'Scamurai';
 
   /// Hebrew, the default.
   static const he = Strings._(
@@ -45,13 +48,14 @@ class Strings {
     writeTo: 'כתיבה למספר',
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
-    setupTitle: 'ברוכים הבאים ל-SafeSMS',
+    setupTitle: 'ברוכים הבאים ל-$appName',
     setupExplanation:
-        'SafeSMS מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
-        'לחצו על הכפתור ובחרו ב-SafeSMS.',
+        '$appName מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
+        'לחצו על הכפתור ובחרו ב-$appName.',
     setupButton: 'התחילו',
-    setupRefused: 'SafeSMS עדיין לא מגן עליכם. לחצו שוב ובחרו ב-SafeSMS.',
+    setupRefused: '$appName עדיין לא מגן עליכם. לחצו שוב ובחרו ב-$appName.',
     setupOpenSettings: 'פתיחת הגדרות הטלפון',
+    about: 'מידע על האפליקציה',
   );
 
   /// Arabic.
@@ -70,13 +74,14 @@ class Strings {
     writeTo: 'اكتب إلى الرقم',
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
-    setupTitle: 'مرحبًا بك في SafeSMS',
+    setupTitle: 'مرحبًا بك في $appName',
     setupExplanation:
-        'يخفي SafeSMS رسائل الاحتيال قبل أن تصل إليك. '
-        'اضغط على الزر واختر SafeSMS.',
+        'يخفي $appName رسائل الاحتيال قبل أن تصل إليك. '
+        'اضغط على الزر واختر $appName.',
     setupButton: 'ابدأ',
-    setupRefused: 'SafeSMS لا يحميك بعد. اضغط مرة أخرى واختر SafeSMS.',
+    setupRefused: '$appName لا يحميك بعد. اضغط مرة أخرى واختر $appName.',
     setupOpenSettings: 'فتح إعدادات الهاتف',
+    about: 'حول التطبيق',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -143,4 +148,7 @@ class Strings {
 
   /// Opens Android's default-apps settings.
   final String setupOpenSettings;
+
+  /// Opens app information and software licenses.
+  final String about;
 }

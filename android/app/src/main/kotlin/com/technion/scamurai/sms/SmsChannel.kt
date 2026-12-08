@@ -1,4 +1,4 @@
-package com.safesms.app.sms
+package com.technion.scamurai.sms
 
 import android.content.Context
 import android.os.Handler

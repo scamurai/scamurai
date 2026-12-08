@@ -1,4 +1,4 @@
-package com.safesms.app
+package com.technion.scamurai
 
 import android.Manifest
 import android.app.role.RoleManager
@@ -7,10 +7,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import com.safesms.app.contacts.ContactsChannel
-import com.safesms.app.receive.Notifier
-import com.safesms.app.receive.SmsBackgroundEngine
-import com.safesms.app.sms.SmsChannel
+import com.technion.scamurai.contacts.ContactsChannel
+import com.technion.scamurai.receive.Notifier
+import com.technion.scamurai.receive.SmsBackgroundEngine
+import com.technion.scamurai.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel

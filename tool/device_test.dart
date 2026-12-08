@@ -4,7 +4,7 @@ import 'dart:io';
 /// Sprint 0 device test (F3, issue #9): sends the shared dataset to an
 /// emulator and checks that no blocked message leaks.
 ///
-/// Run from the repository root, with SafeSMS installed as a debug build and
+/// Run from the repository root, with Scamurai installed as a debug build and
 /// set as the default SMS app:
 ///
 ///   dart tool/device_test.dart send  [--app-closed] [options]
@@ -40,7 +40,7 @@ void main(List<String> args) async {
   }
 }
 
-const _package = 'com.safesms.app';
+const _package = 'com.technion.scamurai';
 const _runFile = 'build/device_test_run.json';
 const _reportFile = 'build/device_test_report.md';
 final _phoneNumber = RegExp(r'^\+?[0-9]{3,15}$');
@@ -137,7 +137,7 @@ Future<void> _send(_Options options) async {
     await _adb(options, ['shell', 'input', 'keyevent', 'KEYCODE_HOME']);
     await Future<void>.delayed(const Duration(seconds: 1));
     await _adb(options, ['shell', 'am', 'kill', _package]);
-    stdout.writeln('SafeSMS process killed; testing with the app closed.');
+    stdout.writeln('Scamurai process killed; testing with the app closed.');
   }
 
   await _adb(options, ['logcat', '-c']);
@@ -208,7 +208,7 @@ Future<void> _check(_Options options) async {
   ]);
   final inboxText = _squash(inbox);
 
-  // 2. SafeSMS's hidden store (debug builds allow run-as).
+  // 2. Scamurai's hidden store (debug builds allow run-as).
   final hidden = <String>[];
   final hiddenRaw = await _adb(options, [
     'shell',
