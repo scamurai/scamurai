@@ -30,10 +30,20 @@ Future<void> runSmsBackground() async {
         'body': body,
       });
   final filesDir = await _channel.invokeMethod<String>('filesDir');
+  final hiddenStore = HiddenStore(
+    File('$filesDir/${HiddenStore.fileName}'),
+    cipher: _channel,
+  );
+  try {
+    await hiddenStore.sealPlainLines();
+  } on Object catch (e) {
+    // Receiving SMS must still start; the lines are sealed on the next start.
+    debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
+  }
   final handler = IncomingSmsHandler(
     filter: activeFilter,
     repository: repository,
-    hiddenStore: HiddenStore(File('$filesDir/${HiddenStore.fileName}')),
+    hiddenStore: hiddenStore,
     lookupContact: repository.contactName,
     notify: notify,
   );
