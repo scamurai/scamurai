@@ -20,6 +20,7 @@ The Flutter embedding resolves AndroidX Activity, Annotation, Arch Core, Collect
 
 ## Assets
 
+- **Offline scam blocklist**. The [filter source table](lib/filter/README.md#blocklist-sources) records the source, confidence level and license status for each hostname. Only hostnames are bundled.
 - **Material Icons**, copyright 2019 Google LLC. The font is from [Flutter 3.44.0’s pinned fonts archive](https://storage.googleapis.com/flutter_infra_release/flutter/fonts/3012db47f3130e62f7cc0beabff968a33cbec8d8/fonts.zip), whose `MaterialIcons_LICENSE.txt` specifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Flutter subsets the font in the release APK. The submission package carries the upstream font license.
 - **Flutter launcher artwork and Android template**. The stock launcher PNGs in `android/app/src/main/res/mipmap-*/` match the Flutter Android template and retain the [Flutter template notice](docs/licenses/flutter-template.txt). The Flutter name and logo are subject to [Google’s Flutter brand guidelines](https://docs.flutter.dev/brand).
 

@@ -104,11 +104,43 @@ void main() {
     expect(blocked / unsafe, greaterThanOrEqualTo(0.9));
   });
 
-  test('saved contacts override even the domain blocklist', () {
-    expect(
-      filter.decide(sms('https://il-post-delivery.example', isContact: true)),
-      Verdict.safe,
-    );
+  test('every bundled host blocks links except from saved contacts', () {
+    final hosts = (jsonDecode(blocklistJson) as List).cast<String>();
+    expect(hosts, isNotEmpty);
+    final uniqueHosts = hosts.map((host) => host.toLowerCase()).toSet();
+    expect(uniqueHosts, hasLength(hosts.length));
+    for (final host in hosts) {
+      final link = 'https://$host/';
+      expect(filter.decide(sms(link)), Verdict.malicious, reason: host);
+      expect(filter.decide(sms('www.$host')), Verdict.malicious, reason: host);
+      expect(
+        filter.decide(sms(link, isContact: true)),
+        Verdict.safe,
+        reason: host,
+      );
+    }
+  });
+
+  test('official sites, shared shorteners and unrelated tenants pass', () {
+    for (final host in [
+      'israelpost.co.il',
+      'www.iec.co.il',
+      'service.kvish6.co.il',
+      'www.pango.co.il',
+      'www.leumi.co.il',
+      'www.btl.gov.il',
+      'www.max.co.il',
+      'www.golf-il.co.il',
+      'www.elal.com',
+      'www.gov.il',
+      'did.li',
+      'bit.ly',
+      'tinyurl.com',
+      'replit.app',
+      'another-project.replit.app',
+    ]) {
+      expect(filter.decide(sms('https://$host/')), Verdict.safe, reason: host);
+    }
   });
 
   test('ordinary unknown links, brands, urgency and OTPs alone pass', () {
