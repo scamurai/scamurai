@@ -17,4 +17,4 @@
 | `widgets.dart`, `format.dart`, `strings.dart` | A3 | Shared pieces |
 | `setup_screen.dart`, `home_gate.dart` | A4 | First-run screen with one big button; setup until SafeSMS is the default SMS app |
 
-Tests live in `test/ui/` and `test/setup/`.
+Tests live in `test/ui/` and `test/setup/`. `test/ui/accessibility_test.dart` is the accessibility audit (text size, labels, tap targets, contrast, taps from the inbox); results are in `docs/accessibility-audit.md`.

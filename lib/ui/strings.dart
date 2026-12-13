@@ -22,6 +22,7 @@ class Strings {
     required this.writeTo,
     required this.noContactsFound,
     required this.yesterday,
+    required this.loading,
     required this.setupTitle,
     required this.setupExplanation,
     required this.setupButton,
@@ -45,6 +46,7 @@ class Strings {
     writeTo: 'כתיבה למספר',
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
+    loading: 'טוען',
     setupTitle: 'ברוכים הבאים ל-SafeSMS',
     setupExplanation:
         'SafeSMS מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
@@ -70,6 +72,7 @@ class Strings {
     writeTo: 'اكتب إلى الرقم',
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
+    loading: 'جارٍ التحميل',
     setupTitle: 'مرحبًا بك في SafeSMS',
     setupExplanation:
         'يخفي SafeSMS رسائل الاحتيال قبل أن تصل إليك. '
@@ -128,6 +131,9 @@ class Strings {
 
   /// "Yesterday", for message times.
   final String yesterday;
+
+  /// Read by a screen reader while a list is loading (never shown).
+  final String loading;
 
   /// Setup screen title.
   final String setupTitle;

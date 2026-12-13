@@ -85,6 +85,10 @@ ThemeData buildSafeSmsTheme() {
       border: OutlineInputBorder(),
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: TextStyle(fontSize: kBodyTextSize, color: Color(0xFF555555)),
+      labelStyle: TextStyle(fontSize: kBodyTextSize),
+      // A label that floats above its field is drawn at 75% of its style,
+      // so ask for more to keep it at the minimum size on screen.
+      floatingLabelStyle: TextStyle(fontSize: kMinTextSize / 0.75),
     ),
   );
 }

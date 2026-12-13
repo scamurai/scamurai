@@ -5,6 +5,7 @@ import '../sms/message_repository.dart';
 import 'conversation_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// New message. The top field searches saved contacts by name or number as
 /// the user types (the whole list shows before typing). Tapping a contact,
@@ -105,7 +106,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
       },
       decoration: InputDecoration(
         labelText: strings.toNumber,
-        labelStyle: const TextStyle(fontSize: kBodyTextSize),
         prefixIcon: const Icon(Icons.search, size: 30),
       ),
     );
@@ -152,7 +152,7 @@ class _WriteToNumberTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return TappableRow(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -193,7 +193,7 @@ class _ContactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return TappableRow(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -213,13 +213,16 @@ class _ContactRow extends StatelessWidget {
     final initial = contact.name.isEmpty ? '?' : contact.name.characters.first;
     return Row(
       children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: kPrimaryColor,
-          foregroundColor: Colors.white,
-          child: Text(
-            initial,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        // Decorative: the name next to it already says who it is.
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: 26,
+            backgroundColor: kPrimaryColor,
+            foregroundColor: Colors.white,
+            child: Text(
+              initial,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
           ),
         ),
         const SizedBox(width: 14),
