@@ -5,8 +5,7 @@ import 'strings.dart';
 import 'theme.dart';
 
 /// First-run screen: one sentence of explanation and one big button that
-/// makes SafeSMS the default SMS app, then asks for contacts and
-/// notifications.
+/// makes SafeSMS the default SMS app. `HomeGate` finishes the setup.
 class SetupScreen extends StatefulWidget {
   /// Creates the screen. [onDone] runs once SafeSMS holds the role.
   const SetupScreen({super.key, required this.role, required this.onDone});
@@ -14,7 +13,7 @@ class SetupScreen extends StatefulWidget {
   /// The platform side.
   final DefaultSmsRole role;
 
-  /// Called after the role is granted (other permissions may be refused).
+  /// Called after the role is granted.
   final VoidCallback onDone;
 
   @override
@@ -36,12 +35,8 @@ class _SetupScreenState extends State<SetupScreen> {
       debugPrint('SafeSMS: asking for the SMS role failed: $e');
     }
     if (granted) {
-      try {
-        // Refusing these still leaves a working app (no names, no sound).
-        await widget.role.requestPermissions();
-      } on Object catch (e) {
-        debugPrint('SafeSMS: asking for permissions failed: $e');
-      }
+      // The gate asks for the other permissions and cleans up; the button
+      // stays greyed out until it swaps this screen for the inbox.
       widget.onDone();
       return;
     }

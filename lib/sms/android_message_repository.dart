@@ -60,6 +60,14 @@ class AndroidMessageRepository implements MessageRepository {
     _controller.add(stored == null ? message : messageFromMap(stored));
   }
 
+  /// Every received message in the phone's SMS store, newest first. For the
+  /// setup cleanup (`existing_sms_cleanup.dart`).
+  Future<List<Message>> inbox() => _list('inbox');
+
+  /// Removes the stored message with [id] from the phone's SMS store.
+  Future<void> delete(String id) =>
+      _channel.invokeMethod<void>('delete', {'id': id});
+
   @override
   Stream<Message> get newMessages => _controller.stream;
 

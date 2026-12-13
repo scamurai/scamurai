@@ -192,6 +192,25 @@ class SmsStore(private val context: Context) {
         return message(uri, address, body, timestamp, incoming = true)
     }
 
+    /**
+     * Every received message, newest first, for the setup cleanup. Not
+     * capped like [conversations]: a scam must not survive by being old.
+     */
+    fun inbox(): List<Map<String, Any?>> {
+        val result = ArrayList<Map<String, Any?>>()
+        query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
+            while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    /**
+     * Removes the stored message with [id] and returns how many rows went
+     * (0 if it was already gone). Default SMS app only.
+     */
+    fun delete(id: String): Int =
+        resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
+
     /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
     fun contactName(address: String): String? = contactCache.getOrPut(address) {
         try {

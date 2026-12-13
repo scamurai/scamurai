@@ -10,6 +10,10 @@ import 'setup_screen.dart';
 /// Shows the setup screen until SafeSMS is the default SMS app, then the
 /// inbox. Checks again whenever the app comes back to the foreground, in
 /// case the user picked another SMS app in the phone's settings.
+///
+/// When SafeSMS becomes the default app (through the button or the phone's
+/// settings) it asks for contacts and notifications, then removes the scams
+/// already on the phone, and only then shows the inbox.
 class HomeGate extends StatefulWidget {
   /// Creates the gate.
   const HomeGate({
@@ -38,6 +42,10 @@ class HomeGate extends StatefulWidget {
 
 class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
   bool? _held;
+  bool _finishing = false;
+
+  /// Changes when a cleanup removed messages, so the inbox reads them again.
+  int _cleanups = 0;
 
   @override
   void initState() {
@@ -59,18 +67,47 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
 
   Future<void> _check() async {
     final held = await widget.role.isHeld();
-    if (mounted && held != _held) setState(() => _held = held);
+    if (!mounted || held == _held) return;
+    if (held && _held == false) return _finishSetup();
+    setState(() => _held = held);
+    // Already the default app at launch: the role may have been given in the
+    // phone's settings, so clean up behind the inbox.
+    if (held) await _clean();
+  }
+
+  /// The role was just granted. Contacts come first: a saved contact's
+  /// message is always safe, so the cleanup must be able to see contacts.
+  Future<void> _finishSetup() async {
+    // Coming back from Android's dialog also runs [_check]; finish once.
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      // Refusing these still leaves a working app (no names, no sound).
+      await widget.role.requestPermissions();
+    } on Object catch (e) {
+      debugPrint('SafeSMS: asking for permissions failed: $e');
+    }
+    await _clean();
+    _finishing = false;
+    if (mounted) setState(() => _held = true);
+  }
+
+  Future<void> _clean() async {
+    try {
+      final removed = await widget.role.cleanExisting();
+      if (removed > 0 && mounted) setState(() => _cleanups++);
+    } on Object catch (e) {
+      debugPrint('SafeSMS: the setup cleanup failed: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return switch (_held) {
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      false => SetupScreen(
-        role: widget.role,
-        onDone: () => setState(() => _held = true),
-      ),
+      false => SetupScreen(role: widget.role, onDone: _finishSetup),
       true => InboxScreen(
+        key: ValueKey(_cleanups),
         repository: widget.repository,
         contacts: widget.contacts,
         notificationTaps: widget.notificationTaps,

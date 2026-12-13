@@ -1,0 +1,84 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/existing_sms_cleanup.dart';
+import 'package:safesms/sms/hidden_store.dart';
+import 'package:safesms/sms/message_repository.dart';
+
+void main() {
+  late Directory dir;
+  late HiddenStore hidden;
+  late List<Message> phone;
+
+  Message msg(String id, String body, {String? name}) => Message(
+    id: id,
+    address: '+97250000000$id',
+    body: body,
+    timestamp: DateTime(2026, 12, 1, 9, int.parse(id)),
+    isIncoming: true,
+    contactName: name,
+  );
+
+  Future<int> clean({Future<void> Function(String id)? delete}) =>
+      cleanExistingSms(
+        filter: const _Filter(),
+        hiddenStore: hidden,
+        readInbox: () async => List.of(phone),
+        delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
+      );
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('safesms_cleanup');
+    hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
+    phone = [
+      msg('1', 'See you at five'),
+      msg('2', 'SCAM: pay now http://bad.example'),
+      msg('3', 'SCAM: but from my daughter', name: 'Michal'),
+      msg('4', 'SCAM: your parcel is waiting'),
+    ];
+  });
+
+  tearDown(() => dir.delete(recursive: true));
+
+  test('scams move to the hidden store; safe messages stay', () async {
+    expect(await clean(), 2);
+    expect(phone.map((m) => m.id), ['1', '3']);
+    final blocked = await hidden.all();
+    expect(blocked.map((b) => b.body), [
+      'SCAM: pay now http://bad.example',
+      'SCAM: your parcel is waiting',
+    ]);
+    expect(blocked.first.sender, '+972500000002');
+    expect(blocked.first.timestamp, DateTime(2026, 12, 1, 9, 2));
+    expect(blocked.first.verdict, 'malicious');
+  });
+
+  test('running twice neither duplicates nor loses messages', () async {
+    await clean();
+    expect(await clean(), 0);
+    expect(phone, hasLength(2));
+    expect(await hidden.all(), hasLength(2));
+  });
+
+  test('a delete that failed is finished by the next run, '
+      'without a second hidden copy', () async {
+    expect(await clean(delete: (id) async => throw StateError('no')), 0);
+    expect(phone, hasLength(4)); // Nothing lost.
+    expect(await hidden.all(), hasLength(2));
+
+    expect(await clean(), 2);
+    expect(phone.map((m) => m.id), ['1', '3']);
+    expect(await hidden.all(), hasLength(2));
+  });
+}
+
+/// Like the real filter: a saved contact is always safe.
+class _Filter implements SmsFilter {
+  const _Filter();
+
+  @override
+  Verdict decide(Sms sms) => !sms.isContact && sms.body.contains('SCAM')
+      ? Verdict.malicious
+      : Verdict.safe;
+}

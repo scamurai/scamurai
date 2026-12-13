@@ -67,6 +67,8 @@ class SmsChannel private constructor(
                         call.argument<String>("body")!!,
                         call.argument<Number>("timestamp")!!.toLong(),
                     )
+                    "inbox" -> store.inbox()
+                    "delete" -> store.delete(call.argument<String>("id")!!)
                     "contactName" -> store.contactName(call.argument<String>("address")!!)
                     else -> NOT_IMPLEMENTED
                 }
