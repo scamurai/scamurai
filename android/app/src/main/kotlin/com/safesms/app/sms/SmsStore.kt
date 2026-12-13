@@ -31,6 +31,7 @@ class SmsStore(private val context: Context) {
      */
     private val contactCache = ConcurrentHashMap<String, String>()
     @Volatile private var contactCacheStarted = 0L
+    @Volatile private var phoneBook: PhoneBook? = null
 
     /** Latest message of every conversation, newest first. */
     fun conversations(): List<Map<String, Any?>> {
@@ -207,31 +208,66 @@ class SmsStore(private val context: Context) {
         val now = SystemClock.elapsedRealtime()
         if (now - contactCacheStarted > CONTACT_CACHE_MS) {
             contactCache.clear()
+            phoneBook = null
             contactCacheStarted = now
         }
-        val name = contactCache[address] ?: (lookUpContactName(address) ?: NO_CONTACT)
-            .also { contactCache[address] = it }
+        val name = contactCache[address] ?: run {
+            val book = phoneBook ?: loadPhoneBook()?.also { phoneBook = it }
+                ?: return null // No contacts permission yet: ask again next time.
+            (book.nameFor(address) ?: NO_CONTACT).also { contactCache[address] = it }
+        }
         return if (name === NO_CONTACT) null else name
     }
 
-    private fun lookUpContactName(address: String): String? =
+    /**
+     * Every saved phone number with its contact's name, read in one query.
+     * Asking the contacts provider about each sender took about 6 ms per
+     * sender, seconds for a full inbox. Null without READ_CONTACTS.
+     */
+    private fun loadPhoneBook(): PhoneBook? =
         try {
-            val uri = Uri.withAppendedPath(
-                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-                Uri.encode(address),
-            )
+            val bySuffix = HashMap<String, MutableList<Pair<String, String>>>()
             resolver.query(
-                uri,
-                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ),
                 null,
                 null,
                 null,
-            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val number = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
+                }
+            }
+            PhoneBook(bySuffix)
         } catch (e: SecurityException) {
             null
         } catch (e: IllegalArgumentException) {
             null
         }
+
+    /** Saved numbers grouped by [suffixOf], each with its contact's name. */
+    private inner class PhoneBook(private val bySuffix: Map<String, List<Pair<String, String>>>) {
+        /**
+         * Name of the contact whose number is [address], also when written
+         * another way (+972 54… vs 054…). Sender names with letters ("Bank")
+         * are never a contact's number.
+         */
+        fun nameFor(address: String): String? {
+            if (address.any { it.isLetter() }) return null
+            return bySuffix[suffixOf(address)]
+                ?.firstOrNull { (number, _) -> PhoneNumberUtils.compare(context, address, number) }
+                ?.second
+        }
+    }
+
+    /** The last [SUFFIX_DIGITS] digits of [number] (all of them if fewer). */
+    private fun suffixOf(number: String): String =
+        number.filter { it.isDigit() }.takeLast(SUFFIX_DIGITS)
 
     /**
      * The conversation with [address]. Tries the exact address first, then
@@ -316,6 +352,9 @@ class SmsStore(private val context: Context) {
 
         /** How long contact names are remembered, in milliseconds. */
         const val CONTACT_CACHE_MS = 2 * 60 * 1000L
+
+        /** Digits compared first when matching a sender to a contact. */
+        const val SUFFIX_DIGITS = 7
 
         /** Cached value for an address that is not a saved contact. */
         val NO_CONTACT = String(charArrayOf())
