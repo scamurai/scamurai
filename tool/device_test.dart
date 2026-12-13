@@ -208,11 +208,17 @@ Future<void> _check(_Options options) async {
   ]);
   final inboxText = _squash(inbox);
 
-  // 2. SafeSMS's hidden store (debug builds allow run-as).
+  // 2. SafeSMS's hidden store. It is encrypted, so a debug-only receiver
+  //    (android/app/src/debug) writes a decrypted copy, read with run-as.
   final hidden = <String>[];
+  await _adb(options, [
+    'shell',
+    'am broadcast -n $_package/.debug.DumpHiddenReceiver',
+  ]);
+  const dump = 'cache/blocked_sms_dump.jsonl';
   final hiddenRaw = await _adb(options, [
     'shell',
-    'run-as $_package cat files/blocked_sms.jsonl 2>/dev/null || true',
+    'run-as $_package sh -c "cat $dump 2>/dev/null; rm -f $dump"',
   ]);
   for (final line in const LineSplitter().convert(hiddenRaw)) {
     if (line.trim().isEmpty) continue;
