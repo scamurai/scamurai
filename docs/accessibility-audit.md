@@ -9,7 +9,7 @@ The checks below run on every commit in `test/ui/accessibility_test.dart`.
 |---|---|---|
 | Default text is at least 20 pt | Pass after one fix | Test measures the size every text is painted at, on every screen |
 | Every action within 2 taps of the inbox | Pass | Table below, and one test per action |
-| Accessibility Scanner reports zero errors | **To do on a phone** | Run the scanner on each screen and attach the screenshots to #84 |
+| Accessibility Scanner reports zero errors | 1 real finding, fixed; the rest are scanner limits | See "Accessibility Scanner run" below |
 | Every control has a screen-reader label | Pass after fixes | Flutter's `labeledTapTargetGuideline` on every screen, plus tests of what is read |
 
 The same tests also run Flutter's tap-target (48 x 48) and text-contrast
@@ -41,5 +41,23 @@ Typing is not counted as taps.
 
 ## Accessibility Scanner run
 
-Not done yet. Record here: phone, Android version, app build, and the
-number of suggestions per screen (setup, inbox, conversation, new message).
+Galaxy S22 (SM-S908E), Android 16, Accessibility Scanner 2.5.1, release
+build of commit 14c7979, 13 Dec 2026. Setup was not scanned (the app was
+already the default SMS app).
+
+| Screen | Suggestions | What |
+|---|---|---|
+| Inbox | 5 | 5 x "Unexposed text" |
+| Conversation | 9 | 1 x text contrast, 8 x "Unexposed text" |
+| New message | 1 | 1 x touch target |
+
+- **Text contrast (fixed):** the reply box outline was the default
+  #757780, 4.46:1 on white (minimum 4.5:1). It is now #555555, 7.4:1.
+- **Unexposed text (not a defect):** the scanner reads the screen with
+  text recognition that cannot read Hebrew (it read "הודעות" as "NIyTI"),
+  so it believes the text on screen differs from the screen-reader label.
+  Rows with Latin names were not flagged. The labels are checked by the
+  tests instead.
+- **Touch target (not a defect):** a contact row cut off by the bottom of
+  the list at that scroll position, 49 px visible. Full rows are about
+  230 px.

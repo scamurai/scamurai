@@ -83,6 +83,11 @@ ThemeData buildSafeSmsTheme() {
     ),
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
+      // Darker than the default outline (4.46:1 on white, which
+      // Accessibility Scanner flags): 7.4:1, easier to see for seniors.
+      enabledBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: Color(0xFF555555), width: 1.5),
+      ),
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: TextStyle(fontSize: kBodyTextSize, color: Color(0xFF555555)),
       labelStyle: TextStyle(fontSize: kBodyTextSize),
