@@ -9,7 +9,7 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `rules_sms_filter.dart` | Rule engine; parse JSON once, call `decide()` for each SMS |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
-| `data/blocked_domains.json` | Scam domains named in public Israeli warnings (sources below), plus the reserved demo domain `il-post-delivery.example` used by tests |
+| `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
 | `fake_sms_filter.dart` | Original `SCAM` fake, retained for existing App-team tests |
 
 ## Decisions
@@ -41,20 +41,75 @@ this first implementation. No backend, online lookup or machine-learning model.
 }
 ```
 
-Keep rules in the JSON array. Blocklist entries are bare ASCII domains, not URLs.
+Keep rules in the JSON array. Blocklist entries are bare ASCII hostnames.
+
 ### Blocklist sources
 
-| Domain | Impersonates | Source |
-|---|---|---|
-| `il-post-delivery.example` | — | Reserved demo domain, kept for tests |
-| `isrilpost.co` | Israel Post | ice.co.il/digital-140/news/article/977573 |
-| `israelpost.paliet.top` | Israel Post | israelhayom.co.il/tech/tech-news/article/20019049 (Mar 2026) |
-| `iec-tet.net` | Israel Electric | eset.com/il/blog/home/scams/iec-phishing (May 2022) |
+Each row corresponds to one entry in [the offline blocklist](data/blocked_domains.json).
+The date is the report's publication date or the first observation shown by
+ScanMySMS. These reports document past abuse. Domains can expire or change
+owners, so review the evidence before carrying an entry into a new release.
 
-These are facts reported in public warnings, not a licensed threat feed. Scam
-domains are short-lived, so this list mainly protects against repeats; the rules
-do most of the work. Never add shared shorteners such as `tinyurl.com` or
-`bit.ly`: blocking them would block legitimate messages too.
+Confidence reflects our assessment of the evidence linking each hostname to
+a past scam. Current activity is unverified. The ratings are for reviewers
+and have no effect on how the app handles messages.
+
+- **High** means an official warning or a security research report names
+  the exact hostname and describes its role in a campaign.
+- **Moderate** means a news article or a URL scan identifies the hostname.
+  A scan can flag a specific page or redirect on a host. For `max-il.com`,
+  Gridinsoft also flagged the host, but the original scan shows a redirect.
+- **N/A** marks the reserved demo hostname used only for testing.
+
+Only the reported hostname is bundled. **None stated** means the linked report
+specifies no open data license for the indicators. **Site terms** links to
+ScanMySMS's terms, which specify no open data license for scan results.
+**TLP:CLEAR** permits public sharing of the advisory. The advisory specifies
+no separate data license. The app includes no report text, screenshots or feeds.
+
+| Hostname | Impersonation | Date | Source | Confidence | License or terms |
+|---|---|---|---|---|---|
+| `il-post-delivery.example` | Test fixture | — | [Project demo](../../LICENSE) | N/A | MIT |
+| `iec-tet.net` | Israel Electric | 2022-05-16 | [ESET](https://www.eset.com/il/blog/home/scams/iec-phishing/) | High | None stated |
+| `isrilpost.co` | Israel Post | 2023-08-24 | [ice](https://www.ice.co.il/digital-140/news/article/977573) | Moderate | None stated |
+| `israelpost.paliet.top` | Israel Post | 2026-03-02 | [Israel Hayom](https://www.israelhayom.co.il/tech/tech-news/article/20019049) | Moderate | None stated |
+| `isr-aelpost.sbs` | Israel Post | 2025-04-10 | [Silent Push](https://www.silentpush.com/blog/smishing-triad/) | High | None stated |
+| `israelpost.aiiu.hair` | Israel Post | 2025-09-14 | [ScanMySMS](https://www.scanmysms.com/en/sites/dd595f0d-56a0-4bd0-9c74-5aad1d50ed50) | Moderate | [Site terms][scan-terms] |
+| `israelpost.raqamone.com` | Israel Post | 2026-01-26 | [ScanMySMS](https://www.scanmysms.com/he/sites/423ebd53-003c-465e-ac59-a864d59a7022) | Moderate | [Site terms][scan-terms] |
+| `lsreal-post-trade-track.com` | Israel Post | 2026-02-01 | [ScanMySMS](https://www.scanmysms.com/en/sites/18ff5a27-39fe-4a88-bffc-01203b7fc3a6) | Moderate | [Site terms][scan-terms] |
+| `israekuost.vip` | Israel Post | 2026-02-02 | [ScanMySMS](https://www.scanmysms.com/en/sites/0404cddc-e9e4-4d05-8f9b-92b983965efa) | Moderate | [Site terms][scan-terms] |
+| `israevdost.xyz` | Israel Post | 2026-02-04 | [ScanMySMS](https://www.scanmysms.com/en/sites/98b7b47b-6127-4810-abc7-4ca2da8e1ff4) | Moderate | [Site terms][scan-terms] |
+| `isrzrhpost.top` | Israel Post | 2026-02-07 | [ScanMySMS](https://www.scanmysms.com/he/sites/96f5d3d5-05ab-4c74-9af5-1b9fa85922c8) | Moderate | [Site terms][scan-terms] |
+| `israel-post.top` | Israel Post | 2026-03-04 | [ScanMySMS](https://www.scanmysms.com/en/sites/8f558a2f-f30e-4f76-9753-7478dee3a5e4) | Moderate | [Site terms][scan-terms] |
+| `isrzeqdgst.cam` | Israel Post | 2026-03-12 | [ScanMySMS](https://www.scanmysms.com/en/sites/b2a5b1e0-b923-4bdf-8426-20b514aae128) | Moderate | [Site terms][scan-terms] |
+| `isrvelkopt.cam` | Israel Post | 2026-03-25 | [ScanMySMS](https://www.scanmysms.com/he/sites/3c40d1a9-ab70-4fa3-9a72-9fcc691b806a) | Moderate | [Site terms][scan-terms] |
+| `isgazlrdsi.cam` | Israel Post | 2026-03-26 | [ScanMySMS](https://www.scanmysms.com/en/sites/a16fc019-c328-44a3-a035-0c710c523850) | Moderate | [Site terms][scan-terms] |
+| `track-lsrael-post-2026.com` | Israel Post | 2026-04-21 | [ScanMySMS](https://www.scanmysms.com/en/sites/84128b4e-8d95-46e6-8ba4-6981758bf77f) | Moderate | [Site terms][scan-terms] |
+| `paycoil.co` | Israel Post | 2026-08-17 | [ScanMySMS](https://www.scanmysms.com/he/sites/a6e5ba87-f82d-46d4-9359-08c3f94e694a) | Moderate | [Site terms][scan-terms] |
+| `kvish66.com` | Highway 6 | 2026-02-17 | [ScanMySMS](https://www.scanmysms.com/en/sites/d304c861-4232-4ed7-b928-55470ebc0f60) | Moderate | [Site terms][scan-terms] |
+| `kveich6.000-il.com` | Highway 6 | 2026-04-11 | [ScanMySMS](https://www.scanmysms.com/en/sites/62405f7e-050b-4313-a8b0-382e1a7504a4) | Moderate | [Site terms][scan-terms] |
+| `kivesh6.001-il.com` | Highway 6 | 2026-04-13 | [ScanMySMS](https://www.scanmysms.com/en/sites/4f8c9828-bafe-498a-b61a-493ce9a3dc57) | Moderate | [Site terms][scan-terms] |
+| `pango-support.replit.app` | Pango | 2026-03-24 | [ScanMySMS](https://www.scanmysms.com/he/sites/3ce3c35f-d7ae-472e-94ac-561b7f223252) | Moderate | [Site terms][scan-terms] |
+| `ieumi.online` | Bank Leumi | 2026-02-17 | [ScanMySMS](https://www.scanmysms.com/en/sites/500ec6ad-56d5-4f58-80f2-898ddfc8f7e3) | Moderate | [Site terms][scan-terms] |
+| `b2l-btlservices.com` | Bituah Leumi (National Insurance) | 2025-09-25 | [ScanMySMS](https://www.scanmysms.com/en/sites/f6a7d946-316a-49d9-be49-1d8989c3dc17) | Moderate | [Site terms][scan-terms] |
+| `max-il.com` | MAX | 2026-03-10 | [ScanMySMS](https://www.scanmysms.com/en/sites/a0a1596a-7264-4974-96d2-4567f306593a) (redirect), [Gridinsoft](https://gridinsoft.com/online-virus-scanner/url/max_il-com) | Moderate | [Site terms][scan-terms], None stated (Gridinsoft) |
+| `golf-il.shop` | GOLF | 2025-08-28 | [Israel National Cyber Directorate](https://t.me/s/Israel_Cyber/240) | High | None stated |
+| `telegdsxlh.monster` | Telegram | 2025-08-31 | [Israel National Cyber Directorate](https://t.me/s/Israel_Cyber/241) | High | None stated |
+| `luhop.cn` | EL AL | 2025-12-01 | [Israel National Cyber Directorate and EL AL](https://t.me/s/Israel_Cyber/280) | High | None stated |
+| `cyber-incd.com` | National cyber protection notice (email) | 2025-09-30 | [CERT-IL 1926 (PDF)](https://www.gov.il/BlobFolder/reports/alert_1926/he/ALERT-CERT-IL-W-1926.pdf) | High | TLP:CLEAR |
+| `doc-taxes-govil.org` | Israel Tax Authority (email) | 2026-11-03 | [Cato CTRL][cato] | High | None stated |
+| `document-govil.com` | Israel Tax Authority (email) | 2026-11-03 | [Cato CTRL][cato] | High | None stated |
+| `doc26-govil.org` | Israel Tax Authority (email) | 2026-11-03 | [Cato CTRL][cato] | High | None stated |
+| `document-govil.online` | Israel Tax Authority (email) | 2026-11-03 | [Cato CTRL][cato] | High | None stated |
+
+[scan-terms]: https://scanmysms.com/en/terms-conditions
+[cato]: https://www.catonetworks.com/blog/cato-ctrl-research-suspected-iranian-muddywater-activity-using-israel-tax-authority-lures-simplehelp/
+
+When adding a host, verify the exact spelling and impersonated service in the
+report. For redirects, record the specific phishing host and leave shared
+shorteners such as `did.li` and `bit.ly` out of the list. The offline filter
+does not follow redirects. It also matches subdomains, so listing a shared
+parent such as `replit.app` would block unrelated sites.
 
 ## Integration
 
@@ -71,9 +126,9 @@ dart tool/evaluate_filter.dart
 ```
 
 F1's synthetic positive and safe cases live in `test/data/sprint0_rule_examples.json`.
-F2's real-message collection belongs in `test/data/sms_dataset.json`; currently
-that file still has only two made-up examples. The evaluator reports block rate,
-false blocks and missed IDs, and warns when the set cannot verify Sprint 0 accuracy.
+F2's real-message collection lives in `test/data/sms_dataset.json`.
+The evaluator reports block rate, false blocks and missed IDs, and warns
+when the set cannot verify Sprint 0 accuracy.
 It does not print message bodies. An alternate dataset can be passed as an argument.
 
 Before declaring the issue done, collect and review 20 real scam + 20 real safe
