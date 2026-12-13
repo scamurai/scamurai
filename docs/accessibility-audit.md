@@ -61,3 +61,16 @@ already the default SMS app).
 - **Touch target (not a defect):** a contact row cut off by the bottom of
   the list at that scroll position, 49 px visible. Full rows are about
   230 px.
+
+### Re-scan after the fix
+
+Same phone, release build of commit 3ce77dc.
+
+| Screen | Suggestions | What |
+|---|---|---|
+| Conversation | 8 | 8 x "Unexposed text"; the contrast suggestion is gone |
+| New message | 2 | 2 x "Unexposed text" when no row is cut off by the list edge |
+
+The touch-target suggestion follows whichever contact row is cut off by
+the edge of the list and disappears when none is, so the rows themselves
+are large enough. What remains is only the Hebrew text-recognition limit.
