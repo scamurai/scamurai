@@ -5,10 +5,12 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reads and writes the phone's SMS store (the Telephony content provider).
@@ -20,7 +22,15 @@ import android.telephony.SmsManager
  */
 class SmsStore(private val context: Context) {
     private val resolver get() = context.contentResolver
-    private val contactCache = HashMap<String, String?>()
+
+    /**
+     * Contact name per address; [NO_CONTACT] for an address that is not a
+     * saved contact, so unknown senders are not looked up again on every
+     * inbox load. Emptied every [CONTACT_CACHE_MS] to pick up new contacts.
+     * Read from more than one thread.
+     */
+    private val contactCache = ConcurrentHashMap<String, String>()
+    @Volatile private var contactCacheStarted = 0L
 
     /** Latest message of every conversation, newest first. */
     fun conversations(): List<Map<String, Any?>> {
@@ -193,7 +203,18 @@ class SmsStore(private val context: Context) {
     }
 
     /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
-    fun contactName(address: String): String? = contactCache.getOrPut(address) {
+    fun contactName(address: String): String? {
+        val now = SystemClock.elapsedRealtime()
+        if (now - contactCacheStarted > CONTACT_CACHE_MS) {
+            contactCache.clear()
+            contactCacheStarted = now
+        }
+        val name = contactCache[address] ?: (lookUpContactName(address) ?: NO_CONTACT)
+            .also { contactCache[address] = it }
+        return if (name === NO_CONTACT) null else name
+    }
+
+    private fun lookUpContactName(address: String): String? =
         try {
             val uri = Uri.withAppendedPath(
                 ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
@@ -211,7 +232,6 @@ class SmsStore(private val context: Context) {
         } catch (e: IllegalArgumentException) {
             null
         }
-    }
 
     /**
      * The conversation with [address]. Tries the exact address first, then
@@ -221,15 +241,20 @@ class SmsStore(private val context: Context) {
     private fun threadIdFor(address: String): Long? =
         exactThreadIdFor(address) ?: matchingThreadIdFor(address)
 
-    private fun exactThreadIdFor(address: String): Long? =
-        query(
-            Telephony.Sms.CONTENT_URI,
-            "${Telephony.Sms.ADDRESS} = ?",
-            arrayOf(address),
-            "${Telephony.Sms.DATE} DESC",
-        )?.use { c ->
-            if (c.moveToFirst()) c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)) else null
+    private fun exactThreadIdFor(address: String): Long? {
+        // Only the newest row's thread id is needed, not every message.
+        val columns = arrayOf(Telephony.Sms.THREAD_ID)
+        val where = "${Telephony.Sms.ADDRESS} = ?"
+        val args = arrayOf(address)
+        val order = "${Telephony.Sms.DATE} DESC"
+        val cursor = try {
+            resolver.query(Telephony.Sms.CONTENT_URI, columns, where, args, "$order LIMIT 1")
+        } catch (e: IllegalArgumentException) {
+            // Some phone makers' SMS stores refuse LIMIT.
+            resolver.query(Telephony.Sms.CONTENT_URI, columns, where, args, order)
         }
+        return cursor?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    }
 
     private fun matchingThreadIdFor(address: String): Long? {
         if (!address.any { it.isDigit() } || address.any { it.isLetter() }) return null
@@ -288,6 +313,12 @@ class SmsStore(private val context: Context) {
     private companion object {
         /** Upper bound on rows scanned for the inbox, to keep it fast. */
         const val MAX_ROWS = 5000
+
+        /** How long contact names are remembered, in milliseconds. */
+        const val CONTACT_CACHE_MS = 2 * 60 * 1000L
+
+        /** Cached value for an address that is not a saved contact. */
+        val NO_CONTACT = String(charArrayOf())
 
         val PROJECTION = arrayOf(
             Telephony.Sms._ID,
