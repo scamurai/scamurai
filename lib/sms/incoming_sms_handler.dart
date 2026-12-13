@@ -46,10 +46,15 @@ class IncomingSmsHandler {
   final Notify notify;
 
   /// Handles one incoming SMS and returns the filter's verdict.
+  ///
+  /// [claim] is asked once, just before the message is stored or hidden.
+  /// False means someone else already dealt with it (the native side hid it
+  /// after its timeout), so nothing is stored, hidden or notified here.
   Future<Verdict> handle({
     required String sender,
     required String body,
     required DateTime timestamp,
+    Future<bool> Function()? claim,
   }) async {
     String? name;
     try {
@@ -66,6 +71,11 @@ class IncomingSmsHandler {
         isContact: name != null,
       ),
     );
+
+    if (claim != null && !await claim()) {
+      _log('answer came after the timeout; the message stays hidden');
+      return verdict;
+    }
 
     if (verdict == Verdict.safe) {
       await _deliverSafe(sender, body, timestamp, name);

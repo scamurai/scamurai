@@ -9,7 +9,7 @@ Only **A1** edits native code here: the receiver classes every default SMS app n
 | Class | Why it exists |
 |---|---|
 | `receive/SmsDeliverReceiver` | Gets every SMS (`SMS_DELIVER`, default app only) and hands it to Dart. Logs `SMS decided: verdict=… in …ms` |
-| `receive/SmsBackgroundEngine` | Headless Flutter engine running `smsBackgroundMain` (in `lib/main.dart`), so Dart decides even with the app closed. If Dart fails or takes over 8 s, the SMS is hidden, never shown |
+| `receive/SmsBackgroundEngine` | Headless Flutter engine running `smsBackgroundMain` (in `lib/main.dart`), so Dart decides even with the app closed. If Dart fails or takes over 8 s, the SMS is hidden, never shown, and Dart's late answer is ignored (it must `claim` a message before storing or hiding it) |
 | `receive/Notifier` | Notification for safe messages only |
 | `receive/MmsDeliverReceiver`, `receive/HeadlessSmsSendService` | Required by Android for the default SMS role; do nothing in sprint 0 |
 | `sms/SmsChannel`, `sms/SmsStore` (A2) | Read / send / insert SMS for Dart on the `safesms/sms` channel |

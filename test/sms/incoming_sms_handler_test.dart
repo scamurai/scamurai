@@ -86,6 +86,36 @@ void main() {
     expect(blocked.single.verdict, 'malicious');
   });
 
+  test('a message the timeout already hid is left alone', () async {
+    final before = await storedCount();
+    for (final body in ['אני בדרך', 'SCAM: pay now http://bad.example']) {
+      await handler.handle(
+        sender: '+972500000001',
+        body: body,
+        timestamp: DateTime(2026, 11, 27, 12),
+        claim: () async => false,
+      );
+    }
+    expect(await storedCount(), before);
+    expect(notifications, isEmpty);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a claimed message is handled as usual', () async {
+    var asked = 0;
+    await handler.handle(
+      sender: 'IsraelPost',
+      body: 'SCAM: pay now http://bad.example',
+      timestamp: DateTime(2026, 11, 27, 12),
+      claim: () async {
+        asked++;
+        return true;
+      },
+    );
+    expect(asked, 1);
+    expect((await hidden.all()).single.verdict, 'malicious');
+  });
+
   test('a failing contact lookup counts as unknown, not a crash', () async {
     handler = IncomingSmsHandler(
       filter: const FakeSmsFilter(),
