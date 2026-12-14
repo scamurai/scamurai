@@ -20,6 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The NDK, the Gradle build and the emulator image do not fit in the
+      # runner's free space, so remove preinstalled tools this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY/CodeQL"
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
