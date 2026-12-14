@@ -1,0 +1,14 @@
+{
+  "name": "scamurai-link-reputation",
+  "private": true,
+  "description": "Link-reputation API for Scamurai (T-2.4.1, issue #78): URL in, safe / malicious / unknown out.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}
