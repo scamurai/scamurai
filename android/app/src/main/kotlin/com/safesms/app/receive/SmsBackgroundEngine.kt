@@ -50,8 +50,9 @@ object SmsBackgroundEngine {
      * the message is written to the hidden store, never shown.
      *
      * A message has one outcome: Dart "claims" it just before storing or
-     * hiding it. After a timeout the claim is refused and Dart leaves the
-     * message alone, so it is not hidden here and then handled again there.
+     * hiding it. After a timeout the claim is refused: Dart leaves a scam
+     * alone, so it is not hidden twice; a message it judges safe is still
+     * delivered, late, and Dart takes the "timeout" record out of the store.
      * If Dart claimed it and is merely slow, the timeout only lets the
      * broadcast go ("late") and Dart finishes the job; an error after that
      * still hides the message here.
@@ -125,7 +126,8 @@ object SmsBackgroundEngine {
                     result.success(null)
                     flush()
                 }
-                // False once the message was hidden by the timeout.
+                // False once the message was hidden by the timeout; Dart then
+                // only delivers it if it is safe (IncomingSmsHandler.handle).
                 "claim" -> result.success(claims[call.arguments as Int]?.invoke() ?: false)
                 "notify" -> {
                     Notifier.show(

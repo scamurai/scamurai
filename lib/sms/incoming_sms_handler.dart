@@ -48,8 +48,9 @@ class IncomingSmsHandler {
   /// Handles one incoming SMS and returns the filter's verdict.
   ///
   /// [claim] is asked once, just before the message is stored or hidden.
-  /// False means someone else already dealt with it (the native side hid it
-  /// after its timeout), so nothing is stored, hidden or notified here.
+  /// False means the native side already hid it after its timeout. A scam
+  /// then stays hidden as it is. A safe message is still delivered, late,
+  /// and its `timeout` record is taken out of the hidden store.
   Future<Verdict> handle({
     required String sender,
     required String body,
@@ -73,7 +74,25 @@ class IncomingSmsHandler {
     );
 
     if (claim != null && !await claim()) {
-      _log('answer came after the timeout; the message stays hidden');
+      if (verdict != Verdict.safe) {
+        _log('answer came after the timeout; the message stays hidden');
+        return verdict;
+      }
+      _log('safe answer came after the timeout; delivering it late');
+      // Deliver first: if taking the record out fails, nothing is lost.
+      await _deliverSafe(sender, body, timestamp, name);
+      try {
+        await hiddenStore.remove(
+          BlockedSms(
+            sender: sender,
+            body: body,
+            timestamp: timestamp,
+            verdict: 'timeout',
+          ),
+        );
+      } on Object catch (e) {
+        _log('removing the timeout record failed: $e');
+      }
       return verdict;
     }
 
