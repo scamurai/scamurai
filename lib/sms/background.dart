@@ -69,6 +69,8 @@ Future<void> runSmsBackground() async {
       timestamp: DateTime.fromMillisecondsSinceEpoch(
         (args['timestamp']! as num).toInt(),
       ),
+      claim: () async =>
+          await _channel.invokeMethod<bool>('claim', args['id']) ?? false,
     );
     return verdict.name;
   });

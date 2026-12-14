@@ -43,22 +43,48 @@ object SmsBackgroundEngine {
     private val pending = ArrayList<Pair<Map<String, Any>, (String) -> Unit>>()
     private val pendingCleanups = ArrayList<MethodChannel.Result>()
 
+    /** Messages Dart has not answered yet, by id: see `claim` in [deliver]. */
+    private val claims = HashMap<Int, () -> Boolean>()
+    private var nextId = 0
+
     /**
      * Sends [sms] (sender, body, timestamp) to Dart and calls [done] exactly
      * once with the verdict name, or "error"/"timeout". On error or timeout
      * the message is written to the hidden store, never shown.
+     *
+     * A message has one outcome: Dart "claims" it just before storing or
+     * hiding it. After a timeout the claim is refused: Dart leaves a scam
+     * alone, so it is not hidden twice; a message it judges safe is still
+     * delivered, late, and Dart takes the "timeout" record out of the store.
+     * If Dart claimed it and is merely slow, the timeout only lets the
+     * broadcast go ("late") and Dart finishes the job; an error after that
+     * still hides the message here.
      */
     fun deliver(context: Context, sms: Map<String, Any>, done: (String) -> Unit) {
         val app = context.applicationContext
+        val id = nextId++
         var finished = false
-        val finish = { verdict: String ->
-            if (!finished) {
-                finished = true
-                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
+        var claimed = false
+        var released = false
+        val release = { verdict: String ->
+            if (!released) {
+                released = true
                 done(verdict)
             }
         }
-        main.postDelayed({ finish("timeout") }, TIMEOUT_MS)
+        val finish = { verdict: String ->
+            if (!finished) {
+                finished = true
+                claims.remove(id)
+                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
+                release(verdict)
+            }
+        }
+        claims[id] = {
+            if (!finished) claimed = true
+            !finished
+        }
+        main.postDelayed({ if (claimed) release("late") else finish("timeout") }, TIMEOUT_MS)
 
         try {
             start(app)
@@ -67,7 +93,8 @@ object SmsBackgroundEngine {
             finish("error")
             return
         }
-        if (ready) send(sms, finish) else pending.add(sms to finish)
+        val message = sms + ("id" to id)
+        if (ready) send(message, finish) else pending.add(message to finish)
     }
 
     /**
@@ -126,6 +153,9 @@ object SmsBackgroundEngine {
                     result.success(null)
                     flush()
                 }
+                // False once the message was hidden by the timeout; Dart then
+                // only delivers it if it is safe (IncomingSmsHandler.handle).
+                "claim" -> result.success(claims[call.arguments as Int]?.invoke() ?: false)
                 "notify" -> {
                     Notifier.show(
                         app,
