@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application>
+        <!-- Debug only: decrypted dump of the hidden store for tool/device_test.dart. -->
+        <receiver
+            android:name=".debug.DumpHiddenReceiver"
+            android:exported="true" />
+    </application>
 </manifest>

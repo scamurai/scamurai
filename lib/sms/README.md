@@ -8,7 +8,7 @@
 | `fake_message_repository.dart` | In-memory version with Hebrew sample conversations, for building screens |
 | `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
 | `incoming_sms_handler.dart` | A1: contact lookup → `SmsFilter.decide()` → store + notify, or hide |
-| `hidden_store.dart` | Blocked messages (`blocked_sms.jsonl` in the app's folder); no screen in the MVP |
+| `hidden_store.dart` | Blocked messages (`blocked_sms.jsonl` in the app's folder), every line encrypted with a key in the Android Keystore (`HiddenStoreCipher.kt`); no screen in the MVP |
 | `existing_sms_cleanup.dart` | Setup cleanup: moves scams already in the phone's SMS store to the hidden store; safe to run again |
 | `background.dart` | Loads the bundled rule filter once and runs the handler in the headless engine |
 

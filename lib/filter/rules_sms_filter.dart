@@ -11,7 +11,7 @@ class RulesSmsFilter implements SmsFilter {
   /// Bundled rule definitions, shared by the app and the evaluation command.
   static const rulesAsset = 'lib/filter/data/rules.json';
 
-  /// Bundled domains. The initial file contains a synthetic demo domain only.
+  /// Reviewed scam hosts and the reserved demo host for offline checks.
   static const blocklistAsset = 'lib/filter/data/blocked_domains.json';
 
   /// Builds a filter from the two bundled JSON arrays.
