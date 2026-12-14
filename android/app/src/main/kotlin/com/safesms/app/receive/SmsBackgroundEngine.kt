@@ -1,6 +1,8 @@
 package com.safesms.app.receive
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -81,7 +83,15 @@ object SmsBackgroundEngine {
             result.error(e.javaClass.simpleName, e.message, null)
             return
         }
-        if (ready) channel?.invokeMethod("cleanExisting", null, result) else pendingCleanups.add(result)
+        if (ready) {
+            channel?.invokeMethod("cleanExisting", null, result)
+            return
+        }
+        pendingCleanups.add(result)
+        // If Dart never gets ready, answer anyway so setup does not wait forever.
+        main.postDelayed({
+            if (pendingCleanups.remove(result)) result.error("timeout", "The background engine did not start", null)
+        }, TIMEOUT_MS)
     }
 
     /**
@@ -126,6 +136,11 @@ object SmsBackgroundEngine {
                     result.success(null)
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
+                // The setup cleanup must not run blind to contacts.
+                "canReadContacts" -> result.success(
+                    app.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                        PackageManager.PERMISSION_GRANTED,
+                )
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {

@@ -20,13 +20,16 @@ void main() {
     contactName: name,
   );
 
-  Future<int> clean({Future<void> Function(String id)? delete}) =>
-      cleanExistingSms(
-        filter: const _Filter(),
-        hiddenStore: hidden,
-        readInbox: () async => List.of(phone),
-        delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
-      );
+  Future<int> clean({
+    Future<void> Function(String id)? delete,
+    bool contacts = true,
+  }) => cleanExistingSms(
+    canReadContacts: () async => contacts,
+    filter: const _Filter(),
+    hiddenStore: hidden,
+    readInbox: () async => List.of(phone),
+    delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
+  );
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('safesms_cleanup');
@@ -70,6 +73,21 @@ void main() {
     expect(await clean(), 2);
     expect(phone.map((m) => m.id), ['1', '3']);
     expect(await hidden.all(), hasLength(2));
+  });
+
+  test('without contacts permission nothing is touched', () async {
+    // No permission: the phone reports no contact names at all.
+    phone = [for (final m in phone) msg(m.id, m.body)];
+    expect(await clean(contacts: false), 0);
+    expect(phone, hasLength(4));
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a message that could not be hidden is not deleted', () async {
+    // A folder where the store file should be: every write fails.
+    await Directory(hidden.file.path).create();
+    expect(await clean(), 0);
+    expect(phone, hasLength(4));
   });
 }
 

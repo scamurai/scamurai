@@ -14,12 +14,20 @@ import 'message_repository.dart';
 /// Safe to run again: a message is written to the hidden store before it is
 /// deleted, and one that is already there is not written twice, so stopping
 /// half-way or running twice neither loses nor duplicates a message.
+///
+/// Does nothing while [canReadContacts] answers false: without contacts
+/// every sender looks unknown, and a saved contact's message could be removed.
 Future<int> cleanExistingSms({
   required SmsFilter filter,
   required HiddenStore hiddenStore,
   required Future<List<Message>> Function() readInbox,
   required Future<void> Function(String id) delete,
+  required Future<bool> Function() canReadContacts,
 }) async {
+  if (!await canReadContacts()) {
+    debugPrint('SafeSMS: setup cleanup skipped, contacts are not readable');
+    return 0;
+  }
   String key(String sender, DateTime time, String body) =>
       '$sender\n${time.millisecondsSinceEpoch}\n$body';
 

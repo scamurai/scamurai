@@ -57,6 +57,8 @@ Future<void> runSmsBackground() async {
         hiddenStore: hiddenStore,
         readInbox: repository.inbox,
         delete: repository.delete,
+        canReadContacts: () async =>
+            await _channel.invokeMethod<bool>('canReadContacts') ?? false,
       );
     }
     if (call.method != 'onSms') return null;

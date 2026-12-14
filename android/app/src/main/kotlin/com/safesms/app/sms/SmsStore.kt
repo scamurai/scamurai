@@ -211,9 +211,13 @@ class SmsStore(private val context: Context) {
     fun delete(id: String): Int =
         resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
 
-    /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
-    fun contactName(address: String): String? = contactCache.getOrPut(address) {
-        try {
+    /**
+     * Saved contact name for [address], or null. Needs READ_CONTACTS; a
+     * refused lookup is not cached, so names appear once contacts are allowed.
+     */
+    fun contactName(address: String): String? {
+        if (contactCache.containsKey(address)) return contactCache[address]
+        val name = try {
             val uri = Uri.withAppendedPath(
                 ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
                 Uri.encode(address),
@@ -226,10 +230,12 @@ class SmsStore(private val context: Context) {
                 null,
             )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (e: SecurityException) {
-            null
+            return null
         } catch (e: IllegalArgumentException) {
             null
         }
+        contactCache[address] = name
+        return name
     }
 
     /**
