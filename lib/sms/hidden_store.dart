@@ -146,6 +146,34 @@ class HiddenStore {
     return result;
   }
 
+  /// Deletes every record received more than [retention] before [now]
+  /// (default: the current time) and returns how many were deleted (HLD
+  /// §2.4). Records written by the native fallback in `SmsBackgroundEngine.kt`
+  /// are in the same file and format, so they are deleted the same way.
+  ///
+  /// A line that cannot be decrypted has no readable date, so it is kept.
+  /// The file is rewritten only when something was deleted; see [remove] for
+  /// the risk that carries.
+  Future<int> purgeExpired({DateTime? now}) async {
+    final cutoff = (now ?? DateTime.now()).subtract(retention);
+    final entries = await _read();
+    final kept = [
+      for (final (line, json) in entries)
+        if (json == null || !_receivedBefore(json, cutoff)) line,
+    ];
+    final deleted = entries.length - kept.length;
+    if (deleted > 0) await _replace(kept);
+    return deleted;
+  }
+
+  /// How long a blocked message is kept.
+  static const retention = Duration(days: 30);
+
+  static bool _receivedBefore(String json, DateTime cutoff) {
+    final record = jsonDecode(json) as Map<String, Object?>;
+    return BlockedSms.fromJson(record).timestamp.isBefore(cutoff);
+  }
+
   /// Encrypts the plain lines an older version (or the native fallback when
   /// the Keystore failed) left in the file. Does nothing when there are none.
   Future<void> sealPlainLines() async {

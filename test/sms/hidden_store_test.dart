@@ -83,6 +83,69 @@ void main() {
     expect((await store.all()).map((b) => b.body), ['first', 'third']);
   });
 
+  group('purgeExpired', () {
+    final now = DateTime(2026, 12, 14, 12);
+    BlockedSms aged(String body, Duration age) => BlockedSms(
+      sender: '+972500000001',
+      body: body,
+      timestamp: now.subtract(age),
+      verdict: 'malicious',
+    );
+
+    test('deletes records older than 30 days and keeps newer ones', () async {
+      await store.add(aged('31 days', const Duration(days: 31)));
+      await store.add(aged('29 days', const Duration(days: 29)));
+      await store.add(aged('exactly 30 days', const Duration(days: 30)));
+      await store.add(aged('today', Duration.zero));
+
+      expect(await store.purgeExpired(now: now), 1);
+      expect((await store.all()).map((b) => b.body), [
+        '29 days',
+        'exactly 30 days',
+        'today',
+      ]);
+      expect(File('${file.path}.tmp').existsSync(), isFalse);
+    });
+
+    test('applies to records the native fallback wrote, sealed or '
+        'plain', () async {
+      // The same JSON line SmsBackgroundEngine.hideFallback writes.
+      String nativeLine(String body, Duration age) => jsonEncode({
+        'sender': '+972500000002',
+        'body': body,
+        'timestamp': now.subtract(age).millisecondsSinceEpoch,
+        'verdict': 'timeout',
+      });
+      await file.writeAsString(
+        '${_seal(nativeLine('old sealed', const Duration(days: 40)))}\n'
+        '${nativeLine('old plain', const Duration(days: 45))}\n'
+        '${_seal(nativeLine('new sealed', const Duration(days: 1)))}\n'
+        '${nativeLine('new plain', const Duration(days: 2))}\n',
+      );
+
+      expect(await store.purgeExpired(now: now), 2);
+      expect((await store.all()).map((b) => b.body), [
+        'new sealed',
+        'new plain',
+      ]);
+    });
+
+    test('keeps unreadable lines and leaves the file alone when nothing '
+        'expired', () async {
+      await store.add(aged('recent', const Duration(days: 3)));
+      await file.writeAsString('not-ours\n', mode: FileMode.append);
+      final before = await file.readAsString();
+
+      expect(await store.purgeExpired(now: now), 0);
+      expect(await file.readAsString(), before);
+    });
+
+    test('does nothing when there is no file yet', () async {
+      expect(await store.purgeExpired(now: now), 0);
+      expect(file.existsSync(), isFalse);
+    });
+  });
+
   test('a failing cipher does not write the message plain', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
