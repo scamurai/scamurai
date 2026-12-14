@@ -26,9 +26,18 @@ adb install -r -g "$apk"
 
 # Setup asks for the default SMS role through RoleManager; on an emulator the
 # shell can grant it directly.
+# Right after boot the role service often times out, so try a few times.
 echo "==> Making SafeSMS the default SMS app"
-adb shell cmd role add-role-holder android.app.role.SMS "$package" 0
-holders=$(adb shell cmd role get-role-holders android.app.role.SMS | tr -d '\r')
+holders=""
+for attempt in 1 2 3 4 5; do
+  adb shell cmd role add-role-holder android.app.role.SMS "$package" 0 || true
+  holders=$(adb shell cmd role get-role-holders android.app.role.SMS | tr -d '\r') || holders=""
+  if [[ "$holders" == *"$package"* ]]; then
+    break
+  fi
+  echo "    not yet (attempt $attempt of 5); retrying in 10 s"
+  sleep 10
+done
 if [[ "$holders" != *"$package"* ]]; then
   echo "SafeSMS is not the default SMS app (holders: '$holders')" >&2
   exit 1
