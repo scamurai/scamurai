@@ -21,7 +21,7 @@ saved contact, and it shows exactly one label, "Known contact"
 |---|---|---|---|
 | Control | +972500000201, not a contact | Hidden | **Pass.** Verdict `malicious`; not in the SMS store, not in the inbox |
 | The test | +972500000202, saved as "Michal Test" before the message | Delivered, one label | **Pass.** Verdict `safe`; stored (`type=1`); the inbox row shows the label once; the conversation shows the message and the label once, under the name |
-| Contact saved later | +972500000203, saved as "Late Contact" while the app was running | Delivered, one label | **Pass.** A harmless text sent before saving arrived with no label; the scam text sent after saving arrived with the label once, without restarting the app |
+| Contact saved later | +972500000203, saved as "Late Contact" while the app was running | Delivered, one label | **Pass on this build.** A harmless text sent before saving arrived with no label; the scam text sent after saving arrived with the label once, without restarting the app. See the note below for builds after #96 |
 
 Label count per screen (from UI dumps):
 
@@ -41,11 +41,29 @@ SMS decided: verdict=safe in 101ms        (+972500000203, harmless, not yet a co
 SMS decided: verdict=safe in 76ms         (+972500000203, Late Contact)
 ```
 
+## Contact saved while the app is running, after #96
+
+The run above used `bbc9e81`, from before #96. Since #96 the app remembers
+the contact list for 2 minutes, so on `develop` at `a9aaa20` the third row
+fails: the scam text sent 4 to 6 seconds after saving the contact was
+hidden (verdict `malicious`), and delivered with the label only when sent
+again after the 2 minutes. This is issue #103.
+
+With the fix for #103 (`bugfix/103-contacts-refresh-on-change`, `1239119`),
+same emulator:
+
+| Step | Result |
+|---|---|
+| Scam text from an unknown number | Hidden |
+| Contact saved, scam text sent 4 s later | Delivered, label once in the inbox row and once in the conversation |
+| Harmless text, then contact saved, scam text 4 s later | Delivered with the label, no restart |
+| Contact deleted, scam text sent 5 s later | Hidden |
+
 ## How to repeat it
 
 1. Install SafeSMS on an emulator and make it the default SMS app.
 2. Send the scam text from an unknown number:
-   `adb emu sms send +972500000201 Your parcel is held http://isrilpost.co`.
+   `adb emu sms send +972500000201 Your parcel is held at customs pay 6 NIS to release http://isrilpost.co`.
    It must not appear.
 3. Save a contact with another number, then send the same text from that
    number. It must appear in the inbox with one "Known contact" label.
