@@ -1,6 +1,8 @@
 package com.safesms.app.receive
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -39,6 +41,7 @@ object SmsBackgroundEngine {
     private var channel: MethodChannel? = null
     private var ready = false
     private val pending = ArrayList<Pair<Map<String, Any>, (String) -> Unit>>()
+    private val pendingCleanups = ArrayList<MethodChannel.Result>()
 
     /**
      * Sends [sms] (sender, body, timestamp) to Dart and calls [done] exactly
@@ -65,6 +68,30 @@ object SmsBackgroundEngine {
             return
         }
         if (ready) send(sms, finish) else pending.add(sms to finish)
+    }
+
+    /**
+     * Setup cleanup: asks Dart to move the scams already in the phone's SMS
+     * store to the hidden store (`lib/sms/existing_sms_cleanup.dart`).
+     * [result] gets how many were removed.
+     */
+    fun cleanExisting(context: Context, result: MethodChannel.Result) {
+        try {
+            start(context.applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not start the background engine", e)
+            result.error(e.javaClass.simpleName, e.message, null)
+            return
+        }
+        if (ready) {
+            channel?.invokeMethod("cleanExisting", null, result)
+            return
+        }
+        pendingCleanups.add(result)
+        // If Dart never gets ready, answer anyway so setup does not wait forever.
+        main.postDelayed({
+            if (pendingCleanups.remove(result)) result.error("timeout", "The background engine did not start", null)
+        }, TIMEOUT_MS)
     }
 
     /**
@@ -109,6 +136,11 @@ object SmsBackgroundEngine {
                     result.success(null)
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
+                // The setup cleanup must not run blind to contacts.
+                "canReadContacts" -> result.success(
+                    app.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                        PackageManager.PERMISSION_GRANTED,
+                )
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {
@@ -141,6 +173,9 @@ object SmsBackgroundEngine {
         val queued = ArrayList(pending)
         pending.clear()
         for ((sms, finish) in queued) send(sms, finish)
+        val cleanups = ArrayList(pendingCleanups)
+        pendingCleanups.clear()
+        for (result in cleanups) channel?.invokeMethod("cleanExisting", null, result)
     }
 
     private fun send(sms: Map<String, Any>, finish: (String) -> Unit) {

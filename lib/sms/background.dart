@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../filter/rules_sms_filter.dart';
 import 'android_message_repository.dart';
+import 'existing_sms_cleanup.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
 
@@ -13,7 +14,8 @@ const _channel = MethodChannel('safesms/background');
 
 /// Runs inside the headless engine that `SmsBackgroundEngine.kt` starts for
 /// incoming SMS (also when the app is closed). Answers each `onSms` call with
-/// the verdict's name.
+/// the verdict's name, and `cleanExisting` with how many existing messages
+/// the setup cleanup removed.
 Future<void> runSmsBackground() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Load assets once per background engine, before declaring it ready.
@@ -49,6 +51,16 @@ Future<void> runSmsBackground() async {
   );
 
   _channel.setMethodCallHandler((call) async {
+    if (call.method == 'cleanExisting') {
+      return cleanExistingSms(
+        filter: activeFilter,
+        hiddenStore: hiddenStore,
+        readInbox: repository.inbox,
+        delete: repository.delete,
+        canReadContacts: () async =>
+            await _channel.invokeMethod<bool>('canReadContacts') ?? false,
+      );
+    }
     if (call.method != 'onSms') return null;
     final args = call.arguments as Map<Object?, Object?>;
     final verdict = await handler.handle(

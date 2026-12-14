@@ -29,6 +29,29 @@ void main() {
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
 
+  testWidgets('setup asks for contacts, then cleans existing scams, '
+      'before the inbox', (tester) async {
+    final role = FakeDefaultSmsRole();
+    await pump(tester, role);
+    expect(role.steps, isEmpty); // Nothing is deleted before the role.
+    await tester.tap(find.text(Strings.he.setupButton));
+    await tester.pumpAndSettle();
+    expect(role.steps, ['permissions', 'clean']);
+    expect(find.text(Strings.he.inboxTitle), findsOneWidget);
+  });
+
+  testWidgets('the role given in the phone settings also cleans up', (
+    tester,
+  ) async {
+    final role = FakeDefaultSmsRole(grantOnRequest: false);
+    await pump(tester, role);
+    role.held = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(role.steps, ['permissions', 'clean']);
+    expect(find.text(Strings.he.inboxTitle), findsOneWidget);
+  });
+
   testWidgets('refusing explains and offers the phone settings', (
     tester,
   ) async {
@@ -45,10 +68,13 @@ void main() {
   });
 
   testWidgets('already the default app: straight to the inbox', (tester) async {
-    await pump(tester, FakeDefaultSmsRole(held: true));
+    final role = FakeDefaultSmsRole(held: true);
+    await pump(tester, role);
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
     expect(find.text(Strings.he.setupButton), findsNothing);
+    expect(role.steps, ['clean']);
   });
+
   testWidgets('an error from Android brings the button back with the '
       'explanation', (tester) async {
     final role = _ThrowingRole();
