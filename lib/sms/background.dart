@@ -42,6 +42,12 @@ Future<void> runSmsBackground() async {
     // Receiving SMS must still start; the lines are sealed on the next start.
     debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
   }
+  try {
+    await hiddenStore.purgeExpired();
+  } on Object catch (e) {
+    // Same: receiving SMS comes first; the purge runs again on the next start.
+    debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
+  }
   final handler = IncomingSmsHandler(
     filter: activeFilter,
     repository: repository,
