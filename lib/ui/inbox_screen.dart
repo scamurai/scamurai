@@ -41,6 +41,12 @@ class _InboxScreenState extends State<InboxScreen> {
   StreamSubscription<Message>? _subscription;
   StreamSubscription<String>? _tapSubscription;
 
+  /// Number of the newest [_load]; older loads drop their result.
+  int _loadGeneration = 0;
+
+  /// How many [_load] calls are waiting for the repository.
+  int _loadsRunning = 0;
+
   @override
   void initState() {
     super.initState();
@@ -69,10 +75,10 @@ class _InboxScreenState extends State<InboxScreen> {
     final conversations = _conversations;
     final index =
         conversations?.indexWhere((c) => c.address == message.address) ?? -1;
-    if (conversations == null || index < 0) {
-      _load();
-      return;
-    }
+    // A load that is still running may have read the store before this
+    // message was saved; start a newer one so its result is not shown.
+    if (conversations == null || index < 0 || _loadsRunning > 0) _load();
+    if (conversations == null || index < 0) return;
     final previous = conversations[index];
     final updated = Message(
       id: message.id,
@@ -91,9 +97,19 @@ class _InboxScreenState extends State<InboxScreen> {
     });
   }
 
+  /// Reads the conversations again. Reads can finish out of order, so only
+  /// the result of the newest load is shown: an older one that lands late
+  /// would put back a list without the latest message.
   Future<void> _load() async {
-    final conversations = await widget.repository.conversations();
-    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    _loadsRunning++;
+    final List<Message> conversations;
+    try {
+      conversations = await widget.repository.conversations();
+    } finally {
+      _loadsRunning--;
+    }
+    if (!mounted || generation != _loadGeneration) return;
     setState(() => _conversations = conversations);
   }
 
