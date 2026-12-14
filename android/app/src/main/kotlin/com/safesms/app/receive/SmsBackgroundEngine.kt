@@ -11,6 +11,7 @@ import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * A headless Flutter engine that runs `smsBackgroundMain` in `lib/main.dart`,
@@ -27,10 +28,13 @@ object SmsBackgroundEngine {
     /** Dart must answer within this, or the message is kept hidden. */
     private const val TIMEOUT_MS = 8_000L
 
-    /** Hidden store file; must match `lib/sms/hidden_store.dart`. */
+    /** Hidden store file; must match `lib/sms/hidden_store.dart`. Its lines are sealed by [HiddenStoreCipher]. */
     const val HIDDEN_FILE = "blocked_sms.jsonl"
 
     private val main = Handler(Looper.getMainLooper())
+
+    /** Keystore work for the hidden store, off the main thread. */
+    private val crypto = Executors.newSingleThreadExecutor()
     private var engine: FlutterEngine? = null
     private var channel: MethodChannel? = null
     private var ready = false
@@ -133,6 +137,11 @@ object SmsBackgroundEngine {
                     result.success(null)
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
+                // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
+                "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
+                "openHidden" -> offMain(result) {
+                    (call.arguments as List<*>).map { HiddenStoreCipher.open(it as String) }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -142,6 +151,18 @@ object SmsBackgroundEngine {
         )
         engine = newEngine
         channel = newChannel
+    }
+
+    /** Runs [work] on the crypto thread and answers [result] on the main thread. */
+    private fun offMain(result: MethodChannel.Result, work: () -> Any?) {
+        crypto.execute {
+            try {
+                val value = work()
+                main.post { result.success(value) }
+            } catch (e: Exception) {
+                main.post { result.error(e.javaClass.simpleName, e.message, null) }
+            }
+        }
     }
 
     private fun flush() {
@@ -173,7 +194,16 @@ object SmsBackgroundEngine {
                 .put("timestamp", sms["timestamp"])
                 .put("verdict", reason)
                 .toString()
-            File(app.filesDir, HIDDEN_FILE).appendText(line + "\n")
+            // Keeping the message matters more than sealing it right now: if
+            // the Keystore fails, write it plain. Dart seals plain lines the
+            // next time the engine starts (HiddenStore.sealPlainLines).
+            val stored = try {
+                HiddenStoreCipher.seal(line)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not encrypt a hidden message; keeping it plain for now", e)
+                line
+            }
+            File(app.filesDir, HIDDEN_FILE).appendText(stored + "\n")
         } catch (e: Exception) {
             Log.e(TAG, "Could not write the hidden store", e)
         }
