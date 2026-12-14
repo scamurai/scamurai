@@ -26,11 +26,13 @@ class SmsStore(private val context: Context) {
     /**
      * Contact name per address; [NO_CONTACT] for an address that is not a
      * saved contact, so unknown senders are not looked up again on every
-     * inbox load. Emptied every [CONTACT_CACHE_MS] to pick up new contacts.
-     * Read from more than one thread.
+     * inbox load. Emptied as soon as a contact is added, edited or deleted
+     * ([ContactChanges]), and every [CONTACT_CACHE_MS] as a backup in case a
+     * change was missed. Read from more than one thread.
      */
     private val contactCache = ConcurrentHashMap<String, String>()
     @Volatile private var contactCacheStarted = 0L
+    @Volatile private var contactCacheVersion = -1L
     @Volatile private var phoneBook: PhoneBook? = null
 
     /** Latest message of every conversation, newest first. */
@@ -225,10 +227,17 @@ class SmsStore(private val context: Context) {
     /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
     fun contactName(address: String): String? {
         val now = SystemClock.elapsedRealtime()
-        if (now - contactCacheStarted > CONTACT_CACHE_MS) {
+        // Watch first and read the version before the contacts: a change that
+        // lands while they are being read then empties the cache again on
+        // the next call. A saved contact must be trusted from its first
+        // message, not up to 2 minutes later.
+        ContactChanges.watch(context)
+        val version = ContactChanges.version
+        if (version != contactCacheVersion || now - contactCacheStarted > CONTACT_CACHE_MS) {
             contactCache.clear()
             phoneBook = null
             contactCacheStarted = now
+            contactCacheVersion = version
         }
         val name = contactCache[address] ?: run {
             val book = phoneBook ?: loadPhoneBook()?.also { phoneBook = it }
@@ -369,7 +378,10 @@ class SmsStore(private val context: Context) {
         /** Upper bound on rows scanned for the inbox, to keep it fast. */
         const val MAX_ROWS = 5000
 
-        /** How long contact names are remembered, in milliseconds. */
+        /**
+         * Longest that contact names are remembered, in milliseconds. A
+         * backup only: [ContactChanges] empties the cache at once.
+         */
         const val CONTACT_CACHE_MS = 2 * 60 * 1000L
 
         /** Digits compared first when matching a sender to a contact. */
