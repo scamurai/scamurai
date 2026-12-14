@@ -23,3 +23,19 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+
+  # Link-reputation server (server/, issue #78): Node only, no dependencies.
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: npm test
+      - name: Build the Docker image
+        run: docker build -t scamurai-link-reputation .
