@@ -87,7 +87,38 @@ class HiddenStore {
   /// Every blocked message, oldest first. A line that cannot be decrypted
   /// (damaged, or the key is gone after a restore to another phone) is
   /// skipped, so one bad line does not hide the rest.
-  Future<List<BlockedSms>> all() async {
+  Future<List<BlockedSms>> all() async => [
+    for (final (_, json) in await _read())
+      if (json != null)
+        BlockedSms.fromJson(jsonDecode(json) as Map<String, Object?>),
+  ];
+
+  /// Removes the first record equal to [sms] and says whether there was one.
+  /// Used when a message the native timeout hid turns out to be safe.
+  ///
+  /// The file is rewritten, so a record appended at that very moment (a few
+  /// milliseconds) could be lost; if that ever matters, give the file one
+  /// writer.
+  Future<bool> remove(BlockedSms sms) async {
+    final entries = await _read();
+    final index = entries.indexWhere((entry) {
+      if (entry.$2 == null) return false;
+      final found = BlockedSms.fromJson(
+        jsonDecode(entry.$2!) as Map<String, Object?>,
+      );
+      return found.sender == sms.sender &&
+          found.body == sms.body &&
+          found.timestamp == sms.timestamp &&
+          found.verdict == sms.verdict;
+    });
+    if (index < 0) return false;
+    entries.removeAt(index);
+    await _replace([for (final (line, _) in entries) line]);
+    return true;
+  }
+
+  /// Every stored line with its decrypted JSON; null when it is unreadable.
+  Future<List<(String, String?)>> _read() async {
     if (!await file.exists()) return [];
     final lines = [
       for (final line in await file.readAsLines())
@@ -101,7 +132,7 @@ class HiddenStore {
         ? const <String?>[]
         : await cipher!.invokeListMethod<String?>('openHidden', sealed) ??
               const <String?>[];
-    final result = <BlockedSms>[];
+    final result = <(String, String?)>[];
     var next = 0;
     for (final line in lines) {
       final json = _isPlain(line)
@@ -109,9 +140,8 @@ class HiddenStore {
           : (next < opened.length ? opened[next++] : null);
       if (json == null) {
         debugPrint('SafeSMS: skipped an unreadable hidden-store line');
-        continue;
       }
-      result.add(BlockedSms.fromJson(jsonDecode(json) as Map<String, Object?>));
+      result.add((line, json));
     }
     return result;
   }
@@ -126,9 +156,13 @@ class HiddenStore {
       for (final line in lines)
         if (line.trim().isNotEmpty) _isPlain(line) ? await _seal(line) : line,
     ];
-    // Write beside the file, then swap, so a crash never leaves it half-way.
+    await _replace(sealed);
+  }
+
+  /// Writes beside the file, then swaps, so a crash never leaves it half-way.
+  Future<void> _replace(List<String> lines) async {
     final copy = File('${file.path}.tmp');
-    await copy.writeAsString('${sealed.join('\n')}\n', flush: true);
+    await copy.writeAsString(lines.map((l) => '$l\n').join(), flush: true);
     await copy.rename(file.path);
   }
 

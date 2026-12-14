@@ -1,6 +1,8 @@
 package com.safesms.app.receive
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -39,23 +41,50 @@ object SmsBackgroundEngine {
     private var channel: MethodChannel? = null
     private var ready = false
     private val pending = ArrayList<Pair<Map<String, Any>, (String) -> Unit>>()
+    private val pendingCleanups = ArrayList<MethodChannel.Result>()
+
+    /** Messages Dart has not answered yet, by id: see `claim` in [deliver]. */
+    private val claims = HashMap<Int, () -> Boolean>()
+    private var nextId = 0
 
     /**
      * Sends [sms] (sender, body, timestamp) to Dart and calls [done] exactly
      * once with the verdict name, or "error"/"timeout". On error or timeout
      * the message is written to the hidden store, never shown.
+     *
+     * A message has one outcome: Dart "claims" it just before storing or
+     * hiding it. After a timeout the claim is refused: Dart leaves a scam
+     * alone, so it is not hidden twice; a message it judges safe is still
+     * delivered, late, and Dart takes the "timeout" record out of the store.
+     * If Dart claimed it and is merely slow, the timeout only lets the
+     * broadcast go ("late") and Dart finishes the job; an error after that
+     * still hides the message here.
      */
     fun deliver(context: Context, sms: Map<String, Any>, done: (String) -> Unit) {
         val app = context.applicationContext
+        val id = nextId++
         var finished = false
-        val finish = { verdict: String ->
-            if (!finished) {
-                finished = true
-                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
+        var claimed = false
+        var released = false
+        val release = { verdict: String ->
+            if (!released) {
+                released = true
                 done(verdict)
             }
         }
-        main.postDelayed({ finish("timeout") }, TIMEOUT_MS)
+        val finish = { verdict: String ->
+            if (!finished) {
+                finished = true
+                claims.remove(id)
+                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
+                release(verdict)
+            }
+        }
+        claims[id] = {
+            if (!finished) claimed = true
+            !finished
+        }
+        main.postDelayed({ if (claimed) release("late") else finish("timeout") }, TIMEOUT_MS)
 
         try {
             start(app)
@@ -64,7 +93,32 @@ object SmsBackgroundEngine {
             finish("error")
             return
         }
-        if (ready) send(sms, finish) else pending.add(sms to finish)
+        val message = sms + ("id" to id)
+        if (ready) send(message, finish) else pending.add(message to finish)
+    }
+
+    /**
+     * Setup cleanup: asks Dart to move the scams already in the phone's SMS
+     * store to the hidden store (`lib/sms/existing_sms_cleanup.dart`).
+     * [result] gets how many were removed.
+     */
+    fun cleanExisting(context: Context, result: MethodChannel.Result) {
+        try {
+            start(context.applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not start the background engine", e)
+            result.error(e.javaClass.simpleName, e.message, null)
+            return
+        }
+        if (ready) {
+            channel?.invokeMethod("cleanExisting", null, result)
+            return
+        }
+        pendingCleanups.add(result)
+        // If Dart never gets ready, answer anyway so setup does not wait forever.
+        main.postDelayed({
+            if (pendingCleanups.remove(result)) result.error("timeout", "The background engine did not start", null)
+        }, TIMEOUT_MS)
     }
 
     /**
@@ -99,6 +153,9 @@ object SmsBackgroundEngine {
                     result.success(null)
                     flush()
                 }
+                // False once the message was hidden by the timeout; Dart then
+                // only delivers it if it is safe (IncomingSmsHandler.handle).
+                "claim" -> result.success(claims[call.arguments as Int]?.invoke() ?: false)
                 "notify" -> {
                     Notifier.show(
                         app,
@@ -109,6 +166,11 @@ object SmsBackgroundEngine {
                     result.success(null)
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
+                // The setup cleanup must not run blind to contacts.
+                "canReadContacts" -> result.success(
+                    app.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                        PackageManager.PERMISSION_GRANTED,
+                )
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {
@@ -141,6 +203,9 @@ object SmsBackgroundEngine {
         val queued = ArrayList(pending)
         pending.clear()
         for ((sms, finish) in queued) send(sms, finish)
+        val cleanups = ArrayList(pendingCleanups)
+        pendingCleanups.clear()
+        for (result in cleanups) channel?.invokeMethod("cleanExisting", null, result)
     }
 
     private fun send(sms: Map<String, Any>, finish: (String) -> Unit) {
