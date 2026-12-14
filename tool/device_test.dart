@@ -8,7 +8,12 @@ import 'dart:io';
 /// set as the default SMS app:
 ///
 ///   dart tool/device_test.dart send  [--app-closed] [options]
-///   dart tool/device_test.dart check [options]
+///   dart tool/device_test.dart check [--fail-on-leak] [options]
+///
+/// `check --fail-on-leak` exits with 1 when a blocked scam is still visible,
+/// or when nothing was decided (the app is not the default SMS app). Scams the
+/// filter missed and the 1-second timing are reported but do not fail it. CI
+/// runs it on every commit: `.github/workflows/device-test.yml` (issue #83).
 ///
 /// Options: `--dataset path` (default `test/data/sms_dataset.json`),
 /// `--serial id` (adb serial; default: the only connected device),
@@ -22,7 +27,8 @@ void main(List<String> args) async {
   if (args.isEmpty || !{'send', 'check'}.contains(args.first)) {
     stderr.writeln(
       'Usage: dart tool/device_test.dart send|check '
-      '[--dataset path] [--serial id] [--gap-ms ms] [--app-closed] [--manual]',
+      '[--dataset path] [--serial id] [--gap-ms ms] [--app-closed] [--manual] '
+      '[--fail-on-leak]',
     );
     exitCode = 64;
     return;
@@ -47,7 +53,14 @@ final _phoneNumber = RegExp(r'^\+?[0-9]{3,15}$');
 final _decided = RegExp(r'SMS decided: verdict=(\w+) in (\d+)ms');
 
 class _Options {
-  _Options(this.dataset, this.serial, this.gapMs, this.appClosed, this.manual);
+  _Options(
+    this.dataset,
+    this.serial,
+    this.gapMs,
+    this.appClosed,
+    this.manual,
+    this.failOnLeak,
+  );
 
   factory _Options.parse(List<String> args) {
     var dataset = 'test/data/sms_dataset.json';
@@ -55,6 +68,7 @@ class _Options {
     var gapMs = 1500;
     var appClosed = false;
     var manual = false;
+    var failOnLeak = false;
     for (var i = 0; i < args.length; i++) {
       switch (args[i]) {
         case '--dataset':
@@ -67,11 +81,13 @@ class _Options {
           appClosed = true;
         case '--manual':
           manual = true;
+        case '--fail-on-leak':
+          failOnLeak = true;
         default:
           throw ArgumentError('Unknown option ${args[i]}');
       }
     }
-    return _Options(dataset, serial, gapMs, appClosed, manual);
+    return _Options(dataset, serial, gapMs, appClosed, manual, failOnLeak);
   }
 
   final String dataset;
@@ -79,6 +95,7 @@ class _Options {
   final int gapMs;
   final bool appClosed;
   final bool manual;
+  final bool failOnLeak;
 }
 
 /// Runs adb and returns its standard output; throws if adb fails.
@@ -332,6 +349,19 @@ Future<void> _check(_Options options) async {
   File(_reportFile).writeAsStringSync(report.toString());
   stdout.write(report.toString());
   stdout.writeln('\nSaved to $_reportFile');
+
+  if (options.failOnLeak) {
+    // A run in which nothing was decided shows no leaks either, so it fails.
+    final problems = [
+      if (leaks.isNotEmpty) 'blocked scams still visible: ${_list(leaks)}',
+      if (times.isEmpty) 'nothing decided; is SafeSMS the default SMS app?',
+      if (unreceived.isNotEmpty) 'scams not received: ${_list(unreceived)}',
+    ];
+    for (final problem in problems) {
+      stderr.writeln('FAIL: $problem');
+    }
+    if (problems.isNotEmpty) exitCode = 1;
+  }
 }
 
 String _list(List<String> ids) => ids.isEmpty ? 'none' : ids.join(', ');

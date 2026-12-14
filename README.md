@@ -77,6 +77,13 @@ flutter analyze
 flutter test
 ```
 
+The **Device test** workflow also runs on every commit: it starts an Android 14 emulator, makes SafeSMS the default SMS app, sends `test/data/sms_dataset.json` with the app closed, and fails if a blocked scam is still visible. Its report (leaks, filter misses and the 1-second timing) is on the run's summary page. Run it against your own emulator with:
+
+```sh
+flutter build apk --debug
+bash tool/ci_device_test.sh
+```
+
 ## Demonstrate the MVP
 
 Finish setup and grant Contacts and Notifications first. For the offline demo, turn off Wi-Fi and mobile data in the emulator while leaving its cellular radio on. Save **Demo Contact** with number `15555215574` in Android Contacts, then open SafeSMS.

@@ -1,0 +1,73 @@
+name: Device test
+
+# T-1.2.1 (issue #83): the emulator leak and timing test from
+# tool/device_test.dart, on the same commits as the CI workflow.
+on:
+  pull_request:
+    branches: [develop, master]
+  push:
+    branches: [develop, master, 'release/**', 'hotfix/**']
+  workflow_dispatch:
+
+concurrency:
+  group: device-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the debug app
+        run: flutter build apk --debug
+
+      - name: Send the dataset and check for leaks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tool/ci_device_test.sh
+
+      - name: Add the report to the run summary
+        if: always()
+        run: |
+          if [ -f build/device_test_report.md ]; then
+            cat build/device_test_report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No device test report was written; see the step log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-test-report
+          path: |
+            build/device_test_report.md
+            build/device_test_run.json
+          if-no-files-found: ignore
