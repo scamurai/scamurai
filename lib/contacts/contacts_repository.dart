@@ -15,7 +15,7 @@ class Contact {
 /// Finds saved contacts for the new-message screen.
 abstract interface class ContactsRepository {
   /// Contacts whose name or number matches [query], sorted by name. An empty
-  /// [query] returns the first contacts in the address book.
+  /// [query] returns the whole address book.
   Future<List<Contact>> search(String query);
 }
 
