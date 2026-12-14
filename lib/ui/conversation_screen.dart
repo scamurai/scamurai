@@ -171,7 +171,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget _messageList() {
     final messages = _messages;
     if (messages == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingIndicator();
     }
     // Reversed so the newest message sits just above the reply box and the
     // list opens scrolled to the bottom. One extra row at the top shows
@@ -187,7 +187,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           if (index == messages.length) {
             return const Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: LoadingIndicator(),
             );
           }
           return MessageBubble(
@@ -215,6 +215,7 @@ class MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final incoming = message.isIncoming;
+    final strings = Strings.of(context);
     final background = incoming ? kIncomingBubbleColor : kPrimaryColor;
     final foreground = incoming ? kTextColor : Colors.white;
     return Align(
@@ -237,18 +238,34 @@ class MessageBubble extends StatelessWidget {
             children: [
               // Plain text: selectable text opened a copy / share menu on a
               // long press, which confused seniors and cost time to build.
-              Text(
-                message.body,
-                style: TextStyle(
-                  fontSize: kBodyTextSize,
-                  height: 1.35,
-                  color: foreground,
+              // A screen reader hears the text and its time as one item,
+              // and "me:" before a message the user sent (sighted users
+              // tell the two sides apart by colour and position).
+              MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      message.body,
+                      semanticsLabel: incoming
+                          ? null
+                          : '${strings.youPrefix}${message.body}',
+                      style: TextStyle(
+                        fontSize: kBodyTextSize,
+                        height: 1.35,
+                        color: foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _timeLabel(message.timestamp, strings),
+                      style: TextStyle(
+                        fontSize: kMinTextSize,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _timeLabel(message.timestamp, Strings.of(context)),
-                style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
               if (message.failed) ...[
                 const SizedBox(height: 6),
