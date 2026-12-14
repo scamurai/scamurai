@@ -161,7 +161,7 @@ class _InboxScreenState extends State<InboxScreen> {
   Widget _body(Strings strings) {
     final conversations = _conversations;
     if (conversations == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingIndicator();
     }
     if (conversations.isEmpty) {
       return Center(child: Text(strings.inboxEmpty));
@@ -189,14 +189,15 @@ class _ConversationTile extends StatelessWidget {
     final preview = latest.isIncoming
         ? latest.body
         : '${strings.youPrefix}${latest.body}';
-    return InkWell(
+    return TappableRow(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Avatar(contactName: latest.contactName),
+            // Decorative: the name next to it already says who it is.
+            ExcludeSemantics(child: _Avatar(contactName: latest.contactName)),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

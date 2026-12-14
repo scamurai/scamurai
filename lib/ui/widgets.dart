@@ -33,6 +33,45 @@ class KnownContactLabel extends StatelessWidget {
   }
 }
 
+/// A list row that opens something when tapped. A screen reader hears the
+/// whole row as one button (all its texts together), not text by text.
+class TappableRow extends StatelessWidget {
+  /// Creates a row showing [child] that calls [onTap].
+  const TappableRow({super.key, required this.onTap, required this.child});
+
+  /// Called when the row is tapped.
+  final VoidCallback onTap;
+
+  /// The row's content.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(onTap: onTap, child: child),
+      ),
+    );
+  }
+}
+
+/// The spinning circle shown while something loads, announced as "loading"
+/// by a screen reader.
+class LoadingIndicator extends StatelessWidget {
+  /// Creates the indicator.
+  const LoadingIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: CircularProgressIndicator(
+        semanticsLabel: Strings.of(context).loading,
+      ),
+    );
+  }
+}
+
 /// A contact name, or a phone number laid out left-to-right.
 class SenderName extends StatelessWidget {
   /// Shows [contactName] if set, otherwise [address].
