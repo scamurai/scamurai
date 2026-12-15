@@ -350,5 +350,85 @@
     "isContact": false,
     "expected": "safe",
     "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-22",
+    "sender": "KSP",
+    "body": "481920 קוד האימות החד פעמי שלכם לאתר KSP:\n@auth.ksp.co.il #481920",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-23",
+    "sender": "CLALIT",
+    "body": "مرحبا،\n\nتم إستلام طلبك رقم 100000456 في النظام، وتمّ تحويله للمراجعة.\nسنقوم بإبلاغكم عند قبول الرّد. لمشاهدة تفاصيل الطلب https://r.clalit.co.il/k3m9pq\n\nدوام الصحّة،\nكلاليت",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-24",
+    "sender": "CLALIT",
+    "body": "לבקשתך הופק/ו טופס/י 17 (טופס התחייבות).\nניתן לצפות בקישור המצורף https://r.clalit.co.il/w8x2ze",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-25",
+    "sender": "H&M",
+    "body": "קבלה ירוקה חדשה מ- H&M. לחצו לצפייה>> https://wee.ai/r/Qm7TnB2xLp9VdR4sKe8Yhm בהתאם למדיניות הפרטיות>> https://bit.ly/3h6TrIz",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-26",
+    "sender": "BBWIsrael",
+    "body": "קיבלת קבלה חדשה מ-BBWIsrael https://public.pairzon.com/1345/Xr8Tq2LmZc7VnB4kPa9W בהתאם למדיניות הפרטיות https://www.bathandbodyworks.co.il/privacy",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-27",
+    "sender": "iPlace",
+    "body": "עכשיו ב-iPlace 🎁\niPhone 18 Pro ו-iPhone 18 Pro Max\nהחל מ- 5,649 ₪\nאו 235 ₪ למשך 24 תשלומים ללא ריבית\n\nומקבלים: 10% הנחה על AirPods, Apple Watch ואביזרים\nברכישת iPhone\n\nבסניפים ובאתר: https://iplace.co.il/iphone-promo/\n\niPlace - Your Place for Apple\n\nבכפוף לתקנון\n\nלהסרה שלח 7653 למספר 0529990000",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-28",
+    "sender": "Bath-bodyIL",
+    "body": "ניחוחות החורף החדשים מחכים לך ב- Bath & Body Works 💙\n\nקולקציית כריסמס במהדורה מוגבלת, ריחות חורף קסומים ועיצוב חדש לניחוח האהוב INTO THE NIGHT 💫\n\nבואו להתאהב, בחנויות ובאתר > https://l5k.me/Tq8vN-R27mX4kpa1z\n\nלהסרה מסמס שלחו את המילה הסר למספר 053-7038123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-29",
+    "sender": "APRIL",
+    "body": "רק ביום שישי 18.12 באפריל ירכא ורק לחברי רוז'! 🔥\nקונים ב-400 ₪ ומשלמים רק 200 ₪ על בישום, איפור וטיפוח שבמבצע!\nבכפולות!\nוגם 15% הנחה על בשמי בוטיק שבמבצע ומותגים נבחרים\nמחכים לכם ❤️\n\n*תקף ב-18.12.26 בסניף ירכא בלבד. 10 יח' במלאי. בלעדי לחברי רוז' ומצטרפים חדשים. אין כפל מבצעים והטבות. כפוף לתקנון.\n\nלהסרה: https://atj.io/Rk7p2W",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-30",
+    "sender": "Cal",
+    "body": "שלום, מסגרת האשראי שלך בכרטיסי הבנק המחויבים מחשבון 00000000 קרובה לניצול מקסימלי. המסגרת שנותרה לשימוש: 319 שח.\nלידיעתך, אפשר לבדוק את האפשרות להגדלת מסגרת באפליקציה:\nhttps://www.cal-online.co.il/mobile?link=3004&ts=cal&tm=sms&tc=ap-p295\nתמיד לשירותך,\nכאל",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-31",
+    "sender": "Cal",
+    "body": "שלום,\nדף הפירוט הדיגיטלי של כרטיס האשראי שלך למועד חיוב 02/12/2026 ממתין לך באתר ובאפליקציה. מזכירים לך שתמיד אפשר לצפות בדפי הפירוט שלך כאן:\nhttps://dl.cal-online.co.il/mobile?link=2006&ts=cal&tm=sms&tc=ap-p1241\nבברכה, חברת כאל",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
   }
 ]

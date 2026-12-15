@@ -38,7 +38,7 @@ every one of these scams arrived with a link. Never add the placeholder to the b
 Run `dart tool/evaluate_filter.dart` from the repository root. It reports
 accuracy, precision, recall, all four confusion counts, false-positive and
 false-negative rates, and up to 25 IDs in each error category. The project corpus
-contains 23 unsafe and 21 safe anonymised messages. It includes public warning
+contains 23 unsafe and 31 safe anonymised messages. It includes public warning
 excerpts and private contributions, and it was used to tune the rules.
 The [Sprint 1 evaluation report](../../docs/sprint1-sms-accuracy.md) records
 that result and two independently sourced, licensed offline benchmarks. The
