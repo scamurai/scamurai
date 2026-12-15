@@ -41,6 +41,41 @@ reputation path and on-phone timing are distinct tests. A physical-phone
 dataset run, a previous-app UI check and the historical presentation handoff
 remain unverified.
 
+## Final review of external misses
+
+I repeated the measurements on every published row and on the exact-deduplicated
+sets, leaving the SMS text and labels as published. I also replayed the
+pre-tuning rules and blocklist from [PR #19](https://github.com/scamurai/scamurai/pull/19)
+with the same evaluator. The current rules and both source datasets are unchanged.
+
+| Control | UCI spam | NCSU phishing |
+|---|---:|---:|
+| Detected in all published positive rows | 0/747 | 53/68,029 |
+| Detected after exact deduplication | 0/653 | 24/37,475 |
+| Missed and the app found no link, deduplicated | 536 | 41 |
+| Missed even though the app found a link, deduplicated | 117 | 37,410 |
+| Detected by the rules and blocklist from PR #19, deduplicated | 0/653 | 14/37,475 |
+
+All 18 rules require a link and prescribed signal groups. Older UCI spam
+often has no link, and its spam label describes a broader class than
+Scamurai targets. NCSU directly covers phishing, and the link finder found
+at least one link in 37,434 of its 37,475 evaluated texts. None matched the
+bundled blocklist. That makes narrow phrase and domain coverage, rather than
+parsing loss or record deduplication, the dominant NCSU limitation.
+
+All 23 unsafe project texts contained Hebrew characters, compared with 29 of
+the 37,475 NCSU texts. The pre-tuning rules and blocklist caught 1/23 of the
+current project samples, compared with 22/23 now. The local corpus was used
+for tuning, so its score has an in-sample advantage. The comparison cannot
+separate tuning bias from locale, sender and campaign differences. A future
+generalisability test needs a held-out, representative Israeli corpus with
+both legitimate SMS and recent phishing. The review did not rewrite messages,
+adjust labels, or alter the filter.
+
+The [results slide](sprint1-sms-results.pptx) summarizes the original go/no-go
+evidence and the external results for review now. The historical presentation
+deadline and actual handoff remain unverified.
+
 ## Reproduce
 
 Run from the repository root.
