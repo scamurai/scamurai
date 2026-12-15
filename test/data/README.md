@@ -35,9 +35,14 @@ every one of these scams arrived with a link. Never add the placeholder to the b
 
 ## Evaluation
 
-Run `dart tool/evaluate_filter.dart` from the repository root. It reports the
-current filter's block rate, false blocks and missed IDs. The initial two examples
-cannot verify real-world accuracy; Sprint 0 needs 20 real scam + 20 real safe SMS.
+Run `dart tool/evaluate_filter.dart` from the repository root. It reports
+accuracy, precision, recall, all four confusion counts, false-positive and
+false-negative rates, and up to 25 IDs in each error category. The project corpus
+contains 23 unsafe and 21 safe anonymised messages. It includes public warning
+excerpts and private contributions, and it was used to tune the rules.
+The [Sprint 1 evaluation report](../../docs/sprint1-sms-accuracy.md) records
+that result and two independently sourced, licensed offline benchmarks. The
+external source files are downloaded for evaluation and left out of the repo.
 
 `sprint0_rule_examples.json` contains separate **synthetic** positive/safe cases
 for each rule's unit test. Do not count these as F2's real-message collection.
