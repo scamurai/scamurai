@@ -38,8 +38,11 @@ class AndroidMessageRepository implements MessageRepository {
   });
 
   @override
-  Future<List<Message>> search(String text, {int limit = messagePageSize}) =>
-      _list('search', {'text': text, 'limit': limit});
+  Future<List<Message>> search(
+    String text, {
+    String? address,
+    int limit = messagePageSize,
+  }) => _list('search', {'text': text, 'address': address, 'limit': limit});
 
   @override
   Future<void> send(String address, String body) async {

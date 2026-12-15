@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/conversation_screen.dart';
 import 'package:safesms/ui/strings.dart';
 
 /// The app on the sample data, with the inbox search open and [text] typed.
-Future<FakeMessageRepository> _search(WidgetTester tester, String text) async {
-  final repo = FakeMessageRepository();
+Future<FakeMessageRepository> _search(
+  WidgetTester tester,
+  String text, {
+  FakeMessageRepository? repository,
+}) async {
+  final repo = repository ?? FakeMessageRepository();
   await tester.pumpWidget(SafeSmsApp(repository: repo));
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip(Strings.he.searchAll));
@@ -80,4 +85,20 @@ void main() {
     expect(find.text(Strings.he.newMessage), findsOneWidget);
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
+
+  testWidgets('if the message search fails, it says nothing was found '
+      'instead of spinning forever', (tester) async {
+    await _search(tester, 'zzzz', repository: _FailingSearchRepository());
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(Strings.he.searchNothingFound), findsOneWidget);
+  });
+}
+
+class _FailingSearchRepository extends FakeMessageRepository {
+  @override
+  Future<List<Message>> search(
+    String text, {
+    String? address,
+    int limit = messagePageSize,
+  }) => Future.error(StateError('no permission'));
 }
