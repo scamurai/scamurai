@@ -28,6 +28,13 @@ class Strings {
     required this.setupButton,
     required this.setupRefused,
     required this.setupOpenSettings,
+    required this.search,
+    required this.searchHint,
+    required this.searchNoResults,
+    required this.searchResultOf,
+    required this.olderResult,
+    required this.newerResult,
+    required this.closeSearch,
   });
 
   /// Hebrew, the default.
@@ -54,6 +61,13 @@ class Strings {
     setupButton: 'התחילו',
     setupRefused: 'SafeSMS עדיין לא מגן עליכם. לחצו שוב ובחרו ב-SafeSMS.',
     setupOpenSettings: 'פתיחת הגדרות הטלפון',
+    search: 'חיפוש בשיחה',
+    searchHint: 'מה לחפש?',
+    searchNoResults: 'לא נמצאו הודעות',
+    searchResultOf: '{i} מתוך {n}',
+    olderResult: 'תוצאה ישנה יותר',
+    newerResult: 'תוצאה חדשה יותר',
+    closeSearch: 'סגירת החיפוש',
   );
 
   /// Arabic.
@@ -80,6 +94,13 @@ class Strings {
     setupButton: 'ابدأ',
     setupRefused: 'SafeSMS لا يحميك بعد. اضغط مرة أخرى واختر SafeSMS.',
     setupOpenSettings: 'فتح إعدادات الهاتف',
+    search: 'البحث في المحادثة',
+    searchHint: 'عمّ تبحث؟',
+    searchNoResults: 'لم يتم العثور على رسائل',
+    searchResultOf: '{i} من {n}',
+    olderResult: 'نتيجة أقدم',
+    newerResult: 'نتيجة أحدث',
+    closeSearch: 'إغلاق البحث',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -149,4 +170,29 @@ class Strings {
 
   /// Opens Android's default-apps settings.
   final String setupOpenSettings;
+
+  /// Button in a conversation that searches its messages.
+  final String search;
+
+  /// Hint inside the search field.
+  final String searchHint;
+
+  /// Shown when no message in the conversation has the searched text.
+  final String searchNoResults;
+
+  /// Which result is shown, with `{i}` and `{n}`; see [resultOf].
+  final String searchResultOf;
+
+  /// Button that moves to the next older result.
+  final String olderResult;
+
+  /// Button that moves to the next newer result.
+  final String newerResult;
+
+  /// Button that closes the search.
+  final String closeSearch;
+
+  /// "Result [i] of [n]".
+  String resultOf(int i, int n) =>
+      searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
 }

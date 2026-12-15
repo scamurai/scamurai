@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -50,6 +51,32 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _hasOlder = false;
   bool _loadingOlder = false;
 
+  final _scroll = ScrollController();
+
+  /// The bubbles built right now, by message id, so a search result can be
+  /// scrolled into view once it is built.
+  final _built = <String, BuildContext>{};
+
+  /// True while the search bar is open (it replaces the reply box).
+  bool _searching = false;
+
+  /// True while the search loads the older pages, so it covers every message.
+  bool _loadingAll = false;
+
+  final _searchController = TextEditingController();
+
+  /// The text searched for, as typed.
+  String _query = '';
+
+  /// Ids of the messages that contain [_query], newest first.
+  List<String> _matchIds = const [];
+
+  /// Index in [_matchIds] of the result shown (0 is the newest).
+  int _current = 0;
+
+  /// Bumped on every jump, so an older jump still scrolling stops.
+  int _jumpToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +91,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void dispose() {
     widget.onSeen?.call(widget.address);
     _subscription?.cancel();
+    _scroll.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -135,10 +164,139 @@ class _ConversationScreenState extends State<ConversationScreen> {
       return;
     }
     setState(() => _messages = [...messages, message]);
+    if (_searching) _refreshMatches();
+  }
+
+  // ---------------------------------------------------------------- search
+
+  /// Opens the search bar and loads the rest of the conversation, so the
+  /// search finds old messages too, not only the newest page.
+  Future<void> _openSearch() async {
+    setState(() => _searching = true);
+    if (!_hasOlder) return;
+    setState(() => _loadingAll = true);
+    while (mounted && _searching && _hasOlder) {
+      if (_loadingOlder) {
+        // A page the scroll asked for is still loading; wait for it.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      await _loadOlder();
+    }
+    if (!mounted) return;
+    setState(() => _loadingAll = false);
+    if (_searching) _onQueryChanged(_query);
+  }
+
+  void _closeSearch() {
+    _jumpToken++;
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _query = '';
+      _matchIds = const [];
+      _current = 0;
+    });
+  }
+
+  /// Ids of the messages whose text contains [_query], newest first.
+  List<String> _findMatches() {
+    final query = _query.trim().toLowerCase();
+    final messages = _messages;
+    if (query.isEmpty || messages == null) return const [];
+    return [
+      for (final m in messages.reversed)
+        if (m.body.toLowerCase().contains(query)) m.id,
+    ];
+  }
+
+  /// New search text: start again from the newest result.
+  void _onQueryChanged(String text) {
+    setState(() {
+      _query = text;
+      _matchIds = _findMatches();
+      _current = 0;
+    });
+    _showCurrent();
+  }
+
+  /// The messages changed while searching: keep the result shown.
+  void _refreshMatches() {
+    final shown = _matchIds.isEmpty ? null : _matchIds[_current];
+    final matches = _findMatches();
+    final index = shown == null ? -1 : matches.indexOf(shown);
+    setState(() {
+      _matchIds = matches;
+      _current = index >= 0 ? index : 0;
+    });
+  }
+
+  /// Moves [delta] results: +1 is the next older one, -1 the next newer.
+  void _move(int delta) {
+    final next = _current + delta;
+    if (next < 0 || next >= _matchIds.length) return;
+    setState(() => _current = next);
+    _showCurrent();
+  }
+
+  /// Scrolls until the current result's bubble is built, then centers it.
+  /// The list builds only the bubbles near the screen and their heights
+  /// differ, so it moves a screen at a time towards the result.
+  Future<void> _showCurrent() async {
+    final token = ++_jumpToken;
+    final messages = _messages;
+    if (messages == null || _matchIds.isEmpty) return;
+    final id = _matchIds[_current];
+    final indexOf = {
+      for (var i = 0; i < messages.length; i++) messages[i].id: i,
+    };
+    final target = indexOf[id];
+    if (target == null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    for (var step = 0; step < 500; step++) {
+      if (!mounted || token != _jumpToken || !_scroll.hasClients) return;
+      final context = _built[id];
+      if (context != null && context.mounted) {
+        await Scrollable.ensureVisible(
+          context,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 250),
+        );
+        return;
+      }
+      final shown = [
+        for (final builtId in _built.keys)
+          if (indexOf[builtId] != null) indexOf[builtId]!,
+      ];
+      if (shown.isEmpty) return;
+      // The list is reversed: a larger offset shows older messages.
+      final older = target < shown.reduce(math.min);
+      final position = _scroll.position;
+      final stepSize = position.viewportDimension * 0.9;
+      final next = (position.pixels + (older ? stepSize : -stepSize)).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (next == position.pixels) return;
+      position.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return PopScope(
+      // While searching, "back" closes the search, not the conversation.
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: _scaffold(context, strings),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, Strings strings) {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: _contactName != null ? 96 : 72,
@@ -153,15 +311,113 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (_contactName != null) const KnownContactLabel(onDark: true),
           ],
         ),
+        actions: [
+          if (!_searching)
+            IconButton(
+              icon: const Icon(Icons.search, size: 36),
+              tooltip: strings.search,
+              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+              onPressed: _messages == null ? null : _openSearch,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
+            if (_searching) _searchBar(strings),
             Expanded(child: _messageList()),
-            const Divider(height: 1),
-            ReplyBox(
-              onSend: (text) => widget.repository.send(widget.address, text),
+            if (!_searching) ...[
+              const Divider(height: 1),
+              ReplyBox(
+                onSend: (text) => widget.repository.send(widget.address, text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A large search field with a close button, and under it which result
+  /// is shown and two big arrow buttons: up for older, down for newer.
+  Widget _searchBar(Strings strings) {
+    final total = _matchIds.length;
+    final hasQuery = _query.trim().isNotEmpty;
+    const buttonSize = BoxConstraints(minWidth: 64, minHeight: 64);
+    return Material(
+      color: const Color(0xFFF1F4FA),
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    style: const TextStyle(fontSize: kBodyTextSize),
+                    decoration: InputDecoration(
+                      hintText: strings.searchHint,
+                      prefixIcon: const Icon(Icons.search, size: 30),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    onChanged: _onQueryChanged,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 34),
+                  tooltip: strings.closeSearch,
+                  constraints: buttonSize,
+                  onPressed: _closeSearch,
+                ),
+              ],
             ),
+            if (hasQuery || _loadingAll) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _loadingAll
+                        ? const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SizedBox.square(
+                              dimension: 28,
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        : Text(
+                            total == 0
+                                ? strings.searchNoResults
+                                : strings.resultOf(_current + 1, total),
+                            style: const TextStyle(
+                              fontSize: kMinTextSize,
+                              fontWeight: FontWeight.bold,
+                              color: kTextColor,
+                            ),
+                          ),
+                  ),
+                  IconButton.filled(
+                    icon: const Icon(Icons.keyboard_arrow_up, size: 40),
+                    tooltip: strings.olderResult,
+                    constraints: buttonSize,
+                    onPressed: _current < total - 1 ? () => _move(1) : null,
+                  ),
+                  const SizedBox(width: 12),
+                  IconButton.filled(
+                    icon: const Icon(Icons.keyboard_arrow_down, size: 40),
+                    tooltip: strings.newerResult,
+                    constraints: buttonSize,
+                    onPressed: _current > 0 ? () => _move(-1) : null,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -180,6 +436,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: ListView.builder(
+        controller: _scroll,
         reverse: true,
         padding: const EdgeInsets.symmetric(vertical: 12),
         itemCount: messages.length + extra,
@@ -190,9 +447,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: LoadingIndicator(),
             );
           }
-          return MessageBubble(
-            message: messages[messages.length - 1 - index],
-            onRetry: widget.repository.resend,
+          final message = messages[messages.length - 1 - index];
+          final isMatch = _searching && _matchIds.contains(message.id);
+          return _Tracked(
+            key: ValueKey(message.id),
+            id: message.id,
+            built: _built,
+            child: MessageBubble(
+              message: message,
+              onRetry: widget.repository.resend,
+              highlight: isMatch ? _query.trim() : null,
+              isCurrentResult: isMatch && _matchIds[_current] == message.id,
+            ),
           );
         },
       ),
@@ -200,17 +466,78 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 }
 
+/// Notes in [built] that the bubble of message [id] is built, while it is.
+class _Tracked extends StatefulWidget {
+  const _Tracked({
+    super.key,
+    required this.id,
+    required this.built,
+    required this.child,
+  });
+
+  final String id;
+  final Map<String, BuildContext> built;
+  final Widget child;
+
+  @override
+  State<_Tracked> createState() => _TrackedState();
+}
+
+class _TrackedState extends State<_Tracked> {
+  @override
+  void initState() {
+    super.initState();
+    widget.built[widget.id] = context;
+  }
+
+  @override
+  void didUpdateWidget(_Tracked old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) {
+      if (identical(old.built[old.id], context)) old.built.remove(old.id);
+      widget.built[widget.id] = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.built[widget.id], context)) {
+      widget.built.remove(widget.id);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Yellow behind searched text, and the frame around the result shown.
+const Color kSearchHighlightColor = Color(0xFFFFD54F);
+const Color kSearchCurrentColor = Color(0xFFE65100);
+
 /// One message. Incoming messages sit on the reading-start side (right in
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
   /// Creates a bubble for [message].
-  const MessageBubble({super.key, required this.message, this.onRetry});
+  const MessageBubble({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.highlight,
+    this.isCurrentResult = false,
+  });
 
   /// The message to show.
   final Message message;
 
   /// Sends a [Message.failed] message again; null hides the button.
   final Future<void> Function(Message message)? onRetry;
+
+  /// Searched text to mark in yellow wherever it appears; null marks none.
+  final String? highlight;
+
+  /// True for the search result being shown: the bubble gets a thick frame.
+  final bool isCurrentResult;
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +559,9 @@ class MessageBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(18),
+            border: isCurrentResult
+                ? Border.all(color: kSearchCurrentColor, width: 4)
+                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,8 +575,7 @@ class MessageBubble extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      message.body,
+                    _body(
                       semanticsLabel: incoming
                           ? null
                           : '${strings.youPrefix}${message.body}',
@@ -275,6 +604,45 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+extension on MessageBubble {
+  /// The message text, with every match of [highlight] in black on yellow.
+  Widget _body({String? semanticsLabel, required TextStyle style}) {
+    final body = message.body;
+    final query = highlight?.toLowerCase() ?? '';
+    final lower = body.toLowerCase();
+    // Lower-casing keeps positions for Hebrew, Arabic and English; if it
+    // does not (rare letters), show the text without marks.
+    if (query.isEmpty ||
+        lower.length != body.length ||
+        !lower.contains(query)) {
+      return Text(body, semanticsLabel: semanticsLabel, style: style);
+    }
+    const mark = TextStyle(
+      backgroundColor: kSearchHighlightColor,
+      color: kTextColor,
+      fontWeight: FontWeight.bold,
+    );
+    final spans = <TextSpan>[];
+    var start = 0;
+    while (true) {
+      final found = lower.indexOf(query, start);
+      if (found < 0) break;
+      if (found > start) {
+        spans.add(TextSpan(text: body.substring(start, found)));
+      }
+      final end = found + query.length;
+      spans.add(TextSpan(text: body.substring(found, end), style: mark));
+      start = end;
+    }
+    if (start < body.length) spans.add(TextSpan(text: body.substring(start)));
+    return Text.rich(
+      TextSpan(children: spans),
+      semanticsLabel: semanticsLabel,
+      style: style,
     );
   }
 }
