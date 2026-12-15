@@ -38,4 +38,4 @@ jobs:
       - name: Test
         run: npm test
       - name: Build the Docker image
-        run: docker build -t scamurai-link-reputation .
+        run: docker build -f Dockerfile -t scamurai-link-reputation ..

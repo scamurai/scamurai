@@ -39,12 +39,13 @@ test('POST /check returns the verdict', async () => {
   assert.equal((await post({ url: 'https://new.test/' })).body.verdict, 'unknown');
 });
 
-test('GET /check works for a quick manual test', async () => {
+test('GET /check rejects a URL in the request target', async () => {
   const res = await fetch(
     `${base}/check?url=${encodeURIComponent(SAFE_BROWSING_TEST_URL)}`,
     { headers },
   );
-  assert.equal((await res.json()).verdict, 'malicious');
+  assert.equal(res.status, 405);
+  assert.equal(res.headers.get('allow'), 'POST');
 });
 
 test('bad requests get 400, a missing token 401, other paths 404', async () => {
@@ -52,6 +53,10 @@ test('bad requests get 400, a missing token 401, other paths 404', async () => {
   assert.equal((await post({})).status, 400);
   assert.equal((await post('not json')).status, 400);
   assert.equal((await post('null')).status, 400);
+  assert.equal((await post({ url: 'https://www.gov.il/', sms: 'private' })).status, 400);
+  assert.equal((await post({ url: 'https://www.gov.il/' }, {
+    ...headers, 'content-type': 'text/plain',
+  })).status, 415);
   assert.equal((await post({ url: 'https://www.gov.il/' }, {})).status, 401);
   assert.equal((await fetch(`${base}/nope`)).status, 404);
   assert.equal((await post('x'.repeat(10_000))).status, 413);
@@ -62,10 +67,11 @@ test('/health answers without a token', async () => {
   assert.deepEqual(await res.json(), { ok: true });
 });
 
-test('the log has the host and verdict, never the full URL', async () => {
+test('the log contains neither the host nor the URL', async () => {
   logs.length = 0;
   await post({ url: 'https://www.gov.il/pay?code=123456' });
   assert.equal(logs.length, 1);
-  assert.ok(logs[0].includes('"host":"www.gov.il"'));
+  assert.equal(JSON.parse(logs[0]).verdict, 'safe');
+  assert.ok(!logs[0].includes('www.gov.il'));
   assert.ok(!logs[0].includes('123456'));
 });

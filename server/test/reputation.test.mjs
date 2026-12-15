@@ -31,7 +31,12 @@ test('normaliseUrl accepts http(s) and bare hosts, drops the fragment', () => {
     normaliseUrl(' HTTP://Example.COM/a#x ').href,
     'http://example.com/a',
   );
-  for (const bad of ['', 'javascript:alert(1)', 'ftp://x.test', 'https://', 42]) {
+  assert.equal(normaliseUrl('example.com:8443/a').href, 'https://example.com:8443/a');
+  for (const bad of [
+    '', 'javascript:alert(1)', 'ftp://x.test', 'https://', 42,
+    'https://user:password@example.com/', 'https://192.168.1.1/',
+    'http://localhost/', 'https://service.local/', 'https://a.test/a b',
+  ]) {
     assert.throws(() => normaliseUrl(bad), BadUrlError, String(bad));
   }
   assert.throws(() => normaliseUrl(`https://a.test/${'x'.repeat(2100)}`), BadUrlError);
@@ -79,10 +84,10 @@ test('an unlisted, untrusted URL is unknown, not safe', async () => {
   });
 });
 
-test('when Safe Browsing fails: trusted is safe, the rest unknown and not cached', async () => {
+test('an upstream failure returns unknown even for trusted hosts and is not cached', async () => {
   const { lookup, calls } = fakeLookup([], { fail: true });
   const checker = new ReputationChecker({ lookup, trustedDomains: ['gov.il'] });
-  assert.equal((await checker.check(GOOD_URL)).verdict, 'safe');
+  assert.equal((await checker.check(GOOD_URL)).verdict, 'unknown');
   const first = await checker.check('https://other.test/');
   assert.deepEqual(first, { verdict: 'unknown', source: 'lookup-failed', cacheSeconds: 0 });
   await checker.check('https://other.test/');
@@ -160,4 +165,29 @@ test('safeBrowsingLookup rejects on an HTTP error and on timeout', async () => {
   const keepAlive = setTimeout(() => {}, 1000);
   await assert.rejects(slow('https://a.test/'));
   clearTimeout(keepAlive);
+});
+
+test('bundled blocks win without sending a request to the provider', async () => {
+  const { lookup, calls } = fakeLookup();
+  const checker = new ReputationChecker({
+    lookup, trustedDomains: ['example.test'], blockedDomains: ['bad.example.test'],
+  });
+  assert.equal((await checker.check('https://bad.example.test/a')).source, 'blocklist');
+  assert.equal((await checker.check('https://bad.example.test/a')).verdict, 'malicious');
+  assert.equal(calls.length, 0);
+});
+
+test('only HTTPS on the standard port can qualify for a trusted-host verdict', async () => {
+  const checker = new ReputationChecker({ trustedDomains: ['gov.il'] });
+  for (const url of ['http://www.gov.il', 'https://www.gov.il:8443']) {
+    assert.equal((await checker.check(url)).verdict, 'unknown');
+  }
+});
+
+test('malformed provider responses cannot make a trusted URL safe', async () => {
+  const lookup = safeBrowsingLookup('key', {
+    fetchImpl: async () => ({ ok: true, json: async () => ({ matches: 'bad' }) }),
+  });
+  const checker = new ReputationChecker({ lookup, trustedDomains: ['gov.il'] });
+  assert.equal((await checker.check(GOOD_URL)).verdict, 'unknown');
 });

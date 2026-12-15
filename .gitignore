@@ -65,3 +65,8 @@ google-services.json
 /android/**/build/
 *.apk
 *.aab
+
+# Cloudflare Worker local state and secrets
+/server/.wrangler/
+/server/.dev.vars*
+/server/.env*

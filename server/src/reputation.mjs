@@ -27,7 +27,11 @@ export function normaliseUrl(input) {
   if (text === '' || text.length > MAX_URL_LENGTH) {
     throw new BadUrlError('url is empty or too long');
   }
-  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(text);
+  if (/[\s\\\x00-\x1f\x7f]/u.test(text) || text.startsWith('/')) {
+    throw new BadUrlError('url contains invalid characters');
+  }
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) &&
+    !/^[^/:?#]+:\d+(?:[/?#]|$)/.test(text);
   let url;
   try {
     url = new URL(hasScheme ? text : `https://${text}`);
@@ -37,7 +41,14 @@ export function normaliseUrl(input) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new BadUrlError('only http and https links are checked');
   }
-  if (!url.hostname) throw new BadUrlError('url has no host');
+  const host = normaliseHost(url.hostname);
+  if (url.username || url.password || !host.includes('.') ||
+      !host.split('.').every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)) ||
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+      /\.(localhost|local|internal|lan|home|onion)$/.test(host)) {
+    throw new BadUrlError('use a public hostname without credentials');
+  }
+  url.hostname = host;
   url.hash = '';
   return url;
 }
@@ -74,6 +85,7 @@ export function safeBrowsingLookup(
   return async (url) => {
     const response = await fetchImpl(endpoint, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'content-type': 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
@@ -95,7 +107,11 @@ export function safeBrowsingLookup(
       throw new Error(`Safe Browsing answered HTTP ${response.status}`);
     }
     const body = await response.json();
-    const matches = Array.isArray(body.matches) ? body.matches : [];
+    if (body === null || typeof body !== 'object' || Array.isArray(body) ||
+        (Object.keys(body).length > 0 && !Array.isArray(body.matches))) {
+      throw new Error('Invalid Safe Browsing response');
+    }
+    const matches = body.matches ?? [];
     if (matches.length === 0) return { listed: false, cacheSeconds: 300 };
     const seconds = Math.min(
       ...matches.map((m) => parseFloat(m.cacheDuration) || 300),
@@ -107,17 +123,19 @@ export function safeBrowsingLookup(
 /**
  * Decides URLs and caches the decisions, so a link sent to many seniors is
  * looked up once. [lookup] may be null (no API key): only the trusted list
- * is used then, and nothing is ever "malicious".
+ * and the bundled blocklist are used then.
  */
 export class ReputationChecker {
   constructor({
     lookup,
     trustedDomains,
+    blockedDomains = [],
     now = () => Date.now(),
     maxEntries = 10000,
   }) {
     this.lookup = lookup;
     this.trustedDomains = trustedDomains;
+    this.blockedDomains = blockedDomains;
     this.now = now;
     this.maxEntries = maxEntries;
     this.cache = new Map();
@@ -126,6 +144,9 @@ export class ReputationChecker {
   /** Resolves to `{ verdict, source, cacheSeconds }`; throws BadUrlError. */
   async check(input) {
     const url = normaliseUrl(input);
+    if (isListedHost(url.hostname, this.blockedDomains)) {
+      return { verdict: 'malicious', source: 'blocklist', cacheSeconds: 300 };
+    }
     const key = url.href;
     const cached = this.cache.get(key);
     if (cached && cached.expires > this.now()) return cached.decision;
@@ -147,8 +168,9 @@ export class ReputationChecker {
         lookupFailed = true;
       }
     }
-    if (!decision && isListedHost(url.hostname, this.trustedDomains)) {
-      decision = { verdict: 'safe', source: 'trusted-list', cacheSeconds: 3600 };
+    if (!decision && !lookupFailed && url.protocol === 'https:' && !url.port &&
+        isListedHost(url.hostname, this.trustedDomains)) {
+      decision = { verdict: 'safe', source: 'trusted-list', cacheSeconds: 300 };
     }
     if (!decision) {
       // Do not cache an answer we only gave because Safe Browsing failed.

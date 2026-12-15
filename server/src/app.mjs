@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { BadUrlError } from './reputation.mjs';
 
@@ -7,17 +8,17 @@ const MAX_BODY_BYTES = 8 * 1024;
  * The HTTP API:
  *
  *   POST /check   {"url": "https://example.com/a"}
- *   GET  /check?url=https%3A%2F%2Fexample.com%2Fa
  *     200 {"verdict": "safe"|"malicious"|"unknown", "source": ..., "cacheSeconds": n}
  *     400 {"error": ...} when the url is missing or not an http(s) link
  *     401 when CLIENT_TOKEN is set and the X-Client-Token header differs
  *   GET  /health  200 {"ok": true}
  *
  * Only the URL is received; message text never reaches the server. The URL
- * is never logged: it can hold personal codes. Only its host is.
+ * and its host are never logged: either can contain personal data.
  */
 export function createApp({ checker, clientToken = '', log = console.log }) {
-  return createServer(async (req, res) => {
+  const tokenHash = clientToken ? hash(clientToken) : null;
+  return createServer({ requestTimeout: 5000, headersTimeout: 5000 }, async (req, res) => {
     const started = Date.now();
     const send = (status, body) => {
       res.writeHead(status, {
@@ -27,34 +28,43 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
       res.end(JSON.stringify(body));
     };
     try {
-      const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+      const { pathname, search } = new URL(req.url, 'http://localhost');
       if (pathname === '/health' && req.method === 'GET') {
         return send(200, { ok: true });
       }
       if (pathname !== '/check') return send(404, { error: 'not found' });
-      if (req.method !== 'GET' && req.method !== 'POST') {
-        return send(405, { error: 'use GET or POST' });
+      if (req.method !== 'POST') {
+        res.setHeader('allow', 'POST');
+        return send(405, { error: 'use POST' });
       }
-      if (clientToken && req.headers['x-client-token'] !== clientToken) {
+      if (search) return send(400, { error: 'send the URL in the body' });
+      if (tokenHash && !timingSafeEqual(tokenHash, hash(req.headers['x-client-token']))) {
         return send(401, { error: 'missing or wrong X-Client-Token' });
       }
-
-      let input = searchParams.get('url');
-      if (req.method === 'POST') {
-        const body = await readBody(req);
-        try {
-          input = JSON.parse(body)?.url;
-        } catch {
-          return send(400, { error: 'body must be JSON: {"url": "..."}' });
-        }
+      if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !==
+          'application/json') {
+        return send(415, { error: 'use application/json' });
       }
-      if (input == null) return send(400, { error: 'url is missing' });
+      if (Number(req.headers['content-length']) > MAX_BODY_BYTES) {
+        req.resume();
+        return send(413, { error: 'body too large' });
+      }
+
+      const body = await readBody(req);
+      let input;
+      try {
+        const parsed = JSON.parse(body);
+        if (parsed === null || Object.keys(parsed).length !== 1 ||
+            !Object.hasOwn(parsed, 'url')) throw new BadUrlError();
+        input = parsed.url;
+      } catch {
+        return send(400, { error: 'body must be JSON: {"url": "..."}' });
+      }
 
       const decision = await checker.check(input);
       send(200, decision);
       log(
         JSON.stringify({
-          host: safeHost(input),
           verdict: decision.verdict,
           source: decision.source,
           ms: Date.now() - started,
@@ -63,7 +73,7 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
     } catch (error) {
       if (error instanceof BadUrlError) return send(400, { error: error.message });
       if (error instanceof BodyTooLargeError) return send(413, { error: 'body too large' });
-      log(JSON.stringify({ error: String(error) }));
+      log(JSON.stringify({ error: 'internal error' }));
       send(500, { error: 'internal error' });
     }
   });
@@ -91,11 +101,6 @@ function readBody(req) {
   });
 }
 
-function safeHost(input) {
-  try {
-    return new URL(/^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`)
-      .hostname;
-  } catch {
-    return null;
-  }
+function hash(token) {
+  return createHash('sha256').update(typeof token === 'string' ? token : '').digest();
 }
