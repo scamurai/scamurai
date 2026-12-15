@@ -17,10 +17,12 @@ void main() {
   late HttpServer server;
   late String endpoint;
   late List<Object?> requests;
+  late List<int> sourcePorts;
   late Future<void> Function(HttpResponse, Uri) respond;
 
   setUp(() async {
     requests = [];
+    sourcePorts = [];
     respond = (response, url) async {
       response.write(jsonEncode({'verdict': url.path.substring(1)}));
     };
@@ -29,6 +31,7 @@ void main() {
     server.listen((request) async {
       final payload = jsonDecode(await utf8.decoder.bind(request).join());
       requests.add(payload);
+      sourcePorts.add(request.connectionInfo!.remotePort);
       expect(request.method, 'POST');
       expect(request.uri.path, '/check');
       expect(request.uri.hasQuery, isFalse);
@@ -40,11 +43,27 @@ void main() {
 
   tearDown(() => server.close(force: true));
 
-  ReputationFilter filter({Duration? timeout}) => ReputationFilter.fromEndpoint(
-    endpoint,
-    timeout: timeout ?? const Duration(milliseconds: 650),
-    allowLoopbackHttp: true,
-  )!;
+  ReputationFilter filter({Duration? timeout}) {
+    final result = ReputationFilter.fromEndpoint(
+      endpoint,
+      timeout: timeout ?? const Duration(milliseconds: 650),
+      allowLoopbackHttp: true,
+    )!;
+    addTearDown(result.close);
+    return result;
+  }
+
+  test('reuses the connection across messages', () async {
+    final checker = filter();
+    for (var i = 0; i < 2; i++) {
+      expect(
+        await checker.check(sms('example.com/safe?message=$i'), Verdict.safe),
+        Verdict.safe,
+      );
+    }
+    expect(sourcePorts, hasLength(2));
+    expect(sourcePorts.toSet(), hasLength(1));
+  });
 
   test('sends only the deduplicated URLs without fragments', () async {
     final verdict = await filter().check(
@@ -197,6 +216,7 @@ void main() {
     () async {
       expect(ReputationFilter.fromEndpoint(''), isNull);
       final invalid = ReputationFilter.fromEndpoint('http://example.com')!;
+      addTearDown(invalid.close);
       expect(
         await invalid.check(sms('example.com/safe'), Verdict.safe),
         Verdict.suspicious,
