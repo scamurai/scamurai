@@ -206,7 +206,14 @@ class _InboxScreenState extends State<InboxScreen> {
     final generation = ++_searchGeneration;
     if (text.trim().isEmpty) return;
     _searchDelay = Timer(delay, () async {
-      final hits = await widget.repository.search(text.trim());
+      List<Message> hits;
+      try {
+        hits = await widget.repository.search(text.trim());
+      } catch (e) {
+        // Show "nothing found" rather than a spinner that never stops.
+        debugPrint('SafeSMS: inbox search failed: $e');
+        hits = const [];
+      }
       if (!mounted || generation != _searchGeneration) return;
       setState(() => _messageHits = hits);
     });

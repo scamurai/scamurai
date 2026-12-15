@@ -88,22 +88,35 @@ class SmsStore(private val context: Context) {
     }
 
     /**
-     * Up to [limit] messages, from every conversation, whose text contains
-     * [text], newest first. SQLite's LIKE ignores case for English letters;
-     * Hebrew and Arabic have none.
+     * Up to [limit] messages whose text contains [text], newest first: from
+     * every conversation, or only from the one with [address] when given.
+     * SQLite's LIKE ignores case for English letters; Hebrew and Arabic
+     * have none.
      */
-    fun search(text: String, limit: Int = 100): List<Map<String, Any?>> {
+    fun search(text: String, address: String? = null, limit: Int = 100): List<Map<String, Any?>> {
         val needle = text.trim()
         if (needle.isEmpty()) return emptyList()
         val escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        val where = "${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'"
-        val args = arrayOf("%$escaped%")
+        val where = StringBuilder("${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'")
+        val argList = arrayListOf("%$escaped%")
+        if (address != null) {
+            val thread = threadIdFor(address)
+            if (thread != null) {
+                where.append(" AND ${Telephony.Sms.THREAD_ID} = ?")
+                argList.add(thread.toString())
+            } else {
+                where.append(" AND ${Telephony.Sms.ADDRESS} = ?")
+                argList.add(address)
+            }
+        }
+        val args = argList.toTypedArray()
+        val selection = where.toString()
         val max = limit.coerceIn(1, 500)
         val order = "${Telephony.Sms.DATE} DESC"
         val cursor = try {
-            query(Telephony.Sms.CONTENT_URI, where, args, "$order LIMIT $max")
+            query(Telephony.Sms.CONTENT_URI, selection, args, "$order LIMIT $max")
         } catch (e: IllegalArgumentException) {
-            query(Telephony.Sms.CONTENT_URI, where, args, order)
+            query(Telephony.Sms.CONTENT_URI, selection, args, order)
         }
         val result = ArrayList<Map<String, Any?>>()
         cursor?.use { c ->

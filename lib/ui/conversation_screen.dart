@@ -71,8 +71,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// True while the search bar is open (it replaces the reply box).
   bool _searching = false;
 
-  /// True while the search loads the older pages, so it covers every message.
-  bool _loadingAll = false;
+  /// True while the search waits for the SMS store: for the results, or
+  /// for the older page that holds the result to show.
+  bool _searchPending = false;
+
+  /// Number of the newest search; older ones drop their result.
+  int _searchGeneration = 0;
+
+  /// Waits for a pause in typing before searching the SMS store.
+  Timer? _searchDelay;
 
   final _searchController = TextEditingController();
 
@@ -102,6 +109,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void dispose() {
     widget.onSeen?.call(widget.address);
     _subscription?.cancel();
+    _searchDelay?.cancel();
     _scroll.dispose();
     _searchController.dispose();
     super.dispose();
@@ -125,24 +133,36 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  /// Loads the page before the oldest message shown (user scrolled up).
-  Future<void> _loadOlder() async {
+  /// Loads up to [limit] messages before the oldest one shown (the user
+  /// scrolled up, or a search result is older). Returns false if the load
+  /// failed, so a caller that loops stops.
+  Future<bool> _loadOlder({int limit = messagePageSize}) async {
     final messages = _messages;
     if (messages == null || messages.isEmpty || !_hasOlder || _loadingOlder) {
-      return;
+      return true;
     }
     setState(() => _loadingOlder = true);
-    final older = await widget.repository.messages(
-      widget.address,
-      before: messages.first.timestamp,
-    );
-    if (!mounted) return;
-    final shown = {for (final m in messages) m.id};
+    final List<Message> older;
+    try {
+      older = await widget.repository.messages(
+        widget.address,
+        before: messages.first.timestamp,
+        limit: limit,
+      );
+    } catch (e) {
+      debugPrint('SafeSMS: loading older messages failed: $e');
+      if (mounted) setState(() => _loadingOlder = false);
+      return false;
+    }
+    if (!mounted) return false;
+    final current = _messages ?? messages;
+    final shown = {for (final m in current) m.id};
     setState(() {
-      _messages = [...older.where((m) => !shown.contains(m.id)), ...messages];
-      _hasOlder = older.length >= messagePageSize;
+      _messages = [...older.where((m) => !shown.contains(m.id)), ...current];
+      _hasOlder = older.length >= limit;
       _loadingOlder = false;
     });
+    return true;
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -182,77 +202,100 @@ class _ConversationScreenState extends State<ConversationScreen> {
       return;
     }
     setState(() => _messages = [...messages, message]);
-    if (_searching) _refreshMatches();
+    if (_searching) _addIfMatch(message);
   }
 
   // ---------------------------------------------------------------- search
 
-  /// Opens the search bar and loads the rest of the conversation, so the
-  /// search finds old messages too, not only the newest page.
-  Future<void> _openSearch({String? showId}) async {
+  /// Most results one search shows.
+  static const _maxResults = 500;
+
+  /// Opens the search bar (with text already in it when opened from the
+  /// inbox search, showing the message [showId]).
+  void _openSearch({String? showId}) {
     setState(() => _searching = true);
-    if (!_hasOlder) {
-      if (_query.trim().isNotEmpty) _onQueryChanged(_query, showId: showId);
-      return;
+    if (_query.trim().isNotEmpty) {
+      _runSearch(showId: showId, delay: Duration.zero);
     }
-    setState(() => _loadingAll = true);
-    while (mounted && _searching && _hasOlder) {
-      if (_loadingOlder) {
-        // A page the scroll asked for is still loading; wait for it.
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        continue;
-      }
-      await _loadOlder();
-    }
-    if (!mounted) return;
-    setState(() => _loadingAll = false);
-    if (_searching) _onQueryChanged(_query, showId: showId);
   }
 
   void _closeSearch() {
     _jumpToken++;
+    _searchGeneration++;
+    _searchDelay?.cancel();
     _searchController.clear();
     setState(() {
       _searching = false;
+      _searchPending = false;
       _query = '';
       _matchIds = const [];
       _current = 0;
     });
   }
 
-  /// Ids of the messages whose text contains [_query], newest first.
-  List<String> _findMatches() {
-    final query = _query.trim().toLowerCase();
-    final messages = _messages;
-    if (query.isEmpty || messages == null) return const [];
-    return [
-      for (final m in messages.reversed)
-        if (m.body.toLowerCase().contains(query)) m.id,
-    ];
-  }
-
-  /// New search text: start again from the newest result, or from the
-  /// message `showId` when it is one of the results.
-  void _onQueryChanged(String text, {String? showId}) {
+  /// New search text: start again from the newest result.
+  void _onQueryChanged(String text) {
     setState(() {
       _query = text;
-      _matchIds = _findMatches();
-      final index = showId == null ? -1 : _matchIds.indexOf(showId);
-      _current = index >= 0 ? index : 0;
+      _matchIds = const [];
+      _current = 0;
     });
-    _showCurrent();
+    _runSearch();
   }
 
-  /// The messages changed while searching: keep the result shown.
-  void _refreshMatches() {
-    final shown = _matchIds.isEmpty ? null : _matchIds[_current];
-    final matches = _findMatches();
-    final index = shown == null ? -1 : matches.indexOf(shown);
-    setState(() {
-      _matchIds = matches;
-      _current = index >= 0 ? index : 0;
+  /// Asks the SMS store for this conversation's messages that have
+  /// [_query]: one query however long the conversation is, after a short
+  /// pause in typing. Shows the newest result, or [showId] if it is one.
+  void _runSearch({
+    String? showId,
+    Duration delay = const Duration(milliseconds: 250),
+  }) {
+    _searchDelay?.cancel();
+    _jumpToken++;
+    final generation = ++_searchGeneration;
+    final query = _query.trim();
+    if (query.isEmpty) {
+      setState(() => _searchPending = false);
+      return;
+    }
+    setState(() => _searchPending = true);
+    _searchDelay = Timer(delay, () async {
+      List<Message> found;
+      try {
+        found = await widget.repository.search(
+          query,
+          address: widget.address,
+          limit: _maxResults,
+        );
+      } catch (e) {
+        debugPrint('SafeSMS: search in a conversation failed: $e');
+        found = const [];
+      }
+      if (!mounted || generation != _searchGeneration) return;
+      final ids = [for (final m in found) m.id];
+      final index = showId == null ? -1 : ids.indexOf(showId);
+      setState(() {
+        _matchIds = ids;
+        _current = index >= 0 ? index : 0;
+        _searchPending = false;
+      });
+      _showCurrent();
     });
   }
+
+  /// A message arrived while searching: if it has the text, it becomes the
+  /// newest result, and the result shown stays the same.
+  void _addIfMatch(Message message) {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty || _matchIds.contains(message.id)) return;
+    if (!message.body.toLowerCase().contains(query)) return;
+    setState(() {
+      _matchIds = [message.id, ..._matchIds];
+      if (_matchIds.length > 1) _current++;
+    });
+  }
+
+  bool _isLoaded(String id) => _messages?.any((m) => m.id == id) ?? false;
 
   /// Moves [delta] results: +1 is the next older one, -1 the next newer.
   void _move(int delta) {
@@ -267,9 +310,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// differ, so it moves a screen at a time towards the result.
   Future<void> _showCurrent() async {
     final token = ++_jumpToken;
-    final messages = _messages;
-    if (messages == null || _matchIds.isEmpty) return;
+    if (_matchIds.isEmpty) return;
     final id = _matchIds[_current];
+    // Only the newest messages are loaded; load older pages until the
+    // result is among them.
+    if (!_isLoaded(id)) {
+      setState(() => _searchPending = true);
+      while (mounted && token == _jumpToken && _hasOlder && !_isLoaded(id)) {
+        if (_loadingOlder) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          continue;
+        }
+        if (!await _loadOlder(limit: _maxResults)) break;
+      }
+      if (!mounted || token != _jumpToken) return;
+      setState(() => _searchPending = false);
+    }
+    final messages = _messages;
+    if (messages == null) return;
     final indexOf = {
       for (var i = 0; i < messages.length; i++) messages[i].id: i,
     };
@@ -386,12 +444,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
               // cover the message the user tapped.
               autofocus: widget.searchFor == null,
             ),
-            if (hasQuery || _loadingAll) ...[
+            if (hasQuery || _searchPending) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: _loadingAll
+                    child: _searchPending
                         ? const Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: SizedBox.square(
@@ -399,14 +457,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               child: CircularProgressIndicator(),
                             ),
                           )
-                        : Text(
-                            total == 0
-                                ? strings.searchNoResults
-                                : strings.resultOf(_current + 1, total),
-                            style: const TextStyle(
-                              fontSize: kMinTextSize,
-                              fontWeight: FontWeight.bold,
-                              color: kTextColor,
+                        // A live region: a screen reader reads the new
+                        // position aloud each time the arrows move it.
+                        : Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              total == 0
+                                  ? strings.searchNoResults
+                                  : strings.resultOf(_current + 1, total),
+                              style: const TextStyle(
+                                fontSize: kMinTextSize,
+                                fontWeight: FontWeight.bold,
+                                color: kTextColor,
+                              ),
                             ),
                           ),
                   ),

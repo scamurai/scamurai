@@ -62,6 +62,7 @@ class SmsChannel private constructor(
                     )
                     "search" -> store.search(
                         call.argument<String>("text")!!,
+                        address = call.argument<String>("address"),
                         limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
                     )
                     "send" -> store.send(
