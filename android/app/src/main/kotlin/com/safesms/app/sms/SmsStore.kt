@@ -88,6 +88,31 @@ class SmsStore(private val context: Context) {
     }
 
     /**
+     * Up to [limit] messages, from every conversation, whose text contains
+     * [text], newest first. SQLite's LIKE ignores case for English letters;
+     * Hebrew and Arabic have none.
+     */
+    fun search(text: String, limit: Int = 100): List<Map<String, Any?>> {
+        val needle = text.trim()
+        if (needle.isEmpty()) return emptyList()
+        val escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val where = "${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'"
+        val args = arrayOf("%$escaped%")
+        val max = limit.coerceIn(1, 500)
+        val order = "${Telephony.Sms.DATE} DESC"
+        val cursor = try {
+            query(Telephony.Sms.CONTENT_URI, where, args, "$order LIMIT $max")
+        } catch (e: IllegalArgumentException) {
+            query(Telephony.Sms.CONTENT_URI, where, args, order)
+        }
+        val result = ArrayList<Map<String, Any?>>()
+        cursor?.use { c ->
+            while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    /**
      * Stores [body] to [address] in the Outbox, then sends it. When Android
      * reports the result, [SmsSentReceiver] moves it to Sent or marks it
      * failed, so a message that never left the phone is not shown as sent.

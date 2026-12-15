@@ -60,6 +60,10 @@ class SmsChannel private constructor(
                         before = call.argument<Number>("before")?.toLong(),
                         limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
                     )
+                    "search" -> store.search(
+                        call.argument<String>("text")!!,
+                        limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
+                    )
                     "send" -> store.send(
                         call.argument<String>("address")!!,
                         call.argument<String>("body")!!,
@@ -108,7 +112,7 @@ class SmsChannel private constructor(
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
 
         /** Methods that only read; they run on [reads]. */
-        private val READS = setOf("conversations", "messages", "contactName")
+        private val READS = setOf("conversations", "messages", "contactName", "search")
 
         private val reads: ExecutorService = Executors.newFixedThreadPool(2)
 

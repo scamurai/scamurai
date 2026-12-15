@@ -44,6 +44,19 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<List<Message>> search(
+    String text, {
+    int limit = messagePageSize,
+  }) async {
+    final needle = text.trim().toLowerCase();
+    if (needle.isEmpty) return const [];
+    final found =
+        _messages.where((m) => m.body.toLowerCase().contains(needle)).toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return found.take(limit).toList();
+  }
+
+  @override
   Future<void> send(String address, String body) async {
     final known = _messages.where((m) => m.address == address);
     _store(
