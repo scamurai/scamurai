@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import 'android_message_repository.dart';
 import 'existing_sms_cleanup.dart';
@@ -24,6 +25,9 @@ Future<void> runSmsBackground() async {
     rootBundle.loadString(RulesSmsFilter.blocklistAsset),
   ]);
   final activeFilter = RulesSmsFilter.fromJson(assets[0], assets[1]);
+  final reputation = ReputationFilter.fromEndpoint(
+    const String.fromEnvironment('REPUTATION_ENDPOINT'),
+  );
   final repository = AndroidMessageRepository();
   Future<void> notify(String address, String title, String body) =>
       _channel.invokeMethod<void>('notify', {
@@ -50,6 +54,7 @@ Future<void> runSmsBackground() async {
   }
   final handler = IncomingSmsHandler(
     filter: activeFilter,
+    checkReputation: reputation?.check,
     repository: repository,
     hiddenStore: hiddenStore,
     lookupContact: repository.contactName,

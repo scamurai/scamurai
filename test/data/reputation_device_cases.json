@@ -1,0 +1,194 @@
+[
+  {
+    "id": "reputation-01",
+    "sender": "+15550128001",
+    "body": "Device benchmark sample 01 blue sky https://unrated-reputation.invalid/check?case=1",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-02",
+    "sender": "+15550128002",
+    "body": "Device benchmark sample 02 blue sky https://unrated-reputation.invalid/check?case=2",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-03",
+    "sender": "+15550128003",
+    "body": "Device benchmark sample 03 blue sky https://unrated-reputation.invalid/check?case=3",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-04",
+    "sender": "+15550128004",
+    "body": "Device benchmark sample 04 blue sky https://unrated-reputation.invalid/check?case=4",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-05",
+    "sender": "+15550128005",
+    "body": "Device benchmark sample 05 blue sky https://unrated-reputation.invalid/check?case=5",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-06",
+    "sender": "+15550128006",
+    "body": "Device benchmark sample 06 blue sky https://unrated-reputation.invalid/check?case=6",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-07",
+    "sender": "+15550128007",
+    "body": "Device benchmark sample 07 blue sky https://unrated-reputation.invalid/check?case=7",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-08",
+    "sender": "+15550128008",
+    "body": "Device benchmark sample 08 blue sky https://unrated-reputation.invalid/check?case=8",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-09",
+    "sender": "+15550128009",
+    "body": "Device benchmark sample 09 blue sky https://unrated-reputation.invalid/check?case=9",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-10",
+    "sender": "+15550128010",
+    "body": "Device benchmark sample 10 blue sky https://unrated-reputation.invalid/check?case=10",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-11",
+    "sender": "+15550128011",
+    "body": "Device benchmark sample 11 blue sky https://unrated-reputation.invalid/check?case=11",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-12",
+    "sender": "+15550128012",
+    "body": "Device benchmark sample 12 blue sky https://unrated-reputation.invalid/check?case=12",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-13",
+    "sender": "+15550128013",
+    "body": "Device benchmark sample 13 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-14",
+    "sender": "+15550128014",
+    "body": "Device benchmark sample 14 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-15",
+    "sender": "+15550128015",
+    "body": "Device benchmark sample 15 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-16",
+    "sender": "+15550128016",
+    "body": "Device benchmark sample 16 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-17",
+    "sender": "+15550128017",
+    "body": "Device benchmark sample 17 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-18",
+    "sender": "+15550128018",
+    "body": "Device benchmark sample 18 blue sky https://www.gov.il/he/departments/ministry_of_health",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-19",
+    "sender": "+15550128019",
+    "body": "Device benchmark sample 19 blue sky https://il-post-delivery.example/demo",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-20",
+    "sender": "+15550128020",
+    "body": "Device benchmark sample 20 blue sky https://il-post-delivery.example/demo",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-21",
+    "sender": "+15550128021",
+    "body": "Device benchmark sample 21 blue sky https://il-post-delivery.example/demo",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-22",
+    "sender": "+15550128022",
+    "body": "Device benchmark sample 22 blue sky",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-23",
+    "sender": "+15550128023",
+    "body": "Device benchmark sample 23 blue sky",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  },
+  {
+    "id": "reputation-24",
+    "sender": "+15550128024",
+    "body": "Device benchmark sample 24 blue sky",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Synthetic #79 integration fixture, not an accuracy sample"
+  }
+]
