@@ -134,3 +134,39 @@ It does not print message bodies. An alternate dataset can be passed as an argum
 Before declaring the issue done, collect and review 20 real scam + 20 real safe
 messages, catch at least 18 scams and pass all 20 safe messages. F3 still needs
 emulator/real-phone evidence of no leaks and >=95% decisions within 1 second.
+
+## Optional incoming link reputation
+
+[#79](https://github.com/scamurai/scamurai/issues/79) uses the
+[#78 API contract](https://github.com/scamurai/scamurai/pull/108) for live
+incoming SMS. To enable it, build Android with the team's HTTPS service URL:
+
+```sh
+flutter build apk --debug --dart-define=REPUTATION_ENDPOINT=https://<worker>.<team-subdomain>.workers.dev
+```
+
+With no endpoint configured, builds retain the offline rules. With a service
+configured, existing local blocks and saved-contact decisions take precedence.
+For other messages with links, at most four distinct URLs go to the service,
+concurrently within one 650 ms budget. Only URL strings are sent. Fragments,
+credentials, IP literals and local-network URLs stay on the phone. The
+filter keeps links with unknown reputation, unavailable lookups or excess
+links in the hidden store as suspicious. A malicious result takes precedence.
+Legitimate links with unknown reputation can also be held by this policy.
+Setup cleanup of historical messages still uses the existing offline filter.
+
+### Android verification
+
+On an isolated emulator with SafeSMS installed and holding the SMS role, run
+the synthetic transport fixture. Keep it separate from accuracy evaluation.
+
+```sh
+dart tool/device_test.dart send --app-closed --dataset test/data/reputation_device_cases.json
+dart tool/device_test.dart check --fail-on-leak --require-timing --require-verdicts
+```
+
+The timing starts in the native SMS receiver and includes the filter, the
+network and the final store/notification path. For an unavailable-server
+check, build against an unused HTTPS endpoint, send an unrated link and verify
+the record is `suspicious` in the debug hidden-store dump and absent from the
+inbox and notifications.

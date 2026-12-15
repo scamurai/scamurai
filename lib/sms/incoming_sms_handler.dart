@@ -28,10 +28,14 @@ class IncomingSmsHandler {
     required this.hiddenStore,
     required this.lookupContact,
     required this.notify,
+    this.checkReputation,
   });
 
   /// Decides safe / suspicious / malicious.
   final SmsFilter filter;
+
+  /// Optionally refines the local verdict for links in an incoming message.
+  final Future<Verdict> Function(Sms, Verdict)? checkReputation;
 
   /// Where safe messages are stored.
   final MessageRepository repository;
@@ -64,14 +68,15 @@ class IncomingSmsHandler {
       name = null; // No contacts permission: treat as unknown.
     }
 
-    final verdict = filter.decide(
-      Sms(
-        sender: sender,
-        body: body,
-        timestamp: timestamp,
-        isContact: name != null,
-      ),
+    final sms = Sms(
+      sender: sender,
+      body: body,
+      timestamp: timestamp,
+      isContact: name != null,
     );
+    final localVerdict = filter.decide(sms);
+    final verdict =
+        await checkReputation?.call(sms, localVerdict) ?? localVerdict;
 
     if (claim != null && !await claim()) {
       if (verdict != Verdict.safe) {

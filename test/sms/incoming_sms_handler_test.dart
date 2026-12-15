@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
+import 'package:safesms/filter/reputation_filter.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -85,6 +86,39 @@ void main() {
     expect(blocked.single.sender, 'IsraelPost');
     expect(blocked.single.verdict, 'malicious');
   });
+
+  test(
+    'an unknown link is stored once and never shown when the server is off',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final endpoint = 'http://127.0.0.1:${server.port}';
+      await server.close();
+      final reputation = ReputationFilter.fromEndpoint(
+        endpoint,
+        allowLoopbackHttp: true,
+      )!;
+      handler = IncomingSmsHandler(
+        filter: const FakeSmsFilter(),
+        checkReputation: reputation.check,
+        repository: repo,
+        hiddenStore: hidden,
+        lookupContact: (_) async => null,
+        notify: (address, title, body) async => notifications.add(body),
+      );
+      final before = await storedCount();
+      expect(
+        await handler.handle(
+          sender: '+972500000077',
+          body: 'Read example.com/article',
+          timestamp: DateTime.utc(2026, 12, 15),
+        ),
+        Verdict.suspicious,
+      );
+      expect(await storedCount(), before);
+      expect(notifications, isEmpty);
+      expect((await hidden.all()).single.verdict, 'suspicious');
+    },
+  );
 
   test('a scam the timeout already hid is left alone', () async {
     final before = await storedCount();
