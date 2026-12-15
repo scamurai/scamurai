@@ -66,31 +66,84 @@ one-second app target. [Cloud Run](https://cloud.google.com/run/pricing)
 supports the image and has a free allowance with usage-based billing.
 [Cloudflare Node HTTP adapter documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/http/).
 
-From a checkout of the reviewed commit, use Node 22+ and the team's Cloudflare
-account with permission to edit Workers. In the dashboard, enable a
-`workers.dev` subdomain and stay on the Workers Free plan.
+The team Worker is `scamurai-link-reputation` at
+[`scamurai-link-reputation.scamurai-project.workers.dev`](https://scamurai-link-reputation.scamurai-project.workers.dev).
+It was deployed using Wrangler OAuth with the Scamurai project account and its
+free `workers.dev` subdomain. Cloudflare can take a few minutes to provision
+HTTPS for a new subdomain. The Worker runs without an upstream provider key.
+The same deployment serves the app integration checks.
+
+From the root of a reviewed checkout, use Node 22+ and sign in with an account
+that can edit the project's Worker scripts and routes. Confirm that Wrangler
+selects the Scamurai account before publishing.
 
 ```sh
-cd server
-npx wrangler@4 login
-npx wrangler@4 whoami
-npx wrangler@4 deploy --dry-run
-npx wrangler@4 deploy
-# Optional for broader non-commercial coverage. Enter the key at the prompt.
-npx wrangler@4 secret put SAFE_BROWSING_API_KEY
-npm run smoke -- https://<worker>.<team-subdomain>.workers.dev
+npx wrangler@4.173.1 login --scopes user:read account:read workers:write workers_scripts:write workers_routes:write
+npx wrangler@4.173.1 whoami
+npx wrangler@4.173.1 deploy --config server/wrangler.toml --dry-run
+npx wrangler@4.173.1 deploy --config server/wrangler.toml
+team_endpoint=https://scamurai-link-reputation.scamurai-project.workers.dev
+curl -fsS "$team_endpoint/health"
+npm --prefix server run smoke -- "$team_endpoint"
 ```
 
-Use the URL Wrangler prints as the app's reputation endpoint. Set secrets in
-Wrangler or the dashboard. Keep `.dev.vars` and API tokens out of Git. Repeat
-the smoke after deployment from the target network, and run the Android
-emulator timing check for the full SMS path. The HTTP smoke measures complete
-request/response time and cannot replace the SMS arrival-to-decision metric.
+Use the HTTPS base URL in the Android build's `REPUTATION_ENDPOINT` define.
+If the team enables Google Safe Browsing for non-commercial use, enter its key
+at the prompt for `npx wrangler@4.173.1 secret put SAFE_BROWSING_API_KEY
+--config server/wrangler.toml`. Keep API tokens and `.dev.vars` out of Git.
+After any change, repeat the smoke from the target network and the Android
+SMS arrival-to-decision measurement. They measure different paths.
 
-| Environment | Address |
-|---|---|
-| Staging | Pending team Cloudflare access |
-| Production | Pending team Cloudflare access |
+## Recommended GitHub Actions deployment
+
+The Worker was deployed directly through Wrangler. The GitHub organization
+installation listing showed no Cloudflare GitHub App, and the repository had no
+configured webhooks. Use one deployment path to avoid publishing competing
+versions. A manually dispatched workflow on protected `develop` keeps the
+current approval and GitFlow process.
+
+Create a team-owned Cloudflare API token scoped to the single project
+account, with only permissions needed to edit the existing Worker and its
+route. Put the token in the GitHub Actions environment secret
+`CLOUDFLARE_API_TOKEN` and the account ID in the environment variable
+`CLOUDFLARE_ACCOUNT_ID`. Restrict that environment to protected `develop` and
+enable required reviewers if the GitHub plan supports them for private
+repositories. If environment secrets and branch restrictions are unavailable
+under the project's plan, keep the manual Wrangler workflow. Keep the
+optional reputation provider credential in Cloudflare's runtime secrets and
+use separate credentials for deployment. [Cloudflare GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/),
+[GitHub private repository environment availability](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
+The following workflow is a template for review. It is inactive.
+
+```yaml
+name: Deploy reputation service
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reputation-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: reputation-production
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm --prefix server test
+      - run: npx --yes wrangler@4.173.1 deploy --config server/wrangler.toml
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: npm --prefix server run smoke -- https://scamurai-link-reputation.scamurai-project.workers.dev
+```
 
 ## Preview verification
 
@@ -100,3 +153,12 @@ expected verdicts in one run from the development machine without an upstream
 provider key. HTTPS round-trip p95 was 240 ms and the maximum was 895 ms on
 the first request. The preview expires unless claimed. The app's SMS timing
 must be measured separately.
+
+## Team deployment verification
+
+The team account deployed version `70d8ab67-c1b5-4c5e-b557-5003f14b6079`
+from source commit `3323769` on 15 December 2026. After HTTPS activated,
+`GET /health` returned 200 and the service returned every expected verdict
+in 30 HTTPS checks from the development machine. HTTP round-trip p95 was
+196 ms and the maximum was 448 ms. A separate POST using a hostname from the
+reviewed scam blocklist returned `malicious`. The service never visited it.
