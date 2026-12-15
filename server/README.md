@@ -71,7 +71,11 @@ The team Worker is `scamurai-link-reputation` at
 It was deployed using Wrangler OAuth with the Scamurai project account and its
 free `workers.dev` subdomain. Cloudflare can take a few minutes to provision
 HTTPS for a new subdomain. The Worker runs without an upstream provider key.
-The same deployment serves the app integration checks.
+The same deployment serves the app integration checks. During the final review
+on 15 December 2026, the project account owner confirmed in **Billing →
+Subscriptions** that Workers Free was active and the account had no payment
+method on file. Wrangler confirmed the deployed version, a healthy HTTPS
+endpoint, and an empty Worker secret list.
 
 From the root of a reviewed checkout, use Node 22+ and sign in with an account
 that can edit the project's Worker scripts and routes. Confirm that Wrangler
@@ -162,3 +166,50 @@ from source commit `3323769` on 15 December 2026. After HTTPS activated,
 in 30 HTTPS checks from the development machine. HTTP round-trip p95 was
 196 ms and the maximum was 448 ms. A separate POST using a hostname from the
 reviewed scam blocklist returned `malicious`. The service never visited it.
+
+## Reviewed legitimate links
+
+The exact-host list includes KSP's [storefront](https://ksp.co.il/) and
+`dsdoc.ksp.co.il`, whose distinct DNS record points to the same
+`ksp.co.il.cdn.cloudflare.net` site and whose HTTPS certificate verifies
+for the hostname. It also includes Mercantile's
+[public banking site](https://www.mercantile.co.il/private/digital-channels/services/sms-services/).
+That entry covers only `www.mercantile.co.il`. The bank's
+`links.private.mercantile.co.il` host delegates to
+[AppsFlyer OneLink](https://support.appsflyer.com/marketers/docs/brand-onelink-with-your-domain)
+and can redirect. Shared link services, other unresolved branded links, and
+plain HTTP URLs still receive `unknown` unless blocked by reputation. Offline
+rules, saved-contact handling, and the app's outage and timeout policy continue to apply. The server never follows
+a link to resolve its destination.
+
+With the existing Android filter against a local instance of the revised
+server, the original 44-message corpus delivered 9/21 legitimate samples
+(previously 7/21) and continued to block 23/23 unsafe samples. This is a
+policy check on the existing corpus. The 12 remaining legitimate messages
+include opaque redirects, shared tracking platforms and plain HTTP URLs.
+
+## Optional upstream deployment review
+
+Keep the upstream disabled for the Sprint 1 deployment. The current adapter
+uses the [deprecated Safe Browsing v4 Lookup API](https://developers.google.com/safe-browsing/v4).
+A provider hit can confirm malicious URLs beyond the bundled blocklist, but
+a negative lookup means there was no list match. It cannot certify a new or
+redirecting URL as safe, or inspect a message without a parsed link. The
+adapter has deterministic tests, and live detection lift and deadline
+compliance with a provider key are unmeasured.
+
+If a non-commercial pilot is approved, a team-owned Google project needs
+the Safe Browsing API enabled and a restricted key stored only as the
+Worker's `SAFE_BROWSING_API_KEY` secret. Live lookup sends the normalized URL
+including path and query to Google. The app sends no SMS body, sender or
+fragment, but path and query can contain identifiers and tokens. Before
+enabling the provider, review disclosures and the provider's user notice,
+warning and cache requirements. The API is free for non-commercial use,
+subject to quota. [Setup](https://developers.google.com/safe-browsing/v4/get-started),
+[usage restrictions](https://developers.google.com/safe-browsing/v4/usage-limits).
+
+A future provider review can compare v5 hash-prefix lookup and Cloud Web Risk.
+Web Risk Lookup lists the first 100,000 searches per month per account at
+no cost, then $0.50 per 1,000 at the next tier. It is a usage-billed product.
+[Migration](https://developers.google.com/safe-browsing/reference/Migration.From.V4),
+[Web Risk pricing](https://cloud.google.com/web-risk/pricing).

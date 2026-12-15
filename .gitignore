@@ -67,6 +67,7 @@ google-services.json
 *.aab
 
 # Cloudflare Worker local state and secrets
+/.wrangler/
 /server/.wrangler/
 /server/.dev.vars*
 /server/.env*

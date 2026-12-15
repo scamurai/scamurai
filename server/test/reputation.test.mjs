@@ -8,7 +8,7 @@ import {
   normaliseUrl,
   safeBrowsingLookup,
 } from '../src/reputation.mjs';
-import { TRUSTED_DOMAINS } from '../src/trusted_domains.mjs';
+import { TRUSTED_DOMAINS, TRUSTED_HOSTS } from '../src/trusted_domains.mjs';
 
 const GOOD_URL = 'https://www.gov.il/he/departments/ministry_of_health';
 
@@ -190,4 +190,52 @@ test('malformed provider responses cannot make a trusted URL safe', async () => 
   });
   const checker = new ReputationChecker({ lookup, trustedDomains: ['gov.il'] });
   assert.equal((await checker.check(GOOD_URL)).verdict, 'unknown');
+});
+
+test('verified retail and bank hosts do not confer trust on sibling or delegated hosts', async () => {
+  const checker = new ReputationChecker({
+    trustedDomains: TRUSTED_DOMAINS,
+    trustedHosts: TRUSTED_HOSTS,
+  });
+  for (const url of [
+    'https://ksp.co.il/',
+    'https://dsdoc.ksp.co.il/notification/example',
+    'https://www.mercantile.co.il/',
+  ]) {
+    assert.equal((await checker.check(url)).verdict, 'safe', url);
+  }
+  for (const url of [
+    'https://campaign.ksp.co.il/',
+    'https://sub.dsdoc.ksp.co.il/',
+    'https://ksp.co.il.evil.test/',
+    'https://links.private.mercantile.co.il/',
+    'https://mcdonaldsisrael.onelink.me/',
+    'https://postil.co.il/',
+    'http://ksp.co.il/',
+  ]) {
+    assert.equal((await checker.check(url)).verdict, 'unknown', url);
+  }
+});
+
+test('a blocklist match or provider failure overrides verified HTTPS hosts', async () => {
+  const { lookup } = fakeLookup([], { fail: true });
+  const checker = new ReputationChecker({
+    lookup, trustedDomains: [], trustedHosts: TRUSTED_HOSTS,
+    blockedDomains: ['ksp.co.il'],
+  });
+  assert.equal((await checker.check('https://ksp.co.il/')).verdict, 'malicious');
+  assert.equal((await checker.check('https://www.mercantile.co.il/')).verdict, 'unknown');
+});
+
+test('provider match caching never extends the reported lifetime', async () => {
+  for (const [duration, expected] of [
+    ['1.999s', 1], ['0.999s', 0], ['0s', 0], [undefined, 0], ['300oops', 0],
+  ]) {
+    const lookup = safeBrowsingLookup('test-key', {
+      fetchImpl: async () => ({
+        ok: true, json: async () => ({ matches: [{ cacheDuration: duration }] }),
+      }),
+    });
+    assert.deepEqual(await lookup(GOOD_URL), { listed: true, cacheSeconds: expected });
+  }
 });

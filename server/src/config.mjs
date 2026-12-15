@@ -1,7 +1,7 @@
 import blockedDomains from '../../lib/filter/data/blocked_domains.json' with { type: 'json' };
 import { createApp } from './app.mjs';
 import { ReputationChecker, safeBrowsingLookup } from './reputation.mjs';
-import { TRUSTED_DOMAINS } from './trusted_domains.mjs';
+import { TRUSTED_DOMAINS, TRUSTED_HOSTS } from './trusted_domains.mjs';
 
 export function configuredApp(env) {
   const apiKey = env.SAFE_BROWSING_API_KEY;
@@ -14,6 +14,7 @@ export function configuredApp(env) {
       lookup: apiKey ? safeBrowsingLookup(apiKey, { timeoutMs }) : null,
       blockedDomains,
       trustedDomains: TRUSTED_DOMAINS,
+      trustedHosts: TRUSTED_HOSTS,
     }),
     clientToken: env.CLIENT_TOKEN ?? '',
   });

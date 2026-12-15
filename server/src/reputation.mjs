@@ -113,10 +113,14 @@ export function safeBrowsingLookup(
     }
     const matches = body.matches ?? [];
     if (matches.length === 0) return { listed: false, cacheSeconds: 300 };
-    const seconds = Math.min(
-      ...matches.map((m) => parseFloat(m.cacheDuration) || 300),
-    );
-    return { listed: true, cacheSeconds: Math.max(1, Math.round(seconds)) };
+    const seconds = Math.min(...matches.map(({ cacheDuration }) => {
+      if (typeof cacheDuration !== 'string' || !/^\d+(?:\.\d{1,9})?s$/.test(cacheDuration)) {
+        return 0;
+      }
+      const duration = Number(cacheDuration.slice(0, -1));
+      return Number.isSafeInteger(Math.floor(duration)) ? Math.floor(duration) : 0;
+    }));
+    return { listed: true, cacheSeconds: seconds };
   };
 }
 
@@ -130,12 +134,14 @@ export class ReputationChecker {
     lookup,
     trustedDomains,
     blockedDomains = [],
+    trustedHosts = [],
     now = () => Date.now(),
     maxEntries = 10000,
   }) {
     this.lookup = lookup;
     this.trustedDomains = trustedDomains;
     this.blockedDomains = blockedDomains;
+    this.trustedHosts = new Set(trustedHosts.map(normaliseHost));
     this.now = now;
     this.maxEntries = maxEntries;
     this.cache = new Map();
@@ -169,7 +175,7 @@ export class ReputationChecker {
       }
     }
     if (!decision && !lookupFailed && url.protocol === 'https:' && !url.port &&
-        isListedHost(url.hostname, this.trustedDomains)) {
+        (this.trustedHosts.has(url.hostname) || isListedHost(url.hostname, this.trustedDomains))) {
       decision = { verdict: 'safe', source: 'trusted-list', cacheSeconds: 300 };
     }
     if (!decision) {

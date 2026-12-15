@@ -40,3 +40,11 @@ export const TRUSTED_DOMAINS = Object.freeze([
   // Academia
   'technion.ac.il',
 ]);
+
+// Narrow entries for verified first-party endpoints. Sibling hosts must be
+// reviewed independently, since they may delegate to tracking platforms.
+export const TRUSTED_HOSTS = Object.freeze([
+  'ksp.co.il',
+  'dsdoc.ksp.co.il',
+  'www.mercantile.co.il',
+]);
