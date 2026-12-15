@@ -38,6 +38,10 @@ class AndroidMessageRepository implements MessageRepository {
   });
 
   @override
+  Future<List<Message>> search(String text, {int limit = messagePageSize}) =>
+      _list('search', {'text': text, 'limit': limit});
+
+  @override
   Future<void> send(String address, String body) async {
     final stored = await _call('send', {'address': address, 'body': body});
     if (stored != null) _controller.add(messageFromMap(stored));

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'highlight.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -19,6 +20,8 @@ class ConversationScreen extends StatefulWidget {
     required this.address,
     this.contactName,
     this.onSeen,
+    this.searchFor,
+    this.showMessageId,
   });
 
   /// Where messages come from and are sent through.
@@ -33,6 +36,14 @@ class ConversationScreen extends StatefulWidget {
   /// Called with [address] when the conversation opens and when it closes,
   /// to remove its notification (messages that arrived meanwhile were seen).
   final void Function(String address)? onSeen;
+
+  /// Opens with the search bar already showing this text (from the inbox
+  /// search), or null for a normal open.
+  final String? searchFor;
+
+  /// With [searchFor]: the result to show first, the message the user
+  /// tapped in the inbox search.
+  final String? showMessageId;
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
@@ -101,10 +112,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final messages = await widget.repository.messages(widget.address);
     if (!mounted) return;
     if (_contactName == null) _findContactName(messages);
+    final firstLoad = _messages == null;
     setState(() {
       _messages = messages;
       _hasOlder = messages.length >= messagePageSize;
     });
+    final searchFor = widget.searchFor;
+    if (firstLoad && searchFor != null && searchFor.trim().isNotEmpty) {
+      _searchController.text = searchFor;
+      _query = searchFor;
+      _openSearch(showId: widget.showMessageId);
+    }
   }
 
   /// Loads the page before the oldest message shown (user scrolled up).
@@ -171,9 +189,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// Opens the search bar and loads the rest of the conversation, so the
   /// search finds old messages too, not only the newest page.
-  Future<void> _openSearch() async {
+  Future<void> _openSearch({String? showId}) async {
     setState(() => _searching = true);
-    if (!_hasOlder) return;
+    if (!_hasOlder) {
+      if (_query.trim().isNotEmpty) _onQueryChanged(_query, showId: showId);
+      return;
+    }
     setState(() => _loadingAll = true);
     while (mounted && _searching && _hasOlder) {
       if (_loadingOlder) {
@@ -185,7 +206,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
     if (!mounted) return;
     setState(() => _loadingAll = false);
-    if (_searching) _onQueryChanged(_query);
+    if (_searching) _onQueryChanged(_query, showId: showId);
   }
 
   void _closeSearch() {
@@ -210,12 +231,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     ];
   }
 
-  /// New search text: start again from the newest result.
-  void _onQueryChanged(String text) {
+  /// New search text: start again from the newest result, or from the
+  /// message `showId` when it is one of the results.
+  void _onQueryChanged(String text, {String? showId}) {
     setState(() {
       _query = text;
       _matchIds = _findMatches();
-      _current = 0;
+      final index = showId == null ? -1 : _matchIds.indexOf(showId);
+      _current = index >= 0 ? index : 0;
     });
     _showCurrent();
   }
@@ -287,8 +310,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     return PopScope(
-      // While searching, "back" closes the search, not the conversation.
-      canPop: !_searching,
+      // While searching, "back" closes the search, not the conversation;
+      // but opened from the inbox search, it goes back to those results.
+      canPop: !_searching || widget.searchFor != null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _closeSearch();
       },
@@ -345,38 +369,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final hasQuery = _query.trim().isNotEmpty;
     const buttonSize = BoxConstraints(minWidth: 64, minHeight: 64);
     return Material(
-      color: const Color(0xFFF1F4FA),
+      color: kSearchPanelColor,
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    autofocus: true,
-                    textInputAction: TextInputAction.search,
-                    style: const TextStyle(fontSize: kBodyTextSize),
-                    decoration: InputDecoration(
-                      hintText: strings.searchHint,
-                      prefixIcon: const Icon(Icons.search, size: 30),
-                      filled: true,
-                      fillColor: Colors.white,
-                    ),
-                    onChanged: _onQueryChanged,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 34),
-                  tooltip: strings.closeSearch,
-                  constraints: buttonSize,
-                  onPressed: _closeSearch,
-                ),
-              ],
+            SearchField(
+              controller: _searchController,
+              hint: strings.searchHint,
+              closeLabel: strings.closeSearch,
+              onChanged: _onQueryChanged,
+              onClose: _closeSearch,
+              // Not when opened from the inbox search: the keyboard would
+              // cover the message the user tapped.
+              autofocus: widget.searchFor == null,
             ),
             if (hasQuery || _loadingAll) ...[
               const SizedBox(height: 8),
@@ -511,10 +519,6 @@ class _TrackedState extends State<_Tracked> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Yellow behind searched text, and the frame around the result shown.
-const Color kSearchHighlightColor = Color(0xFFFFD54F);
-const Color kSearchCurrentColor = Color(0xFFE65100);
-
 /// One message. Incoming messages sit on the reading-start side (right in
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
@@ -611,39 +615,11 @@ class MessageBubble extends StatelessWidget {
 extension on MessageBubble {
   /// The message text, with every match of [highlight] in black on yellow.
   Widget _body({String? semanticsLabel, required TextStyle style}) {
-    final body = message.body;
-    final query = highlight?.toLowerCase() ?? '';
-    final lower = body.toLowerCase();
-    // Lower-casing keeps positions for Hebrew, Arabic and English; if it
-    // does not (rare letters), show the text without marks.
-    if (query.isEmpty ||
-        lower.length != body.length ||
-        !lower.contains(query)) {
-      return Text(body, semanticsLabel: semanticsLabel, style: style);
+    final marked = highlightSpan(message.body, highlight);
+    if (marked == null) {
+      return Text(message.body, semanticsLabel: semanticsLabel, style: style);
     }
-    const mark = TextStyle(
-      backgroundColor: kSearchHighlightColor,
-      color: kTextColor,
-      fontWeight: FontWeight.bold,
-    );
-    final spans = <TextSpan>[];
-    var start = 0;
-    while (true) {
-      final found = lower.indexOf(query, start);
-      if (found < 0) break;
-      if (found > start) {
-        spans.add(TextSpan(text: body.substring(start, found)));
-      }
-      final end = found + query.length;
-      spans.add(TextSpan(text: body.substring(found, end), style: mark));
-      start = end;
-    }
-    if (start < body.length) spans.add(TextSpan(text: body.substring(start)));
-    return Text.rich(
-      TextSpan(children: spans),
-      semanticsLabel: semanticsLabel,
-      style: style,
-    );
+    return Text.rich(marked, semanticsLabel: semanticsLabel, style: style);
   }
 }
 

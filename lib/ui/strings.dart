@@ -35,6 +35,11 @@ class Strings {
     required this.olderResult,
     required this.newerResult,
     required this.closeSearch,
+    required this.searchAll,
+    required this.searchAllHint,
+    required this.searchConversations,
+    required this.searchMessages,
+    required this.searchNothingFound,
   });
 
   /// Hebrew, the default.
@@ -68,6 +73,11 @@ class Strings {
     olderResult: 'תוצאה ישנה יותר',
     newerResult: 'תוצאה חדשה יותר',
     closeSearch: 'סגירת החיפוש',
+    searchAll: 'חיפוש',
+    searchAllHint: 'שם, מספר או מילה',
+    searchConversations: 'שיחות',
+    searchMessages: 'נמצא בהודעות',
+    searchNothingFound: 'לא נמצא דבר. נסו מילה אחרת.',
   );
 
   /// Arabic.
@@ -101,6 +111,11 @@ class Strings {
     olderResult: 'نتيجة أقدم',
     newerResult: 'نتيجة أحدث',
     closeSearch: 'إغلاق البحث',
+    searchAll: 'بحث',
+    searchAllHint: 'اسم أو رقم أو كلمة',
+    searchConversations: 'المحادثات',
+    searchMessages: 'وُجد في الرسائل',
+    searchNothingFound: 'لم يتم العثور على شيء. جرّب كلمة أخرى.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -191,6 +206,21 @@ class Strings {
 
   /// Button that closes the search.
   final String closeSearch;
+
+  /// Button on the inbox that searches every conversation.
+  final String searchAll;
+
+  /// Hint inside the inbox search field.
+  final String searchAllHint;
+
+  /// Heading over the conversations whose name or number matches.
+  final String searchConversations;
+
+  /// Heading over the messages whose text matches.
+  final String searchMessages;
+
+  /// Shown when the inbox search finds nothing.
+  final String searchNothingFound;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
