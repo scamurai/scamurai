@@ -1,0 +1,8 @@
+**
+!server/
+!server/src/
+!server/src/**
+!lib/
+!lib/filter/
+!lib/filter/data/
+!lib/filter/data/blocked_domains.json
