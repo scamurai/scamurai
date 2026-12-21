@@ -66,6 +66,30 @@ void main() {
     expect(list.trustsLinksIn('no link'), isFalse);
   });
 
+  test('a link the app cannot read is never trusted', () {
+    final list = Whitelist(bundled, const PersonalWhitelist());
+    for (final text in [
+      'https://gov.il/a https://пример.рф/x',
+      'https://gov.il/a,https://пример.рф/x',
+      'gov.il пример.рф',
+      'gov.il пример.com',
+      'gov.il דוגמה.ישראל',
+      'gov.il https:/other.example',
+      'gov.il ftp://other.example/x',
+      'gov.il www.пример.рф',
+    ]) {
+      expect(list.trustsLinksIn(text), isFalse, reason: text);
+    }
+    for (final text in [
+      'לפרטים ב-gov.il',
+      'היכנסו לgov.il/a.',
+      'https://www.gov.il/he/דף תודה',
+      'שלום. לפרטים: https://gov.il/a?b=1.5',
+    ]) {
+      expect(list.trustsLinksIn(text), isTrue, reason: text);
+    }
+  });
+
   test('a whitelisted sender with a blocklisted link is still blocked', () {
     final filter = RulesSmsFilter.fromJson(
       File(RulesSmsFilter.rulesAsset).readAsStringSync(),
@@ -101,6 +125,11 @@ void main() {
       'bit.ly/abc',
       'someone.github.io',
       'sites.google.com/view/x',
+      'ow.ly/x',
+      's.id/x',
+      'bucket.s3.amazonaws.com',
+      'org.uk',
+      'com.au',
     ]) {
       expect(websiteToTrust(refused), isNull, reason: refused);
     }

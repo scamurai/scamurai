@@ -81,6 +81,8 @@ void main() {
       ar.websiteRefused,
       ar.addTrusted,
       ar.removeTrustedOf,
+      ar.removeQuestionOf,
+      ar.removeConfirm,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });
