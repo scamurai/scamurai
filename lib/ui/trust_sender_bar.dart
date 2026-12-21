@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+
+import '../filter/sender_trust.dart';
+import 'strings.dart';
+import 'whitelist_scope.dart';
+
+/// The "Trust this sender" button of a conversation, or a line saying that
+/// the user already does. Shows nothing for contacts and for senders the app
+/// trusts by itself.
+class TrustSenderBar extends StatelessWidget {
+  /// Creates the bar for the conversation with [address].
+  const TrustSenderBar({
+    super.key,
+    required this.address,
+    required this.isContact,
+  });
+
+  /// The other side's phone number or sender name.
+  final String address;
+
+  /// Whether [address] is a saved contact.
+  final bool isContact;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = WhitelistScope.maybeOf(context);
+    final trust = controller?.whitelist?.trustOf(address, isContact: isContact);
+    final strings = Strings.of(context);
+    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+    return switch (trust) {
+      SenderTrust.unknown => Padding(
+        padding: padding,
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            icon: const Icon(Icons.verified_user),
+            label: Text(strings.trustSender),
+            onPressed: () => _ask(context, controller!),
+          ),
+        ),
+      ),
+      SenderTrust.personalWhitelist => Padding(
+        padding: padding,
+        child: Text(strings.trustedByYou, textAlign: TextAlign.center),
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+
+  Future<void> _ask(
+    BuildContext context,
+    WhitelistController controller,
+  ) async {
+    final strings = Strings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.trustQuestion),
+        content: Text(strings.trustExplanation),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(strings.trustConfirm),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true) return;
+    try {
+      await controller.addSender(address);
+    } on Object catch (e) {
+      debugPrint('SafeSMS: trusting a sender failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text(strings.trustSaveFailed)));
+    }
+  }
+}

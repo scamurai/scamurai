@@ -1,0 +1,174 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/rules_sms_filter.dart';
+import 'package:safesms/filter/sender_trust.dart';
+import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/filter/whitelist.dart';
+
+void main() {
+  final bundled = BundledWhitelist.fromJson(
+    File(BundledWhitelist.sendersAsset).readAsStringSync(),
+    File(BundledWhitelist.websitesAsset).readAsStringSync(),
+  );
+
+  group('the bundled list', () {
+    test('knows the trusted senders, and only whole names', () {
+      final list = Whitelist(bundled, const PersonalWhitelist());
+      SenderTrust trustOf(String sender) =>
+          list.trustOf(sender, isContact: false);
+      expect(trustOf('BituahLeumi'), SenderTrust.trustedSender);
+      expect(trustOf('israel_post'), SenderTrust.trustedSender);
+      // The name a real scam in the dataset used.
+      expect(trustOf('IsraelPost'), SenderTrust.unknown);
+      expect(trustOf('+972501234567'), SenderTrust.unknown);
+    });
+
+    test('has every website the server trusts', () {
+      final server = File('server/src/trusted_domains.mjs').readAsStringSync();
+      final parts = server.split('TRUSTED_HOSTS');
+      Set<String> entries(String text) => {
+        for (final match in RegExp(
+          r"^  '([^']+)',",
+          multiLine: true,
+        ).allMatches(text))
+          match[1]!,
+      };
+      final domains = entries(parts[0]);
+      expect(domains, contains('gov.il'));
+      expect(bundled.domains, containsAll(domains));
+      expect(bundled.hosts, entries(parts[1]));
+    });
+
+    test('an entry without a source is refused', () {
+      expect(
+        () => BundledWhitelist.fromJson(
+          '[{"sender":"Bank","owner":"Bank","source":" "}]',
+          '[]',
+        ),
+        throwsFormatException,
+      );
+    });
+  });
+
+  test('trusted websites: subdomains only where listed', () {
+    final list = Whitelist(
+      bundled,
+      const PersonalWhitelist(websites: ['clinic.example']),
+    );
+    expect(list.trustsWebsite('www.btl.gov.il'), isTrue);
+    expect(list.trustsWebsite('ksp.co.il'), isTrue);
+    expect(list.trustsWebsite('other.ksp.co.il'), isFalse);
+    expect(list.trustsWebsite('my.clinic.example'), isTrue);
+    expect(list.trustsWebsite('notclinic.example'), isFalse);
+    expect(list.trustsLinksIn('https://clinic.example/a'), isTrue);
+    expect(list.trustsLinksIn('clinic.example or evil.example'), isFalse);
+    expect(list.trustsLinksIn('no link'), isFalse);
+  });
+
+  test('a whitelisted sender with a blocklisted link is still blocked', () {
+    final filter = RulesSmsFilter.fromJson(
+      File(RulesSmsFilter.rulesAsset).readAsStringSync(),
+      File(RulesSmsFilter.blocklistAsset).readAsStringSync(),
+    );
+    final list = Whitelist(
+      bundled,
+      const PersonalWhitelist(senders: ['VillageDelivery']),
+    );
+    for (final sender in ['israel_post', 'VillageDelivery']) {
+      expect(list.trustOf(sender, isContact: false).isKnown, isTrue);
+      final sms = Sms(
+        sender: sender,
+        body: 'https://il-post-delivery.example/pay',
+        timestamp: DateTime(2026, 12, 21),
+        isContact: false,
+      );
+      expect(filter.decide(sms), Verdict.malicious, reason: sender);
+    }
+  });
+
+  test('websiteToTrust takes one website that has one owner', () {
+    expect(websiteToTrust(' https://www.Clinic.co.il/a?b=1 '), 'clinic.co.il');
+    expect(websiteToTrust('my.clinic.co.il'), 'my.clinic.co.il');
+    for (final refused in [
+      '',
+      'clinic',
+      'co.il',
+      '192.168.1.1',
+      'http://10.0.0.1/',
+      'someone@clinic.co.il',
+      'a.co.il b.co.il',
+      'bit.ly/abc',
+      'someone.github.io',
+      'sites.google.com/view/x',
+    ]) {
+      expect(websiteToTrust(refused), isNull, reason: refused);
+    }
+  });
+
+  group('PersonalWhitelistStore', () {
+    late Directory dir;
+    late File file;
+    late PersonalWhitelistStore store;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('safesms_whitelist');
+      file = File('${dir.path}/${PersonalWhitelistStore.fileName}');
+      store = PersonalWhitelistStore(file);
+    });
+    tearDown(() => dir.delete(recursive: true));
+
+    test('is empty at first', () async {
+      final list = await store.read();
+      expect(list.senders, isEmpty);
+      expect(list.websites, isEmpty);
+    });
+
+    test('keeps what was added, for another reader too', () async {
+      expect(await store.addSender(' VillageDelivery '), isTrue);
+      expect(await store.addWebsite('https://clinic.example/x'), isTrue);
+      final list = await PersonalWhitelistStore(File(file.path)).read();
+      expect(list.senders, ['VillageDelivery']);
+      expect(list.websites, ['clinic.example']);
+    });
+
+    test('one sender in two spellings is kept once', () async {
+      await store.addSender('050-123-4567');
+      await store.addSender('+972501234567');
+      expect((await store.read()).senders, ['+972501234567']);
+      await store.removeSender('(050) 123-4567');
+      expect((await store.read()).senders, isEmpty);
+    });
+
+    test('a removed website is no longer trusted', () async {
+      await store.addWebsite('clinic.example');
+      await store.removeWebsite('clinic.example');
+      expect((await store.read()).websites, isEmpty);
+    });
+
+    test('refuses a blank sender and a shared website', () async {
+      expect(await store.addSender(' '), isFalse);
+      expect(await store.addWebsite('bit.ly/x'), isFalse);
+      expect(await file.exists(), isFalse);
+    });
+
+    test('changes at the same moment are all kept', () async {
+      await Future.wait([
+        for (var i = 0; i < 20; i++)
+          PersonalWhitelistStore(File(file.path)).addSender('Sender$i'),
+      ]);
+      expect((await store.read()).senders, hasLength(20));
+    });
+
+    test('a damaged file reads as empty and can be written again', () async {
+      for (final content in ['', '{', '[]', '{"senders":1}']) {
+        await file.writeAsString(content);
+        expect((await store.read()).senders, isEmpty, reason: content);
+      }
+      await file.writeAsBytes([0xff, 0xfe]);
+      expect((await store.read()).senders, isEmpty);
+      await store.addSender('VillageDelivery');
+      expect((await store.read()).senders, ['VillageDelivery']);
+    });
+  });
+}

@@ -9,8 +9,10 @@ import 'conversation_screen.dart';
 import 'format.dart';
 import 'highlight.dart';
 import 'notification_taps.dart';
+import 'settings_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'whitelist_scope.dart';
 import 'widgets.dart';
 
 /// The list of conversations, newest first. Updates live when a message is
@@ -249,6 +251,17 @@ class _InboxScreenState extends State<InboxScreen> {
         appBar: AppBar(
           title: Text(strings.inboxTitle),
           actions: [
+            if (!_searching && WhitelistScope.maybeOf(context) != null)
+              IconButton(
+                icon: const Icon(Icons.settings, size: 36),
+                tooltip: strings.settings,
+                constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                ),
+              ),
             if (!_searching)
               IconButton(
                 icon: const Icon(Icons.search, size: 36),

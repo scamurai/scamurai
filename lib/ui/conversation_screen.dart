@@ -8,6 +8,7 @@ import 'format.dart';
 import 'highlight.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'trust_sender_bar.dart';
 import 'widgets.dart';
 
 /// Every message with one address, oldest at the top, with a reply box.
@@ -409,6 +410,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (_searching) _searchBar(strings),
             Expanded(child: _messageList()),
             if (!_searching) ...[
+              if (_messages?.any((m) => m.isIncoming) ?? false)
+                TrustSenderBar(
+                  address: widget.address,
+                  isContact: _contactName != null,
+                ),
               const Divider(height: 1),
               ReplyBox(
                 onSend: (text) => widget.repository.send(widget.address, text),

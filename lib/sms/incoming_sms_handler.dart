@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../filter/sms_filter.dart';
+import '../filter/whitelist.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
 
@@ -29,6 +30,7 @@ class IncomingSmsHandler {
     required this.lookupContact,
     required this.notify,
     this.checkReputation,
+    this.readWhitelist,
   });
 
   /// Decides safe / suspicious / malicious.
@@ -36,6 +38,9 @@ class IncomingSmsHandler {
 
   /// Optionally refines the local verdict for links in an incoming message.
   final Future<Verdict> Function(Sms, Verdict)? checkReputation;
+
+  /// Reads the trusted senders and websites, with the user's latest changes.
+  final Future<Whitelist> Function()? readWhitelist;
 
   /// Where safe messages are stored.
   final MessageRepository repository;
@@ -75,8 +80,16 @@ class IncomingSmsHandler {
       isContact: name != null,
     );
     final localVerdict = filter.decide(sms);
-    final verdict =
+    var verdict =
         await checkReputation?.call(sms, localVerdict) ?? localVerdict;
+    // The server knows few websites, or could not answer in time. That alone
+    // does not hide a message whose links all go to trusted websites. What the
+    // filter hid, or the server knows as a scam, stays hidden.
+    if (localVerdict == Verdict.safe &&
+        verdict == Verdict.suspicious &&
+        await _hasOnlyTrustedLinks(body)) {
+      verdict = Verdict.safe;
+    }
 
     if (claim != null && !await claim()) {
       if (verdict != Verdict.safe) {
@@ -114,6 +127,16 @@ class IncomingSmsHandler {
       );
     }
     return verdict;
+  }
+
+  Future<bool> _hasOnlyTrustedLinks(String body) async {
+    try {
+      final whitelist = await readWhitelist?.call();
+      return whitelist != null && whitelist.trustsLinksIn(body);
+    } on Object catch (e) {
+      _log('reading the whitelist failed: $e');
+      return false;
+    }
   }
 
   /// Stores and notifies a safe message. A safe message must never end up
