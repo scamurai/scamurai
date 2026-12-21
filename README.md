@@ -104,7 +104,7 @@ Finish setup and grant Contacts and Notifications first. For the offline demo, t
 - `lib/ui/` contains the inbox, conversations, and guided setup.
 - `android/` contains the Kotlin host and native SMS receivers. `test/` contains the automated tests and fixtures.
 
-Use `develop` for integration. Branch `feature/<issue>-<title>` and `bugfix/<issue>-<title>` from `develop` and open PRs back into it. Branch `release/<version>` from `develop`, open a reviewed PR into `master`, then merge the release changes back into `develop`. Branch live `hotfix/<issue>-<title>` from `master` and merge back into both permanent branches. Tag approved releases `v<version>` on the release history. Use issue references, Conventional Commits, green CI, and an approving review. Keep approved work on [the backlog](https://github.com/orgs/scamurai/projects/2/views/1) and use the [MVP milestone](https://github.com/scamurai/scamurai/milestone/1) for submission evidence.
+Use `develop` for integration. Branch `feature/<issue>-<title>` and `bugfix/<issue>-<title>` from `develop` and open PRs back into it. Branch `release/<version>` from `develop`, open a reviewed PR into `master`, then merge the release changes back into `develop`. Branch live `hotfix/<issue>-<title>` from `master` and merge back into both permanent branches. Tag approved releases `v<version>` on the release history. Use issue references, Conventional Commits, green CI, and an approving review. AI coding agents and the people running them follow [AGENTS.md](AGENTS.md). Keep approved work on [the backlog](https://github.com/orgs/scamurai/projects/2/views/1) and use the [MVP milestone](https://github.com/scamurai/scamurai/milestone/1) for submission evidence.
 
 ## License
 
