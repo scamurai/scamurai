@@ -59,6 +59,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('בוקר טוב אמא, איך ישנת?'), findsOneWidget);
     expect(find.text('אל תשכחי לקחת את הכדורים'), findsOneWidget);
+    expect(find.byType(ReplyBox), findsOneWidget);
+  });
+
+  testWidgets('"send" shows only once something is written', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.send), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(find.text(Strings.he.send), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'תודה');
+    await tester.pump();
     expect(find.text(Strings.he.send), findsOneWidget);
   });
 
@@ -68,6 +83,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'תודה רבה!');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
@@ -109,6 +125,7 @@ void main() {
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('0501112222'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'היי');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
     expect(find.text('היי'), findsOneWidget);
@@ -135,6 +152,7 @@ void main() {
     expect(find.text(Strings.he.knownContact), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
     expect(find.text('מגיעה עוד שעה'), findsOneWidget);

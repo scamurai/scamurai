@@ -380,42 +380,83 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Widget _scaffold(BuildContext context, Strings strings) {
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: _contactName != null ? 96 : 72,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SenderName(
-              address: widget.address,
-              contactName: _contactName,
-              style: Theme.of(context).appBarTheme.titleTextStyle,
-            ),
-            if (_contactName != null) const KnownContactLabel(onDark: true),
-          ],
-        ),
-        actions: [
-          if (!_searching)
-            IconButton(
-              icon: const Icon(Icons.search, size: 36),
-              tooltip: strings.search,
-              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-              onPressed: _messages == null ? null : _openSearch,
-            ),
-        ],
-      ),
       body: SafeArea(
         child: Column(
           children: [
-            if (_searching) _searchBar(strings),
-            Expanded(child: _messageList()),
-            if (!_searching) ...[
-              const Divider(height: 1),
+            if (_searching) ...[
+              _searchBar(strings),
+              Expanded(child: _messageList(top: 12)),
+            ] else ...[
+              // The messages scroll away under the floating header.
+              Expanded(
+                child: Stack(
+                  children: [
+                    _messageList(top: _contactName != null ? 190 : 160),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: _Fade(child: _header(strings)),
+                    ),
+                  ],
+                ),
+              ),
               ReplyBox(
                 onSend: (text) => widget.repository.send(widget.address, text),
               ),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// Back and search in round glass, and between them who the conversation
+  /// is with: their picture, with their name on glass across its bottom.
+  Widget _header(Strings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const GlassIconButton(child: BackButton(color: kTextColor)),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ContactAvatar(contactName: _contactName, size: 72),
+                // The name's card overlaps the picture, as one badge.
+                Transform.translate(
+                  offset: const Offset(0, -10),
+                  child: GlassPanel(
+                    radius: 24,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
+                      child: Semantics(
+                        header: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SenderName(
+                              address: widget.address,
+                              contactName: _contactName,
+                            ),
+                            if (_contactName != null) const KnownContactLabel(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GlassIconButton.icon(
+            icon: Icons.search,
+            label: strings.search,
+            onPressed: _messages == null ? null : _openSearch,
+          ),
+        ],
       ),
     );
   }
@@ -495,7 +536,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  Widget _messageList() {
+  /// The messages, with [top] of room above the oldest one.
+  Widget _messageList({required double top}) {
     final messages = _messages;
     if (messages == null) {
       return const LoadingIndicator();
@@ -509,7 +551,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       child: ListView.builder(
         controller: _scroll,
         reverse: true,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.only(top: top, bottom: 8),
         itemCount: messages.length + extra,
         itemBuilder: (context, index) {
           if (index == messages.length) {
@@ -518,7 +560,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: LoadingIndicator(),
             );
           }
-          final message = messages[messages.length - 1 - index];
+          final at = messages.length - 1 - index;
+          final message = messages[at];
+          // Only the last message in a row from one side points.
+          final hasTail =
+              index == 0 || messages[at + 1].isIncoming != message.isIncoming;
           final isMatch = _searching && _matchIds.contains(message.id);
           return _Tracked(
             key: ValueKey(message.id),
@@ -527,6 +573,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             child: MessageBubble(
               message: message,
               onRetry: widget.repository.resend,
+              hasTail: hasTail,
               highlight: isMatch ? _query.trim() : null,
               isCurrentResult: isMatch && _matchIds[_current] == message.id,
             ),
@@ -535,6 +582,27 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ),
     );
   }
+}
+
+/// White that fades out at the bottom, so messages scroll away under the
+/// floating header instead of being cut off.
+class _Fade extends StatelessWidget {
+  const _Fade({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+        stops: [0, 0.72, 1],
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// Notes in [built] that the bubble of message [id] is built, while it is.
@@ -590,6 +658,7 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.message,
     this.onRetry,
+    this.hasTail = true,
     this.highlight,
     this.isCurrentResult = false,
   });
@@ -599,6 +668,10 @@ class MessageBubble extends StatelessWidget {
 
   /// Sends a [Message.failed] message again; null hides the button.
   final Future<void> Function(Message message)? onRetry;
+
+  /// Draws the small tail at the bottom corner, on the last message in a
+  /// row from one side.
+  final bool hasTail;
 
   /// Searched text to mark in yellow wherever it appears; null marks none.
   final String? highlight;
@@ -621,58 +694,124 @@ class MessageBubble extends StatelessWidget {
           maxWidth: MediaQuery.sizeOf(context).width * 0.85,
         ),
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(18),
-            border: isCurrentResult
-                ? Border.all(color: kSearchCurrentColor, width: 4)
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Plain text: selectable text opened a copy / share menu on a
-              // long press, which confused seniors and cost time to build.
-              // A screen reader hears the text and its time as one item,
-              // and "me:" before a message the user sent (sighted users
-              // tell the two sides apart by colour and position).
-              MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _body(
-                      semanticsLabel: incoming
-                          ? null
-                          : '${strings.youPrefix}${message.body}',
-                      style: TextStyle(
-                        fontSize: kBodyTextSize,
-                        height: 1.35,
-                        color: foreground,
-                      ),
+          margin: EdgeInsets.fromLTRB(16, 3, 16, hasTail ? 12 : 3),
+          child: CustomPaint(
+            painter: _BubblePainter(
+              color: background,
+              tailOnRight: hasTail
+                  ? incoming ==
+                        (Directionality.of(context) == TextDirection.rtl)
+                  : null,
+              frame: isCurrentResult ? kSearchCurrentColor : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Plain text: selectable text opened a copy / share menu on a
+                  // long press, which confused seniors and cost time to build.
+                  // A screen reader hears the text and its time as one item,
+                  // and "me:" before a message the user sent (sighted users
+                  // tell the two sides apart by colour and position).
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _body(
+                          semanticsLabel: incoming
+                              ? null
+                              : '${strings.youPrefix}${message.body}',
+                          style: TextStyle(
+                            fontSize: kBodyTextSize,
+                            height: 1.35,
+                            color: foreground,
+                          ),
+                        ),
+                        Text(
+                          _timeLabel(message.timestamp, strings),
+                          style: TextStyle(
+                            fontSize: kMinTextSize,
+                            color: incoming
+                                ? const Color(0xFF4A4A52)
+                                : foreground,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _timeLabel(message.timestamp, strings),
-                      style: TextStyle(
-                        fontSize: kMinTextSize,
-                        color: foreground,
-                      ),
-                    ),
+                  ),
+                  if (message.failed) ...[
+                    const SizedBox(height: 6),
+                    _NotSent(message: message, onRetry: onRetry),
                   ],
-                ),
+                ],
               ),
-              if (message.failed) ...[
-                const SizedBox(height: 6),
-                _NotSent(message: message, onRetry: onRetry),
-              ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A rounded bubble with an optional small tail at a bottom corner, and an
+/// optional thick frame.
+class _BubblePainter extends CustomPainter {
+  const _BubblePainter({
+    required this.color,
+    required this.tailOnRight,
+    this.frame,
+  });
+
+  final Color color;
+
+  /// Null draws no tail.
+  final bool? tailOnRight;
+
+  /// Colour of the frame round the search result shown; null draws none.
+  final Color? frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(24),
+    );
+    canvas.drawRRect(shape, paint);
+    final frame = this.frame;
+    if (frame != null) {
+      canvas.drawRRect(
+        shape.deflate(2),
+        Paint()
+          ..color = frame
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+    }
+    final onRight = tailOnRight;
+    if (onRight == null) return;
+    if (!onRight) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    final w = size.width, h = size.height;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w, h - 24)
+        ..quadraticBezierTo(w, h - 6, w + 7, h + 1)
+        ..quadraticBezierTo(w - 8, h + 2, w - 18, h - 6)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter old) =>
+      old.color != color ||
+      old.tailOnRight != tailOnRight ||
+      old.frame != frame;
 }
 
 extension on MessageBubble {
@@ -824,11 +963,31 @@ class _ReplyBoxState extends State<ReplyBox> {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(12),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(color: const Color(0xFF8A8A93)),
+        boxShadow: kFloatShadow,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          // At the reading start: the right, in Hebrew and Arabic. Only
+          // there when there is something to send.
+          ValueListenableBuilder(
+            valueListenable: _controller,
+            builder: (context, value, _) => value.text.trim().isEmpty
+                // As tall as the button, so the box does not jump.
+                ? const SizedBox(height: 64)
+                : FilledButton.icon(
+                    onPressed: _sending ? null : _send,
+                    icon: const Icon(Icons.arrow_upward, size: 26),
+                    label: Text(strings.send),
+                  ),
+          ),
           Expanded(
             child: TextField(
               controller: _controller,
@@ -836,14 +995,13 @@ class _ReplyBoxState extends State<ReplyBox> {
               maxLines: 4,
               textInputAction: TextInputAction.newline,
               style: const TextStyle(fontSize: kBodyTextSize),
-              decoration: InputDecoration(hintText: strings.replyHint),
+              decoration: InputDecoration(
+                hintText: strings.replyHint,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
-            onPressed: _sending ? null : _send,
-            icon: const Icon(Icons.send, size: 28),
-            label: Text(strings.send),
           ),
         ],
       ),

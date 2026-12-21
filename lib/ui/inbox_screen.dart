@@ -246,26 +246,46 @@ class _InboxScreenState extends State<InboxScreen> {
         if (!didPop) _closeSearch();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(strings.inboxTitle),
-          actions: [
-            if (!_searching)
-              IconButton(
-                icon: const Icon(Icons.search, size: 36),
-                tooltip: strings.searchAll,
-                constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-                onPressed: _openSearch,
-              ),
-          ],
+        body: SafeArea(
+          child: _searching
+              ? _searchBody(strings)
+              : Column(
+                  children: [
+                    _header(strings),
+                    Expanded(child: _body(strings)),
+                  ],
+                ),
         ),
-        body: _searching ? _searchBody(strings) : _body(strings),
+        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
         floatingActionButton: _searching
             ? null
-            : FloatingActionButton.extended(
+            : FloatingPillButton(
+                icon: Icons.edit_outlined,
+                label: strings.newMessage,
                 onPressed: _compose,
-                icon: const Icon(Icons.edit, size: 28),
-                label: Text(strings.newMessage),
               ),
+      ),
+    );
+  }
+
+  /// The large title, with search across from it.
+  Widget _header(Strings strings) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                strings.inboxTitle,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SearchPill(label: strings.searchAll, onTap: _openSearch),
+        ],
       ),
     );
   }
@@ -290,9 +310,10 @@ class _InboxScreenState extends State<InboxScreen> {
     if (conversations.isEmpty) {
       return Center(child: Text(strings.inboxEmpty));
     }
-    return ListView.separated(
+    return ListView.builder(
+      // Room to scroll the last row clear of the floating button.
+      padding: const EdgeInsets.only(bottom: 100),
       itemCount: conversations.length,
-      separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) => _ConversationTile(
         latest: conversations[index],
         onTap: () => _open(conversations[index]),
@@ -313,9 +334,7 @@ extension on _InboxScreenState {
       if (conversations.isNotEmpty) {
         results.add(_SectionHeading(strings.searchConversations));
         for (final c in conversations) {
-          results
-            ..add(_ConversationTile(latest: c, onTap: () => _open(c)))
-            ..add(const Divider(height: 1));
+          results.add(_ConversationTile(latest: c, onTap: () => _open(c)));
         }
       }
       if (hits == null) {
@@ -457,7 +476,7 @@ class _MessageHitTile extends StatelessWidget {
                   ),
                   style: const TextStyle(
                     fontSize: kMinTextSize,
-                    color: Color(0xFF333333),
+                    color: kQuietTextColor,
                   ),
                 ),
               ],
@@ -483,6 +502,8 @@ class _MessageHitTile extends StatelessWidget {
   }
 }
 
+/// One conversation in the list. The line under it starts at the text, so
+/// the pictures stand in a clean column.
 class _ConversationTile extends StatelessWidget {
   const _ConversationTile({required this.latest, required this.onTap});
 
@@ -498,77 +519,65 @@ class _ConversationTile extends StatelessWidget {
     return TappableRow(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsetsDirectional.only(start: 16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Decorative: the name next to it already says who it is.
-            ExcludeSemantics(child: _Avatar(contactName: latest.contactName)),
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: ContactAvatar(contactName: latest.contactName),
+            ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SenderName(
-                          address: latest.address,
-                          contactName: latest.contactName,
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 16, 14),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: kHairlineColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SenderName(
+                              address: latest.address,
+                              contactName: latest.contactName,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        formatMessageTime(
-                          latest.timestamp,
-                          yesterday: strings.yesterday,
+                        const SizedBox(width: 6),
+                        Text(
+                          formatMessageTime(
+                            latest.timestamp,
+                            yesterday: strings.yesterday,
+                          ),
+                          style: const TextStyle(
+                            fontSize: kMinTextSize,
+                            color: kQuietTextColor,
+                          ),
                         ),
-                        style: const TextStyle(
-                          fontSize: kMinTextSize,
-                          color: Color(0xFF333333),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (latest.contactName != null) ...[
-                    const SizedBox(height: 4),
-                    const KnownContactLabel(),
+                      ],
+                    ),
+                    if (latest.contactName != null) const KnownContactLabel(),
+                    const SizedBox(height: 2),
+                    Text(
+                      preview,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: kQuietTextColor),
+                    ),
                   ],
-                  const SizedBox(height: 6),
-                  Text(
-                    preview,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
+                ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.contactName});
-
-  final String? contactName;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = contactName;
-    return CircleAvatar(
-      radius: 28,
-      backgroundColor: name != null ? kPrimaryColor : const Color(0xFF616161),
-      foregroundColor: Colors.white,
-      child: name != null && name.isNotEmpty
-          ? Text(
-              name.characters.first,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-            )
-          : const Icon(Icons.person, size: 32),
     );
   }
 }
