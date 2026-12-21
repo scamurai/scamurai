@@ -23,9 +23,8 @@ enum PinCheck {
 /// cannot read. Four digits are few, so what stops guessing is the wait after
 /// [maxFailures] wrong tries; it also survives a restart.
 class PinStore {
-  /// Creates the store on [file]. [now] is for tests.
-  const PinStore(this.file, {DateTime Function() now = DateTime.now})
-    : _now = now;
+  /// Creates the store on [file]. `now` is for tests.
+  const PinStore(this.file, {this._now = DateTime.now});
 
   /// File name inside the app's files folder.
   static const fileName = 'pin.json';
