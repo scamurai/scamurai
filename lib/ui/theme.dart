@@ -42,6 +42,18 @@ const Color kInfoBackgroundColor = Color(0xFFE7EFFC);
 /// Behind the headings that split search results into groups.
 const Color kSectionHeadingColor = Color(0xFFE3E8F2);
 
+/// Text typed into the large "to: name or number" field.
+const double kLargeInputTextSize = 26;
+
+/// The picture at the top of a first-run screen.
+const double kHeroIconSize = 120;
+
+/// Height and text size of the one big button on a first-run screen.
+const double kHeroButtonHeight = 88;
+
+/// Text size of the one big button on a first-run screen.
+const double kHeroButtonTextSize = 30;
+
 /// Thin lines between list rows and round the edge of floating glass.
 const Color kHairlineColor = Color(0xFFD5D6DE);
 

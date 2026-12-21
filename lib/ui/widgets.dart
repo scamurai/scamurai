@@ -213,10 +213,19 @@ class SearchPill extends StatelessWidget {
 /// anyone who is not a contact. Decorative: the name beside it says who.
 class ContactAvatar extends StatelessWidget {
   /// Creates the picture for [contactName], [size] across.
-  const ContactAvatar({super.key, required this.contactName, this.size = 60});
+  const ContactAvatar({
+    super.key,
+    required this.contactName,
+    this.size = 60,
+    this.icon,
+  });
 
   /// Saved contact name, or null.
   final String? contactName;
+
+  /// Shown on blue instead of a letter, such as a dial pad for a typed
+  /// number; null shows the letter or the person.
+  final IconData? icon;
 
   /// Width and height.
   final double size;
@@ -224,7 +233,8 @@ class ContactAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = contactName;
-    final known = name != null && name.isNotEmpty;
+    final icon = this.icon;
+    final known = icon != null || (name != null && name.isNotEmpty);
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -240,9 +250,11 @@ class ContactAvatar extends StatelessWidget {
                 : const [Color(0xFF9A9CA8), Color(0xFF6D6F7C)],
           ),
         ),
-        child: known
+        child: icon != null
+            ? Icon(icon, size: size * 0.55, color: Colors.white)
+            : known
             ? Text(
-                name.characters.first,
+                name!.characters.first,
                 style: TextStyle(
                   fontSize: size * 0.45,
                   fontWeight: FontWeight.bold,
@@ -409,6 +421,165 @@ class SectionHeading extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: kTextColor,
         ),
+      ),
+    ),
+  );
+}
+
+/// The top of a screen: a large title on the white page, with an optional
+/// round glass back button before it and a control after it, such as the
+/// search button.
+class LargeTitleHeader extends StatelessWidget {
+  /// Creates the header saying [title].
+  const LargeTitleHeader({
+    super.key,
+    required this.title,
+    this.showBack = false,
+    this.trailing,
+  });
+
+  /// The screen's name, read as a heading.
+  final String title;
+
+  /// Shows a back button at the reading start.
+  final bool showBack;
+
+  /// Shown at the reading end, or nothing.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final trailing = this.trailing;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(showBack ? 14 : 20, 14, 16, 8),
+      child: Row(
+        children: [
+          if (showBack) ...[
+            const GlassIconButton(child: BackButton(color: kTextColor)),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing],
+        ],
+      ),
+    );
+  }
+}
+
+/// A row about one person: their picture, then [title] and the lines under
+/// it. The line under the row starts at the text, so the pictures stand in
+/// a clean column. Tapping it calls [onTap].
+class PersonRow extends StatelessWidget {
+  /// Creates the row.
+  const PersonRow({
+    super.key,
+    required this.avatar,
+    required this.title,
+    this.trailing,
+    this.lines = const [],
+    required this.onTap,
+  });
+
+  /// Usually a [ContactAvatar].
+  final Widget avatar;
+
+  /// The name or number, usually a [SenderName].
+  final Widget title;
+
+  /// Shown across from [title], such as the time; or nothing.
+  final Widget? trailing;
+
+  /// Shown under [title].
+  final List<Widget> lines;
+
+  /// Called when the row is tapped.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final trailing = this.trailing;
+    return TappableRow(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(padding: const EdgeInsets.only(top: 14), child: avatar),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 16, 14),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: kHairlineColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: title,
+                          ),
+                        ),
+                        if (trailing != null) ...[
+                          const SizedBox(width: 6),
+                          trailing,
+                        ],
+                      ],
+                    ),
+                    ...lines,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one big button of a first-run screen: full width, extra tall, with
+/// extra large text, floating on a soft shadow.
+class HeroButton extends StatelessWidget {
+  /// Creates the button saying [label].
+  const HeroButton({super.key, required this.label, required this.onPressed});
+
+  /// What the button does.
+  final String label;
+
+  /// Called when tapped; null shows it greyed out.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(kHeroButtonHeight / 2),
+      boxShadow: onPressed == null ? null : kFloatShadow,
+    ),
+    child: SizedBox(
+      height: kHeroButtonHeight,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(
+            fontSize: kHeroButtonTextSize,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        child: Text(label, textAlign: TextAlign.center),
       ),
     ),
   );

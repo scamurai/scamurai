@@ -76,7 +76,9 @@ class _SetupScreenState extends State<SetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Spacer(),
-        const Icon(Icons.shield, size: 120, color: kPrimaryColor),
+        const ExcludeSemantics(
+          child: Icon(Icons.shield, size: kHeroIconSize, color: kPrimaryColor),
+        ),
         const SizedBox(height: 24),
         Text(
           strings.setupTitle,
@@ -94,15 +96,9 @@ class _SetupScreenState extends State<SetupScreen> {
           MessageBanner(message: strings.setupRefused, tone: BannerTone.error),
         ],
         const Spacer(),
-        SizedBox(
-          height: 88,
-          child: FilledButton(
-            onPressed: _busy ? null : _start,
-            child: Text(
-              strings.setupButton,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-            ),
-          ),
+        HeroButton(
+          label: strings.setupButton,
+          onPressed: _busy ? null : _start,
         ),
         if (_refused)
           TextButton(
@@ -111,7 +107,12 @@ class _SetupScreenState extends State<SetupScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 strings.setupOpenSettings,
-                style: const TextStyle(fontSize: kBodyTextSize),
+                style: const TextStyle(
+                  fontSize: kBodyTextSize,
+                  color: kPrimaryColor,
+                  decoration: TextDecoration.underline,
+                  decorationColor: kPrimaryColor,
+                ),
               ),
             ),
           ),
