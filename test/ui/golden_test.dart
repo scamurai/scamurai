@@ -6,6 +6,7 @@
 //   flutter test --update-goldens test/ui/golden_test.dart
 // and check the new pictures in test/ui/goldens/ before committing them.
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,29 +16,103 @@ import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
 
-/// Share of pixels that may differ from the saved picture. CI runs on Linux
-/// and the pictures may be made on a Mac, which anti-alias edges a little
-/// differently; a moved, resized or recoloured component changes far more.
-const _tolerance = 0.01;
+/// How far a colour channel may be off (out of 255) and still count as the
+/// same colour.
+const _channelTolerance = 8;
 
-/// Compares with the saved picture, allowing [_tolerance] of the pixels to
-/// differ.
+/// Share of pixels that may change. A pixel counts as changed only inside a
+/// flat area of the saved picture, where its neighbours share its colour.
+/// On edges, CI's Linux and a Mac draw anti-aliasing a shade apart, so edge
+/// pixels are ignored; a recoloured, moved or resized component still
+/// changes the flat pixels inside it.
+const _changedTolerance = 0.001;
+
+/// Compares with the saved picture, ignoring the anti-aliasing differences
+/// between operating systems.
 class _TolerantComparator extends LocalFileComparator {
   _TolerantComparator(super.testFile);
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final goldenBytes = Uint8List.fromList(await getGoldenBytes(golden));
     final result = await GoldenFileComparator.compareLists(
       imageBytes,
-      await getGoldenBytes(golden),
+      goldenBytes,
     );
-    if (result.passed || result.diffPercent <= _tolerance) {
+    if (result.passed) {
       result.dispose();
       return true;
     }
+    final changed = await _changedShare(imageBytes, goldenBytes);
+    if (changed != null && changed <= _changedTolerance) {
+      result.dispose();
+      return true;
+    }
+    final share = changed == null
+        ? 'The picture size changed.'
+        : '${(changed * 100).toStringAsFixed(3)}% of the flat pixels changed '
+              '(${(_changedTolerance * 100).toStringAsFixed(1)}% allowed).';
     final error = await generateFailureOutput(result, golden, basedir);
     result.dispose();
-    throw FlutterError(error);
+    throw FlutterError('$error\n$share');
+  }
+
+  /// The share of pixels that changed inside flat areas of [saved], or null
+  /// when the sizes differ.
+  static Future<double?> _changedShare(Uint8List test, Uint8List saved) async {
+    final now = await _pixels(test);
+    final before = await _pixels(saved);
+    if (now.width != before.width || now.height != before.height) {
+      return null;
+    }
+    final w = before.width;
+    final h = before.height;
+    final a = now.bytes;
+    final b = before.bytes;
+    bool same(Uint8List x, int i, Uint8List y, int j) {
+      for (var c = 0; c < 4; c++) {
+        if ((x[i + c] - y[j + c]).abs() > _channelTolerance) return false;
+      }
+      return true;
+    }
+
+    bool flat(int x, int y) {
+      final i = (y * w + x) * 4;
+      for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          final nx = x + dx;
+          final ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          if (!same(b, i, b, (ny * w + nx) * 4)) return false;
+        }
+      }
+      return true;
+    }
+
+    var changed = 0;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final i = (y * w + x) * 4;
+        if (!same(a, i, b, i) && flat(x, y)) changed++;
+      }
+    }
+    return changed / (w * h);
+  }
+
+  static Future<({int width, int height, Uint8List bytes})> _pixels(
+    Uint8List png,
+  ) async {
+    final codec = await ui.instantiateImageCodec(png);
+    final image = (await codec.getNextFrame()).image;
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final pixels = (
+      width: image.width,
+      height: image.height,
+      bytes: data!.buffer.asUint8List(),
+    );
+    image.dispose();
+    codec.dispose();
+    return pixels;
   }
 }
 
