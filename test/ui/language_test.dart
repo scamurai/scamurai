@@ -81,6 +81,15 @@ void main() {
       ar.websiteRefused,
       ar.addTrusted,
       ar.removeTrustedOf,
+      ar.modeSetting,
+      ar.modeQuestion,
+      ar.modeStrict,
+      ar.modeStrictNote,
+      ar.modeFilter,
+      ar.modeFilterNote,
+      ar.modeFilterNumbers,
+      ar.modeChangeLater,
+      ar.modeSaveFailed,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });

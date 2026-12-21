@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+
+import '../filter/protection_mode.dart';
+import 'strings.dart';
+
+/// Asks how the user wants to be protected: two equal large buttons, each
+/// with what it does under it. Nothing is chosen for the user.
+///
+/// Part of setup, and opened again from the settings to change the choice.
+class ModeScreen extends StatefulWidget {
+  /// Creates the screen. [onChosen] runs after the choice is saved in
+  /// [store]. [current] is marked, if the user chose before.
+  const ModeScreen({
+    super.key,
+    required this.store,
+    required this.onChosen,
+    this.current,
+  });
+
+  /// Where the choice is kept.
+  final ProtectionModeStore store;
+
+  /// Called with the saved choice.
+  final ValueChanged<ProtectionMode> onChosen;
+
+  /// The choice until now, or null during setup.
+  final ProtectionMode? current;
+
+  @override
+  State<ModeScreen> createState() => _ModeScreenState();
+}
+
+class _ModeScreenState extends State<ModeScreen> {
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _choose(ProtectionMode mode) async {
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await widget.store.write(mode);
+    } on Object catch (e) {
+      debugPrint('SafeSMS: saving the protection mode failed: $e');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+    if (mounted) widget.onChosen(mode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: widget.current == null
+          ? null
+          : AppBar(title: Text(strings.modeSetting)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                strings.modeQuestion,
+                style: text.headlineMedium,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (_failed) ...[
+              const SizedBox(height: 16),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  strings.modeSaveFailed,
+                  style: text.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            _choice(ProtectionMode.strict, strings.modeStrict),
+            const SizedBox(height: 12),
+            Text(strings.modeStrictNote),
+            const SizedBox(height: 32),
+            _choice(ProtectionMode.filter, strings.modeFilter),
+            const SizedBox(height: 12),
+            Text(strings.modeFilterNote),
+            const SizedBox(height: 12),
+            Text(strings.modeFilterNumbers),
+            if (widget.current == null) ...[
+              const SizedBox(height: 24),
+              Text(strings.modeChangeLater, textAlign: TextAlign.center),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _choice(ProtectionMode mode, String label) {
+    final isCurrent = mode == widget.current;
+    return Semantics(
+      selected: isCurrent,
+      child: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(96)),
+        onPressed: _saving ? null : () => _choose(mode),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (isCurrent) ...[
+              const Icon(Icons.check_circle),
+              const SizedBox(width: 12),
+            ],
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Gives the settings the store of the protection mode.
+class ModeScope extends InheritedWidget {
+  /// Provides [store] to [child].
+  const ModeScope({super.key, required this.store, required super.child});
+
+  /// The store, or null when the app runs without one (sample data).
+  final ProtectionModeStore? store;
+
+  /// The store for [context], or null.
+  static ProtectionModeStore? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ModeScope>()?.store;
+
+  @override
+  bool updateShouldNotify(ModeScope old) => old.store != store;
+}

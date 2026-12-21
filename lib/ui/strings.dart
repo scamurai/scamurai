@@ -60,6 +60,16 @@ class Strings {
     required this.websiteRefused,
     required this.addTrusted,
     required this.removeTrustedOf,
+    // Protection mode.
+    required this.modeSetting,
+    required this.modeQuestion,
+    required this.modeStrict,
+    required this.modeStrictNote,
+    required this.modeFilter,
+    required this.modeFilterNote,
+    required this.modeFilterNumbers,
+    required this.modeChangeLater,
+    required this.modeSaveFailed,
   });
 
   /// Hebrew, the default.
@@ -122,6 +132,21 @@ class Strings {
         'example.co.il',
     addTrusted: 'הוספה',
     removeTrustedOf: 'הסרת {x}',
+    // Protection mode.
+    modeSetting: 'אופן ההגנה',
+    modeQuestion: 'ממי תרצו לקבל הודעות?',
+    modeStrict: 'רק מאנשים שאני מכיר',
+    modeStrictNote: 'הודעות מכל השאר יישמרו בתיקיית הספאם, בלי התראה.',
+    modeFilter: 'סננו בשבילי',
+    modeFilterNote:
+        'תקבלו הודעות מכולם, ואנחנו נסתיר הודעות חשודות. הסינון לא מדויק '
+        'ב-100%. ההודעות שהוא מסתיר נשמרות בתיקיית הספאם.',
+    modeFilterNumbers:
+        'באוסף הודעות לבדיקה הסינון חסם 22 מתוך 23 הונאות, ולא חסם אף אחת '
+        'מ-21 ההודעות הרגילות. בשימוש אמיתי התוצאות יכולות להיות פחות '
+        'טובות.',
+    modeChangeLater: 'אפשר לשנות את הבחירה אחר כך בהגדרות.',
+    modeSaveFailed: 'השמירה נכשלה. נסו שוב.',
   );
 
   /// Arabic.
@@ -184,6 +209,21 @@ class Strings {
         'example.co.il',
     addTrusted: 'إضافة',
     removeTrustedOf: 'إزالة {x}',
+    // Protection mode.
+    modeSetting: 'طريقة الحماية',
+    modeQuestion: 'ممن تريد استقبال الرسائل؟',
+    modeStrict: 'فقط من أشخاص أعرفهم',
+    modeStrictNote: 'رسائل الآخرين ستُحفظ في مجلد الرسائل المزعجة، بدون إشعار.',
+    modeFilter: 'أخفِ الرسائل المشبوهة',
+    modeFilterNote:
+        'ستستقبل الرسائل من الجميع، ونحن نخفي الرسائل المشبوهة. التصفية '
+        'ليست دقيقة 100%. الرسائل التي تخفيها تبقى في مجلد الرسائل المزعجة.',
+    modeFilterNumbers:
+        'في مجموعة رسائل للاختبار، حجبت التصفية 22 من 23 رسالة احتيال، ولم '
+        'تحجب أيًا من الرسائل العادية الـ21. في الاستخدام الحقيقي قد تكون '
+        'النتائج أقل جودة.',
+    modeChangeLater: 'يمكنك تغيير اختيارك لاحقًا من الإعدادات.',
+    modeSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -346,6 +386,33 @@ class Strings {
 
   /// Button that removes an entry, with `{x}`; see [removeTrusted].
   final String removeTrustedOf;
+
+  /// Settings row and title of the screen that changes the mode.
+  final String modeSetting;
+
+  /// Title over the two protection modes.
+  final String modeQuestion;
+
+  /// Button that chooses strict mode.
+  final String modeStrict;
+
+  /// What strict mode does.
+  final String modeStrictNote;
+
+  /// Button that chooses filter mode.
+  final String modeFilter;
+
+  /// What filter mode does, and that it makes mistakes.
+  final String modeFilterNote;
+
+  /// The numbers of docs/sprint1-sms-accuracy.md (project corpus).
+  final String modeFilterNumbers;
+
+  /// Under the two modes during setup.
+  final String modeChangeLater;
+
+  /// Shown when the choice could not be saved.
+  final String modeSaveFailed;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../filter/protection_mode.dart';
+import 'mode_screen.dart';
 import 'strings.dart';
 import 'trusted_list_screen.dart';
 import 'widgets.dart';
@@ -12,35 +14,84 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
+    final modeStore = ModeScope.maybeOf(context);
     return Scaffold(
       appBar: AppBar(title: Text(strings.settings)),
       body: ListView(
         children: [
-          TappableRow(
+          if (modeStore != null) ...[
+            _SettingsRow(
+              icon: Icons.shield,
+              label: strings.modeSetting,
+              onTap: () => _changeMode(context, modeStore),
+            ),
+            const Divider(height: 1),
+          ],
+          _SettingsRow(
+            icon: Icons.verified_user,
+            label: strings.trustedList,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const TrustedListScreen(),
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  const Icon(Icons.verified_user),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      strings.trustedList,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
           ),
           const Divider(height: 1),
         ],
+      ),
+    );
+  }
+
+  Future<void> _changeMode(
+    BuildContext context,
+    ProtectionModeStore store,
+  ) async {
+    final navigator = Navigator.of(context);
+    final current = await store.read();
+    if (!navigator.mounted) return;
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (context) => ModeScreen(
+          store: store,
+          current: current,
+          onChosen: (_) => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+}
+
+/// One large row that opens a setting.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TappableRow(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Icon(icon),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

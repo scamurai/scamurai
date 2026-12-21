@@ -62,6 +62,7 @@ class ProtectionModeStore {
   static final _lastSaves = <String, Future<void>>{};
 
   Future<void> _save(ProtectionMode mode) async {
+    await file.parent.create(recursive: true);
     final draft = File('${file.path}.tmp');
     await draft.writeAsString(jsonEncode({'mode': mode.name}), flush: true);
     await draft.rename(file.path);

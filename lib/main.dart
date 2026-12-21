@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'contacts/contacts_repository.dart';
+import 'filter/protection_mode.dart';
 import 'filter/whitelist.dart';
 import 'setup/app_files.dart';
 import 'setup/default_sms_role.dart';
@@ -43,6 +44,13 @@ void main() {
       role: onPhone ? const AndroidDefaultSmsRole() : null,
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
       whitelist: whitelist,
+      modeStore: onPhone
+          ? ProtectionModeStore(
+              File(
+                '${appFilesDirectory().path}/${ProtectionModeStore.fileName}',
+              ),
+            )
+          : null,
     ),
   );
 }
