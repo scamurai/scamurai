@@ -113,10 +113,13 @@ class Whitelist {
       isBlockedHost(host, bundled.domains) ||
       isBlockedHost(host, personal.websites);
 
-  /// Whether [text] has links, and all of them go to trusted websites.
+  /// Whether [text] has links, and all of them go to trusted websites. A link
+  /// the app cannot read counts as not trusted.
   bool trustsLinksIn(String text) {
     final hosts = findLinkHosts(text);
-    return hosts.isNotEmpty && hosts.every(trustsWebsite);
+    return hosts.isNotEmpty &&
+        hosts.every(trustsWebsite) &&
+        !hasUnreadableLink(text);
   }
 }
 
@@ -129,7 +132,7 @@ String? websiteToTrust(String input) {
   if (hosts.length != 1) return null;
   final host = hosts.single.replaceFirst(RegExp(r'^www\.'), '');
   if (_ipAddress.hasMatch(host) || !host.contains('.')) return null;
-  if (_sharedSuffixes.contains(host)) return null;
+  if (_sharedSuffix.hasMatch(host)) return null;
   return isBlockedHost(host, _sharedPlatforms) ? null : host;
 }
 
@@ -241,46 +244,75 @@ class PersonalWhitelistStore {
 
 final _ipAddress = RegExp(r'^[0-9.]+$');
 
-/// Endings that many unrelated websites share.
-const _sharedSuffixes = {
-  'co.il',
-  'org.il',
-  'net.il',
-  'ac.il',
-  'muni.il',
-  'k12.il',
-  'co.uk',
-  'com.au',
-  'com.br',
-  'com.cn',
-  'com.tr',
-};
+/// An ending that many unrelated websites share, like `co.il` or `org.uk`.
+final _sharedSuffix = RegExp(
+  r'^(?:ac|biz|co|com|edu|gen|go|gob|gov|gv|idf|info|k12|ltd|me|muni|ne|net|'
+  r'nom|or|org|plc|sch)\.[a-z]{2}$',
+);
 
-/// Link shorteners and places where anyone can publish a page.
+/// Link shorteners, and places where anyone can publish a page.
 const _sharedPlatforms = {
   'bit.ly',
-  'did.li',
-  'tinyurl.com',
-  't.co',
-  'goo.gl',
+  'buff.ly',
   'cutt.ly',
-  'rebrand.ly',
+  'did.li',
+  'goo.gl',
   'is.gd',
+  'lnkd.in',
+  'ow.ly',
+  'qr.ae',
+  'rb.gy',
+  'rebrand.ly',
+  's.id',
+  'shorturl.at',
+  't.co',
+  't.ly',
   't.me',
+  'tiny.cc',
+  'tinyurl.com',
+  'v.gd',
   'wa.me',
-  'google.com',
+  'amazonaws.com',
+  'appspot.com',
+  'azurewebsites.net',
   'blogspot.com',
+  'carrd.co',
+  'cloudfront.net',
+  'dropbox.com',
+  'duckdns.org',
   'facebook.com',
+  'firebaseapp.com',
+  'forms.gle',
+  'framer.app',
   'github.io',
-  'replit.app',
-  'wixsite.com',
-  'weebly.com',
-  'wordpress.com',
+  'gitlab.io',
+  'glitch.me',
+  'google.com',
+  'googleusercontent.com',
+  'herokuapp.com',
+  'instagram.com',
+  'jotform.com',
+  'linktr.ee',
+  'myshopify.com',
   'netlify.app',
+  'ngrok-free.app',
+  'ngrok.io',
+  'notion.site',
+  'onrender.com',
+  'pages.dev',
+  'replit.app',
+  'square.site',
+  'strikingly.com',
+  'surge.sh',
+  'translate.goog',
+  'trycloudflare.com',
+  'typeform.com',
   'vercel.app',
   'web.app',
-  'firebaseapp.com',
-  'pages.dev',
+  'webflow.io',
+  'weebly.com',
+  'windows.net',
+  'wixsite.com',
+  'wordpress.com',
   'workers.dev',
-  'herokuapp.com',
 };

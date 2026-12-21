@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'format.dart';
 import 'strings.dart';
+import 'trust_sender_bar.dart';
 import 'widgets.dart';
 import 'whitelist_scope.dart';
 
@@ -111,6 +112,12 @@ class _TrustedSectionState extends State<_TrustedSection> {
 
   Future<void> _remove(String entry) async {
     final strings = Strings.of(context);
+    final agreed = await askYesNo(
+      context,
+      question: strings.removeQuestion(entry),
+      yes: strings.removeConfirm,
+    );
+    if (!agreed) return;
     String? error;
     try {
       await widget.onRemove(entry);

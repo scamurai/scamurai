@@ -155,6 +155,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(remove);
     await tester.pumpAndSettle();
+    await tester.tap(find.text(he.cancel));
+    await tester.pumpAndSettle();
+    expect(store.list.senders, ['VillageDelivery']);
+
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(find.text(he.removeQuestion('VillageDelivery')), findsOneWidget);
+    await tester.tap(find.text(he.removeConfirm));
+    await tester.pumpAndSettle();
     expect(store.list.senders, isEmpty);
   });
 
