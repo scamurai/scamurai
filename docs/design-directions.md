@@ -2,6 +2,8 @@
 
 Three looks for the inbox and the conversation, built as real Flutter screens in [`tool/design/`](../tool/design/). Each picture shows Hebrew, then Arabic. All people and messages are made up.
 
+**Chosen by Dev D: 2, Cards.** The first version was green; Dev D asked for a floating, modern style in the colours of a familiar messaging app. #135 builds it into the shared theme.
+
 All three use the phone's own fonts, text of at least 20, and the existing "Known contact" label.
 
 ## 1. Sunflower
@@ -10,9 +12,9 @@ Close to today's app. Every button that does something is yellow, so there is on
 
 ![Sunflower](design/sunflower.png)
 
-## 2. Cards
+## 2. Cards (chosen)
 
-One large card per conversation. The card's edge is green for a known contact and grey for anyone else, beside the written label.
+White cards and round buttons that float over a light grey page, in the blue of a messaging app. Search and "new message" sit at the bottom, close to the thumb. In a conversation, the sender's picture and name float at the top, and the messages scroll under them.
 
 ![Cards](design/cards.png)
 
