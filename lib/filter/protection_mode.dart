@@ -46,7 +46,22 @@ class ProtectionModeStore {
   /// Stores [mode]. The new file replaces the old one in one step, so an
   /// SMS that arrives meanwhile sees the old choice or the new one. Throws
   /// when it cannot be saved; the old choice then stays.
-  Future<void> write(ProtectionMode mode) async {
+  ///
+  /// Saves to the same file run one after the other, so after two quick taps
+  /// the last choice is the one that stays.
+  Future<void> write(ProtectionMode mode) {
+    final previous = _lastSaves[file.path] ?? Future<void>.value();
+    final save = previous.then((_) => _save(mode));
+    // The caller gets the error of its own save; the next save still runs.
+    _lastSaves[file.path] = save.then((_) {}, onError: (Object _) {});
+    return save;
+  }
+
+  /// The last save of each file, finished or not. Shared by all stores, since
+  /// two screens may each create their own.
+  static final _lastSaves = <String, Future<void>>{};
+
+  Future<void> _save(ProtectionMode mode) async {
     final draft = File('${file.path}.tmp');
     await draft.writeAsString(jsonEncode({'mode': mode.name}), flush: true);
     await draft.rename(file.path);

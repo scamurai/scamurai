@@ -58,16 +58,16 @@ class SenderClassifier {
 /// One spelling for each sender, for comparing them.
 ///
 /// An Israeli number is the same with `+972`, `00972` or a leading `0`, and
-/// with or without spaces and dashes. A sender name is the same in capital
-/// and small letters. Only whole senders are equal: `Leumi` is not
-/// `Leumi-Info`.
+/// with or without spaces, brackets and any kind of dash. A sender name is the
+/// same in capital and small letters. Only whole senders are equal: `Leumi` is
+/// not `Leumi-Info`.
 String senderKey(String sender) {
   final text = sender.replaceAll(_invisibleCharacters, '').trim();
   if (!_phoneNumber.hasMatch(text)) {
     return text.toLowerCase().replaceAll(_whitespace, ' ');
   }
   final digits = text.replaceAll(_notDigit, '');
-  final isInternational = text.startsWith('+') || digits.startsWith('00');
+  final isInternational = text.contains('+') || digits.startsWith('00');
   final number = digits.replaceFirst(_leadingZeros, '');
   // Without a + this is only the country code when a whole number follows,
   // so a short local number that begins with 972 is left alone.
@@ -81,6 +81,8 @@ final _invisibleCharacters = RegExp(
   r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]',
 );
 final _whitespace = RegExp(r'\s+');
-final _phoneNumber = RegExp(r'^\+?[0-9][0-9\s().-]*$');
+// Brackets may open before the first digit or the +. The dashes are the normal
+// one, the typographic ones (U+2010 to U+2015) and the minus sign (U+2212).
+final _phoneNumber = RegExp(r'^\(?\+?\(?[0-9][0-9\s().\u2010-\u2015\u2212-]*$');
 final _notDigit = RegExp(r'[^0-9]');
 final _leadingZeros = RegExp(r'^0+');

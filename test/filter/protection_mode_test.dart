@@ -53,4 +53,28 @@ void main() {
     );
     expect(await store.read(), ProtectionMode.strict);
   });
+
+  test('of two saves at the same moment, the last one stays', () async {
+    for (var i = 0; i < 50; i++) {
+      final first = ProtectionMode.values[i % 2];
+      final last = ProtectionMode.values[(i + 1) % 2];
+      await Future.wait([
+        store.write(first),
+        ProtectionModeStore(File(file.path)).write(last),
+      ]);
+      expect(await store.read(), last);
+    }
+  });
+
+  test('a save after a failed one still works', () async {
+    final blocker = Directory('${file.path}.tmp');
+    await blocker.create();
+    await expectLater(
+      store.write(ProtectionMode.filter),
+      throwsA(isA<FileSystemException>()),
+    );
+    await blocker.delete();
+    await store.write(ProtectionMode.strict);
+    expect(await store.read(), ProtectionMode.strict);
+  });
 }
