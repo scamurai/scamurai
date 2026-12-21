@@ -161,10 +161,7 @@ void main() {
 
     await tester.tap(remove);
     await tester.pumpAndSettle();
-    expect(
-      find.text(he.removeQuestion('VillageDelivery')),
-      findsOneWidget,
-    );
+    expect(find.text(he.removeQuestion('VillageDelivery')), findsOneWidget);
     await tester.tap(find.text(he.removeConfirm));
     await tester.pumpAndSettle();
     expect(store.list.senders, isEmpty);
