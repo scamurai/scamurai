@@ -77,11 +77,12 @@ void main() {
       'gov.il https:/other.example',
       'gov.il ftp://other.example/x',
       'gov.il www.пример.рф',
+      'gov.il ב-other.example',
     ]) {
       expect(list.trustsLinksIn(text), isFalse, reason: text);
     }
     for (final text in [
-      'לפרטים ב-gov.il',
+      'https://gov.il/a לפרטים ב-gov.il',
       'היכנסו לgov.il/a.',
       'https://www.gov.il/he/דף תודה',
       'שלום. לפרטים: https://gov.il/a?b=1.5',

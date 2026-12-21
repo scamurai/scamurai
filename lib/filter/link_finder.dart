@@ -47,12 +47,20 @@ List<Uri> findLinks(String text) {
 /// Whether [text] has something that looks like a link but that [findLinks]
 /// cannot read, such as `https://пример.рф`. Nobody can say where it goes, so
 /// such a text must never count as having only trusted links.
-bool hasUnreadableLink(String text) =>
-    _linkStarts.allMatches(text).any((m) => findLinks(m[0]!).isEmpty) ||
-    _dottedWords
-        .allMatches(text)
-        .map((m) => m[0]!.replaceFirst(_attachedPrefix, ''))
-        .any(_notAscii.hasMatch);
+bool hasUnreadableLink(String text) {
+  if (_linkStarts.allMatches(text).any((m) => findLinks(m[0]!).isEmpty)) {
+    return true;
+  }
+  final readable = findLinkHosts(text);
+  return _dottedWords.allMatches(text).any((match) {
+    final word = match[0]!;
+    final address = word.replaceFirst(_attachedPrefix, '');
+    if (_notAscii.hasMatch(address)) return true;
+    // [findLinks] does not see an address after "ב-".
+    return address != word &&
+        !findLinkHosts(address).every(readable.contains);
+  });
+}
 
 /// Whether [host] is a listed domain or a subdomain of one.
 ///
