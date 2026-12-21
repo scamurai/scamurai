@@ -16,7 +16,8 @@ const TextStyle kSearchMarkStyle = TextStyle(
 );
 
 /// [text] with every match of [query] (ignoring case) in [kSearchMarkStyle],
-/// or null when there is nothing to mark.
+/// or null when there is nothing to mark. An emoji is marked whole, even when
+/// only a part of it matches, so 👍🏽 is not split into 👍 and a skin tone.
 TextSpan? highlightSpan(String text, String? query) {
   final needle = query?.trim().toLowerCase() ?? '';
   final lower = text.toLowerCase();
@@ -27,12 +28,14 @@ TextSpan? highlightSpan(String text, String? query) {
   final spans = <TextSpan>[];
   var start = 0;
   while (true) {
-    final found = lower.indexOf(needle, start);
-    if (found < 0) break;
+    final match = lower.indexOf(needle, start);
+    if (match < 0) break;
+    final marked = CharacterRange.at(text, match, match + needle.length);
+    final found = marked.stringBeforeLength;
     if (found > start) {
       spans.add(TextSpan(text: text.substring(start, found)));
     }
-    final end = found + needle.length;
+    final end = found + marked.current.length;
     spans.add(
       TextSpan(text: text.substring(found, end), style: kSearchMarkStyle),
     );
@@ -56,6 +59,11 @@ String snippetAround(
   var start = at - before;
   // Start at a word, not in the middle of one.
   final space = text.indexOf(' ', start);
-  if (space >= 0 && space < at) start = space + 1;
+  if (space >= 0 && space < at) {
+    start = space + 1;
+  } else {
+    // No space to start at: at least do not cut an emoji in half.
+    start = CharacterRange.at(text, start).stringBeforeLength;
+  }
   return '…${text.substring(start)}';
 }
