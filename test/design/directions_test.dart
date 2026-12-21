@@ -113,16 +113,32 @@ void main() {
           expect(find.text(m.body).hitTestable(), findsOneWidget);
         }
 
+        final reply = language == 'he' ? 'בסדר' : 'حسنًا';
+        final send = find.text(Strings.forLanguage(language).send);
+        // The chosen look shows "send" only when there is text to send.
+        final hidesSend = direction == Direction.floating;
+        if (hidesSend) {
+          expect(send, findsNothing);
+          await tester.enterText(find.byType(TextField), '   ');
+          await tester.pumpAndSettle();
+          expect(send, findsNothing);
+        }
+        await tester.enterText(find.byType(TextField), reply);
+        await tester.pumpAndSettle();
+        if (hidesSend) {
+          await _checkScreen(tester, '${direction.name}-$language-writing');
+        }
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        if (hidesSend) expect(send, findsNothing);
+        expect(find.text(reply), findsOneWidget);
         // Many seniors enlarge the text in the phone's settings.
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-
-        await tester.enterText(find.byType(TextField), 'בסדר');
-        await tester.tap(find.text(Strings.forLanguage(language).send));
+        await tester.enterText(find.byType(TextField), reply);
         await tester.pumpAndSettle();
-        expect(find.text('בסדר'), findsOneWidget);
         expect(tester.takeException(), isNull);
         semantics.dispose();
       });

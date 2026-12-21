@@ -561,10 +561,17 @@ class _ReplyBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           // At the reading start: the right, in Hebrew and Arabic.
-          FilledButton.icon(
-            onPressed: onSend,
-            icon: const Icon(Icons.arrow_upward, size: 26),
-            label: Text(strings.send),
+          // Only there when there is something to send.
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, value, _) => value.text.trim().isEmpty
+                // As tall as the button, so the box does not jump.
+                ? const SizedBox(height: 64)
+                : FilledButton.icon(
+                    onPressed: onSend,
+                    icon: const Icon(Icons.arrow_upward, size: 26),
+                    label: Text(strings.send),
+                  ),
           ),
           Expanded(
             child: TextField(
