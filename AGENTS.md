@@ -20,18 +20,27 @@ task. GitHub does not enforce them; you do.
 - Run `dart format .`, `flutter analyze` and `flutter test`. All must pass.
 - If the change touches receiving SMS, also run `bash tool/ci_device_test.sh`
   on an emulator.
-- Live test the change: run the app on an emulator or a phone and use the
-  changed feature the way a user would. Tests passing is not a live test.
+- Live test the change yourself: run the app on an emulator and use the
+  changed feature the way a user would. Tests passing is not a live test, and
+  the developer does not do it for you.
+- Put proof of the live test in the PR: a screenshot or a short recording of
+  the feature working, and the commands that sent the test SMS. For a change
+  with no screen, such as the server, paste the commands and their output.
+  A sentence saying it was tested is not proof.
 - Write in the PR what you ran, what you tried in the live test and what
-  happened. Add a screenshot or a short recording for any screen that changed.
+  happened.
+- If an emulator cannot show the feature, for example receiving MMS, say so
+  in the PR and ask the developer to live test it on a real phone. Their
+  result goes in the PR as the proof.
 - Assign a reviewer on the PR: a different person from the author.
 
 ## Reviewing a PR
 
 - Post your findings as a GitHub review on the PR, not as a chat message.
-- Live test the PR's branch yourself before approving: run the app and check
-  that the feature works as the issue's "Done when" list says. Write in the
-  review what you tried and what happened.
+- Live test the PR's branch yourself before approving: run the app on your
+  own emulator and check that the feature works as the issue's "Done when"
+  list says. Write in the review what you tried and what happened, and add
+  your own proof. The author's proof does not count as yours.
 - Approve only when the checks are green, your live test passed, and every
   finding is fixed or answered. Otherwise request changes.
 
@@ -39,7 +48,8 @@ task. GitHub does not enforce them; you do.
 
 - Never merge your own PR.
 - Merge only after another person's account has posted an approving GitHub
-  review, the author and the reviewer have both live tested, and CI is green.
+  review, the author and the reviewer have both live tested and shown proof,
+  and CI is green.
 - Never merge a change that has not been live tested, however small.
 
 ## UI theme
