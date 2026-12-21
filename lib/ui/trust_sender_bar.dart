@@ -53,25 +53,13 @@ class TrustSenderBar extends StatelessWidget {
   ) async {
     final strings = Strings.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final agreed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.trustQuestion),
-        content: Text(strings.trustExplanation),
-        scrollable: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(strings.trustConfirm),
-          ),
-        ],
-      ),
+    final agreed = await askYesNo(
+      context,
+      question: strings.trustQuestion,
+      explanation: strings.trustExplanation,
+      yes: strings.trustConfirm,
     );
-    if (agreed != true) return;
+    if (!agreed) return;
     try {
       await controller.addSender(address);
     } on Object catch (e) {
@@ -79,4 +67,33 @@ class TrustSenderBar extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(strings.trustSaveFailed)));
     }
   }
+}
+
+/// Asks [question] and returns whether the user tapped [yes]. Tapping
+/// "cancel" or beside the question is a no.
+Future<bool> askYesNo(
+  BuildContext context, {
+  required String question,
+  String? explanation,
+  required String yes,
+}) async {
+  final agreed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(question),
+      content: explanation == null ? null : Text(explanation),
+      scrollable: true,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(Strings.of(context).cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(yes),
+        ),
+      ],
+    ),
+  );
+  return agreed ?? false;
 }

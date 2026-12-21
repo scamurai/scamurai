@@ -81,6 +81,8 @@ void main() {
       ar.websiteRefused,
       ar.addTrusted,
       ar.removeTrustedOf,
+      ar.removeQuestionOf,
+      ar.removeConfirm,
       ar.modeSetting,
       ar.modeQuestion,
       ar.modeStrict,

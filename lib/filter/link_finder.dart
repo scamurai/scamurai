@@ -44,6 +44,23 @@ List<Uri> findLinks(String text) {
   return links.toList();
 }
 
+/// Whether [text] has something that looks like a link but that [findLinks]
+/// cannot read, such as `https://пример.рф`. Nobody can say where it goes, so
+/// such a text must never count as having only trusted links.
+bool hasUnreadableLink(String text) {
+  if (_linkStarts.allMatches(text).any((m) => findLinks(m[0]!).isEmpty)) {
+    return true;
+  }
+  final readable = findLinkHosts(text);
+  return _dottedWords.allMatches(text).any((match) {
+    final word = match[0]!;
+    final address = word.replaceFirst(_attachedPrefix, '');
+    if (_notAscii.hasMatch(address)) return true;
+    // [findLinks] does not see an address after "ב-".
+    return address != word && !findLinkHosts(address).every(readable.contains);
+  });
+}
+
 /// Whether [host] is a listed domain or a subdomain of one.
 ///
 /// Domain boundaries matter: `bad.example.evil.test` and `notbad.example`
@@ -81,5 +98,18 @@ final _emails = RegExp(
   '$_domainPattern',
   caseSensitive: false,
 );
+final _linkStarts = RegExp(
+  r'''(?:[a-z][a-z0-9+.-]*:[/\\]+|www\.)[^\s<>"'()[\]{},;،]+''',
+  caseSensitive: false,
+);
+final _dottedWords = RegExp(
+  r'[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+',
+  unicode: true,
+);
+// Hebrew and Arabic attach words like "in" to the address: "ב-gov.il".
+final _attachedPrefix = RegExp(
+  r'^[\u05D0-\u05EA\u0620-\u064A]+-?(?=[a-zA-Z0-9])',
+);
+final _notAscii = RegExp(r'[^\x00-\x7F]');
 final _hostContinuation = RegExp(r'[a-z0-9_.@/\\-]', caseSensitive: false);
 final _trailingPunctuation = RegExp(r'[.!?:…]+$');

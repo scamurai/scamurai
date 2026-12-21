@@ -60,6 +60,8 @@ class Strings {
     required this.websiteRefused,
     required this.addTrusted,
     required this.removeTrustedOf,
+    required this.removeQuestionOf,
+    required this.removeConfirm,
     // Protection mode.
     required this.modeSetting,
     required this.modeQuestion,
@@ -126,8 +128,8 @@ class Strings {
     trustedByYou: 'בחרתם לסמוך על השולח הזה',
     trustQuestion: 'לסמוך על השולח הזה?',
     trustExplanation:
-        'סמכו רק על מי שאתם מכירים. גם אחרי זה, הודעה עם קישור שידוע '
-        'כהונאה תיחסם.',
+        'סמכו רק על מי שאתם מכירים. גם אחרי זה, הודעה עם קישור חשוד או '
+        'לא מוכר יכולה להיחסם.',
     trustConfirm: 'כן, לסמוך',
     cancel: 'ביטול',
     trustSaveFailed: 'השמירה נכשלה. נסו שוב.',
@@ -144,6 +146,8 @@ class Strings {
         'example.co.il',
     addTrusted: 'הוספה',
     removeTrustedOf: 'הסרת {x}',
+    removeQuestionOf: 'להפסיק לסמוך על {x}?',
+    removeConfirm: 'כן, להסיר',
     // Protection mode.
     modeSetting: 'אופן ההגנה',
     modeQuestion: 'ממי תרצו לקבל הודעות?',
@@ -217,8 +221,8 @@ class Strings {
     trustedByYou: 'لقد اخترت الوثوق بهذا المرسل',
     trustQuestion: 'هل تثق بهذا المرسل؟',
     trustExplanation:
-        'ثق فقط بمن تعرفه. حتى بعد ذلك، سيتم حظر أي رسالة فيها رابط '
-        'معروف بأنه احتيال.',
+        'ثق فقط بمن تعرفه. حتى بعد ذلك، قد يتم حظر رسالة فيها رابط '
+        'مشبوه أو غير معروف.',
     trustConfirm: 'نعم، أثق به',
     cancel: 'إلغاء',
     trustSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
@@ -235,6 +239,8 @@ class Strings {
         'example.co.il',
     addTrusted: 'إضافة',
     removeTrustedOf: 'إزالة {x}',
+    removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
+    removeConfirm: 'نعم، إزالة',
     // Protection mode.
     modeSetting: 'طريقة الحماية',
     modeQuestion: 'ممن تريد استقبال الرسائل؟',
@@ -429,6 +435,11 @@ class Strings {
   /// Button that removes an entry, with `{x}`; see [removeTrusted].
   final String removeTrustedOf;
 
+  /// Asked before an entry is removed, with `{x}`; see [removeQuestion].
+  final String removeQuestionOf;
+
+  /// Button that agrees to remove the entry.
+  final String removeConfirm;
   /// Settings row and title of the screen that changes the mode.
   final String modeSetting;
 
@@ -496,4 +507,8 @@ class Strings {
   /// "Remove [entry]", for the button beside a trusted entry.
   String removeTrusted(String entry) =>
       removeTrustedOf.replaceAll('{x}', entry);
+
+  /// "Stop trusting [entry]?"
+  String removeQuestion(String entry) =>
+      removeQuestionOf.replaceAll('{x}', entry);
 }
