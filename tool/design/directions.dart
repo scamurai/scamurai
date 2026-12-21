@@ -4,6 +4,8 @@ import 'package:safesms/ui/format.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/widgets.dart';
 
+import 'cards.dart';
+
 /// Colours of one design direction.
 class Palette {
   /// Creates the palette.
@@ -58,17 +60,17 @@ enum Direction {
     ),
   ),
 
-  /// One large card per person; its edge shows whether they are known.
+  /// White cards and round buttons that float, in a messaging app's blue.
   cards(
     Palette(
-      page: Color(0xFFD5E8E4),
-      ink: Color(0xFF0D2624),
-      brand: Color(0xFF07524C),
-      action: Color(0xFF07524C),
+      page: Color(0xFFF1F2F7),
+      ink: Color(0xFF101014),
+      brand: Color(0xFF0A5BD8),
+      action: Color(0xFF0A5BD8),
       onAction: Colors.white,
-      known: Color(0xFF07663F),
-      incoming: Colors.white,
-      sent: Color(0xFF07524C),
+      known: Color(0xFF0A5BD8),
+      incoming: Color(0xFFE8E8ED),
+      sent: Color(0xFF0A5BD8),
       onSent: Colors.white,
     ),
   ),
@@ -119,7 +121,7 @@ enum Direction {
       textTheme: TextTheme(
         headlineMedium: text(34, bold: true),
         titleLarge: text(28, bold: true),
-        titleMedium: text(this == Direction.sunflower ? 24 : 27, bold: true),
+        titleMedium: text(this == Direction.letters ? 27 : 24, bold: true),
         bodyLarge: text(reading),
         bodyMedium: text(22),
         bodySmall: text(20),
@@ -135,7 +137,7 @@ enum Direction {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(switch (this) {
               Direction.sunflower => 32,
-              Direction.cards => 20,
+              Direction.cards => 34,
               Direction.letters => 6,
             }),
           ),
@@ -202,6 +204,9 @@ class DesignInbox extends StatelessWidget {
         ),
       ),
     );
+    if (direction == Direction.cards) {
+      return CardsInbox(rows: rows, onOpen: open);
+    }
     final newMessage = FilledButton.icon(
       onPressed: () {},
       icon: const Icon(Icons.edit, size: 28),
@@ -224,8 +229,7 @@ class DesignInbox extends StatelessWidget {
         itemCount: rows.length,
         itemBuilder: (context, i) => switch (direction) {
           Direction.sunflower => _SunflowerRow(rows[i], () => open(rows[i])),
-          Direction.cards => _CardRow(rows[i], () => open(rows[i])),
-          Direction.letters => _LetterRow(rows[i], () => open(rows[i])),
+          _ => _LetterRow(rows[i], () => open(rows[i])),
         },
       ),
       floatingActionButton: sunflower ? newMessage : null,
@@ -400,43 +404,6 @@ class _SunflowerRow extends StatelessWidget {
   }
 }
 
-class _CardRow extends StatelessWidget {
-  const _CardRow(this.message, this.onTap);
-
-  final Message message;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Direction.cards.palette;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: TappableRow(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            decoration: BoxDecoration(
-              border: BorderDirectional(
-                start: BorderSide(
-                  color: message.contactName == null
-                      ? const Color(0xFF7D8B89)
-                      : p.known,
-                  width: 12,
-                ),
-              ),
-            ),
-            child: _RowText(message, p),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _LetterRow extends StatelessWidget {
   const _LetterRow(this.message, this.onTap);
 
@@ -536,6 +503,13 @@ class _DesignConversationState extends State<DesignConversation> {
   @override
   Widget build(BuildContext context) {
     final direction = widget.direction;
+    if (direction == Direction.cards) {
+      return CardsConversation(
+        messages: _messages,
+        reply: _reply,
+        onSend: _send,
+      );
+    }
     final p = direction.palette;
     final first = _messages.first;
     final strings = Strings.of(context);
@@ -626,8 +600,6 @@ class _Bubble extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = message.isIncoming ? p.ink : p.onSent;
     const round = Radius.circular(22);
-    // In the cards direction, the square corner points at who wrote it.
-    final corner = direction == Direction.cards ? Radius.zero : round;
     return Align(
       alignment: message.isIncoming
           ? AlignmentDirectional.centerStart
@@ -640,12 +612,7 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
         decoration: BoxDecoration(
           color: message.isIncoming ? p.incoming : p.sent,
-          borderRadius: BorderRadiusDirectional.only(
-            topStart: message.isIncoming ? corner : round,
-            topEnd: message.isIncoming ? round : corner,
-            bottomStart: round,
-            bottomEnd: round,
-          ),
+          borderRadius: const BorderRadius.all(round),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

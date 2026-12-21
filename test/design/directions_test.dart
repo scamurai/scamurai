@@ -13,6 +13,7 @@ import 'package:safesms/ui/theme.dart';
 
 import '../../tool/design/directions.dart';
 import '../../tool/design/main.dart';
+import '../../tool/design/samples.dart';
 
 final _shots = Platform.environment['DESIGN_SHOTS'];
 final _fonts = Platform.environment['DESIGN_FONTS'];
@@ -49,6 +50,18 @@ Future<void> _checkScreen(WidgetTester tester, String name) async {
 
   final folder = _shots;
   if (folder == null) return;
+  // Tests draw shadows as solid black unless told otherwise.
+  debugDisableShadows = false;
+  for (final view in RendererBinding.instance.renderViews) {
+    void repaint(RenderObject object) {
+      object
+        ..markNeedsPaint()
+        ..visitChildren(repaint);
+    }
+
+    repaint(view);
+  }
+  await tester.pump();
   await tester.runAsync(() async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const ValueKey('shot')),
@@ -59,6 +72,7 @@ Future<void> _checkScreen(WidgetTester tester, String name) async {
       ..createSync(recursive: true)
       ..writeAsBytesSync(data!.buffer.asUint8List());
   });
+  debugDisableShadows = true;
 }
 
 void main() {
@@ -93,6 +107,10 @@ void main() {
         await tester.tap(find.text(language == 'he' ? 'מיכל' : 'ميسون'));
         await tester.pumpAndSettle();
         await _checkScreen(tester, '${direction.name}-$language-conversation');
+        // Nothing floating covers a message, not even the oldest one.
+        for (final m in designSamples(language).take(4)) {
+          expect(find.text(m.body).hitTestable(), findsOneWidget);
+        }
 
         // Many seniors enlarge the text in the phone's settings.
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
