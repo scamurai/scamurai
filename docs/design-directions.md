@@ -14,7 +14,7 @@ Close to today's app. Every button that does something is yellow, so there is on
 
 ## 2. Floating (chosen)
 
-A plain list on white with a large title, and frosted buttons that float over it. The colours are the blue and grey of a familiar messaging app. Search is at the top left, and "new message" and "send" are on the right. In a conversation, the sender's picture and name float at the top, and the messages scroll under them.
+A plain list on white with a large title, and frosted buttons that float over it. The colours are the blue and grey of a familiar messaging app. Search is at the top left, and "new message" and "send" are on the right. "Send" appears only once something is written (third picture in each language). In a conversation, the sender's picture and name float at the top, and the messages scroll under them.
 
 ![Floating](design/floating.png)
 
