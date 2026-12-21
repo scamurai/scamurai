@@ -103,6 +103,14 @@ void main() {
       ar.pinLocked,
       ar.pinFailed,
       ar.pinContinue,
+      ar.spamFolder,
+      ar.spamFolderFailed,
+      ar.unknownSenders,
+      ar.unknownSendersNote,
+      ar.blockedAsScam,
+      ar.blockedAsScamNote,
+      ar.hiddenCountOf,
+      ar.noHiddenMessages,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });

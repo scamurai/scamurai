@@ -5,12 +5,14 @@ import '../contacts/contacts_repository.dart';
 import '../filter/protection_mode.dart';
 import '../setup/default_sms_role.dart';
 import '../setup/pin_store.dart';
+import '../sms/hidden_messages.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
 import 'mode_screen.dart';
 import 'notification_taps.dart';
 import 'pin_gate.dart';
+import 'spam_folder_screen.dart';
 import 'theme.dart';
 import 'whitelist_scope.dart';
 
@@ -44,6 +46,7 @@ class SafeSmsApp extends StatelessWidget {
     this.whitelist,
     this.modeStore,
     this.pinStore,
+    this.hiddenMessages,
     this.locale,
   });
 
@@ -68,6 +71,9 @@ class SafeSmsApp extends StatelessWidget {
   /// Keeps the PIN; null opens the settings without one (tests).
   final PinStore? pinStore;
 
+  /// What the spam folder shows; null hides its button.
+  final HiddenMessages? hiddenMessages;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -89,7 +95,10 @@ class SafeSmsApp extends StatelessWidget {
         controller: whitelist,
         child: ModeScope(
           store: modeStore,
-          child: PinScope(store: pinStore, child: child!),
+          child: PinScope(
+            store: pinStore,
+            child: HiddenMessagesScope(messages: hiddenMessages, child: child!),
+          ),
         ),
       ),
       home: role == null

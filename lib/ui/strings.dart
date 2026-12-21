@@ -84,6 +84,15 @@ class Strings {
     required this.pinLocked,
     required this.pinFailed,
     required this.pinContinue,
+    // Spam folder.
+    required this.spamFolder,
+    required this.spamFolderFailed,
+    required this.unknownSenders,
+    required this.unknownSendersNote,
+    required this.blockedAsScam,
+    required this.blockedAsScamNote,
+    required this.hiddenCountOf,
+    required this.noHiddenMessages,
   });
 
   /// Hebrew, the default.
@@ -177,6 +186,14 @@ class Strings {
     pinLocked: 'יותר מדי ניסיונות. חכו דקה ונסו שוב.',
     pinFailed: 'משהו השתבש. נסו שוב.',
     pinContinue: 'המשך',
+    spamFolder: 'תיקיית ספאם',
+    spamFolderFailed: 'לא הצלחנו לפתוח את התיקייה. נסו שוב.',
+    unknownSenders: 'שולחים לא מוכרים',
+    unknownSendersNote: 'הודעות ממי שאינו ברשימה שלכם',
+    blockedAsScam: 'נחסמו כהונאה',
+    blockedAsScamNote: 'הודעות שעלולות להיות מסוכנות. נפתח עם קוד.',
+    hiddenCountOf: 'הודעות: {n}',
+    noHiddenMessages: 'אין כאן הודעות',
   );
 
   /// Arabic.
@@ -272,6 +289,14 @@ class Strings {
     pinLocked: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
     pinFailed: 'حدث خطأ. حاول مرة أخرى.',
     pinContinue: 'متابعة',
+    spamFolder: 'مجلد الرسائل المزعجة',
+    spamFolderFailed: 'تعذّر فتح المجلد. حاول مرة أخرى.',
+    unknownSenders: 'مرسلون غير معروفين',
+    unknownSendersNote: 'رسائل ممن ليسوا في قائمتك',
+    blockedAsScam: 'محظورة كاحتيال',
+    blockedAsScamNote: 'رسائل قد تكون خطيرة. تُفتح برمز.',
+    hiddenCountOf: 'الرسائل: {n}',
+    noHiddenMessages: 'لا توجد رسائل هنا',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -501,9 +526,36 @@ class Strings {
   /// Button that sends the typed PIN.
   final String pinContinue;
 
+  /// Title of the spam folder and the button that opens it.
+  final String spamFolder;
+
+  /// Shown when the hidden messages could not be read.
+  final String spamFolderFailed;
+
+  /// Group of messages from senders the user does not know.
+  final String unknownSenders;
+
+  /// Under it: which messages are there.
+  final String unknownSendersNote;
+
+  /// Group of messages blocked as scam; opens with the PIN.
+  final String blockedAsScam;
+
+  /// Under it: which messages are there.
+  final String blockedAsScamNote;
+
+  /// How many messages a group has, with `{n}`; see [hiddenCount].
+  final String hiddenCountOf;
+
+  /// Shown in a group without messages.
+  final String noHiddenMessages;
+
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
       searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
+
+  /// "Messages: [n]".
+  String hiddenCount(int n) => hiddenCountOf.replaceAll('{n}', '$n');
 
   /// "Remove [entry]", for the button beside a trusted entry.
   String removeTrusted(String entry) =>

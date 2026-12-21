@@ -9,6 +9,7 @@ import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
 import 'android_message_repository.dart';
 import 'existing_sms_cleanup.dart';
+import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
 
@@ -57,6 +58,7 @@ Future<void> runSmsBackground() async {
     // Same: receiving SMS comes first; the purge runs again on the next start.
     debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
   }
+  serveHiddenMessages(hiddenStore);
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
