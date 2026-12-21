@@ -2,7 +2,9 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../sms/message_repository.dart';
 import 'format.dart';
+import 'highlight.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -287,6 +289,131 @@ class FloatingPillButton extends StatelessWidget {
   );
 }
 
+/// What a list shows when it has nothing in it: a large grey icon and a
+/// sentence saying why, in the middle of the space.
+class EmptyState extends StatelessWidget {
+  /// Creates the empty state showing [icon] and [message].
+  const EmptyState({super.key, required this.icon, required this.message});
+
+  /// A picture of what is missing; decorative.
+  final IconData icon;
+
+  /// Says that nothing is here, and why.
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(child: Icon(icon, size: 72, color: kQuietTextColor)),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: kBodyTextSize,
+              height: 1.35,
+              color: kQuietTextColor,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// How a [MessageBanner] looks: a problem, or something to know.
+enum BannerTone {
+  /// Something went wrong or was refused: dark red on light red.
+  error,
+
+  /// Something worth knowing: blue on light blue.
+  info,
+}
+
+/// A rounded box with an icon and a sentence, for something the user must
+/// notice: an error, or a short note. A screen reader announces it when it
+/// appears.
+class MessageBanner extends StatelessWidget {
+  /// Creates the banner saying [message].
+  const MessageBanner({
+    super.key,
+    required this.message,
+    this.tone = BannerTone.info,
+  });
+
+  /// What to say.
+  final String message;
+
+  /// Error or information.
+  final BannerTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = tone == BannerTone.error;
+    final color = error ? kErrorColor : kPrimaryColor;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: error ? kErrorBackgroundColor : kInfoBackgroundColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color, width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(error ? Icons.error : Icons.info, color: color, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: kBodyTextSize,
+                  height: 1.35,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A bold heading over a group of list rows, such as search results.
+class SectionHeading extends StatelessWidget {
+  /// Creates the heading saying [text].
+  const SectionHeading(this.text, {super.key});
+
+  /// The heading.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    color: kSectionHeadingColor,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: kMinTextSize,
+          fontWeight: FontWeight.bold,
+          color: kTextColor,
+        ),
+      ),
+    ),
+  );
+}
+
 /// A list row that opens something when tapped. A screen reader hears the
 /// whole row as one button (all its texts together), not text by text.
 class TappableRow extends StatelessWidget {
@@ -357,6 +484,386 @@ class SenderName extends StatelessWidget {
       style: textStyle,
       overflow: TextOverflow.ellipsis,
       textDirection: isPhoneNumber(address) ? TextDirection.ltr : null,
+    );
+  }
+}
+
+/// White that fades out at the bottom, so messages scroll away under the
+/// floating header instead of being cut off.
+class HeaderFade extends StatelessWidget {
+  /// Puts [child] on white that fades out at its bottom.
+  const HeaderFade({super.key, required this.child});
+
+  /// The header.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+        stops: [0, 0.72, 1],
+      ),
+    ),
+    child: child,
+  );
+}
+
+/// One message. Incoming messages sit on the reading-start side (right in
+/// Hebrew), sent messages on the other side, like other messaging apps.
+class MessageBubble extends StatelessWidget {
+  /// Creates a bubble for [message].
+  const MessageBubble({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.hasTail = true,
+    this.highlight,
+    this.isCurrentResult = false,
+  });
+
+  /// The message to show.
+  final Message message;
+
+  /// Sends a [Message.failed] message again; null hides the button.
+  final Future<void> Function(Message message)? onRetry;
+
+  /// Draws the small tail at the bottom corner, on the last message in a
+  /// row from one side.
+  final bool hasTail;
+
+  /// Searched text to mark in yellow wherever it appears; null marks none.
+  final String? highlight;
+
+  /// True for the search result being shown: the bubble gets a thick frame.
+  final bool isCurrentResult;
+
+  @override
+  Widget build(BuildContext context) {
+    final incoming = message.isIncoming;
+    final strings = Strings.of(context);
+    final background = incoming ? kIncomingBubbleColor : kPrimaryColor;
+    final foreground = incoming ? kTextColor : Colors.white;
+    return Align(
+      alignment: incoming
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.85,
+        ),
+        child: Container(
+          margin: EdgeInsets.fromLTRB(16, 3, 16, hasTail ? 12 : 3),
+          child: CustomPaint(
+            painter: _BubblePainter(
+              color: background,
+              tailOnRight: hasTail
+                  ? incoming ==
+                        (Directionality.of(context) == TextDirection.rtl)
+                  : null,
+              frame: isCurrentResult ? kSearchCurrentColor : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Plain text: selectable text opened a copy / share menu on a
+                  // long press, which confused seniors and cost time to build.
+                  // A screen reader hears the text and its time as one item,
+                  // and "me:" before a message the user sent (sighted users
+                  // tell the two sides apart by colour and position).
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _body(
+                          semanticsLabel: incoming
+                              ? null
+                              : '${strings.youPrefix}${message.body}',
+                          style: TextStyle(
+                            fontSize: kBodyTextSize,
+                            height: 1.35,
+                            color: foreground,
+                          ),
+                        ),
+                        Text(
+                          _timeLabel(message.timestamp, strings),
+                          style: TextStyle(
+                            fontSize: kMinTextSize,
+                            color: incoming ? kIncomingTimeColor : foreground,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (message.failed) ...[
+                    const SizedBox(height: 6),
+                    _NotSent(message: message, onRetry: onRetry),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded bubble with an optional small tail at a bottom corner, and an
+/// optional thick frame.
+class _BubblePainter extends CustomPainter {
+  const _BubblePainter({
+    required this.color,
+    required this.tailOnRight,
+    this.frame,
+  });
+
+  final Color color;
+
+  /// Null draws no tail.
+  final bool? tailOnRight;
+
+  /// Colour of the frame round the search result shown; null draws none.
+  final Color? frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(24),
+    );
+    canvas.drawRRect(shape, paint);
+    final frame = this.frame;
+    if (frame != null) {
+      canvas.drawRRect(
+        shape.deflate(2),
+        Paint()
+          ..color = frame
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+    }
+    final onRight = tailOnRight;
+    if (onRight == null) return;
+    if (!onRight) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    final w = size.width, h = size.height;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w, h - 24)
+        ..quadraticBezierTo(w, h - 6, w + 7, h + 1)
+        ..quadraticBezierTo(w - 8, h + 2, w - 18, h - 6)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter old) =>
+      old.color != color ||
+      old.tailOnRight != tailOnRight ||
+      old.frame != frame;
+}
+
+extension on MessageBubble {
+  /// The message text, with every match of [highlight] in black on yellow.
+  Widget _body({String? semanticsLabel, required TextStyle style}) {
+    final marked = highlightSpan(message.body, highlight);
+    if (marked == null) {
+      return Text(message.body, semanticsLabel: semanticsLabel, style: style);
+    }
+    return Text.rich(marked, semanticsLabel: semanticsLabel, style: style);
+  }
+}
+
+/// White box under a sent message that did not go out: "not sent" in dark
+/// red (with an icon, so it does not rely on colour alone) and a large
+/// "send again" button that resends the same message.
+class _NotSent extends StatefulWidget {
+  const _NotSent({required this.message, required this.onRetry});
+
+  final Message message;
+  final Future<void> Function(Message message)? onRetry;
+
+  @override
+  State<_NotSent> createState() => _NotSentState();
+}
+
+class _NotSentState extends State<_NotSent> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    final onRetry = widget.onRetry;
+    if (onRetry == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await onRetry(widget.message);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              Strings.of(context).sendFailed,
+              style: const TextStyle(fontSize: kBodyTextSize),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const red = kErrorColor;
+    final strings = Strings.of(context);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error, color: red, size: 24),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  strings.notSent,
+                  style: const TextStyle(
+                    fontSize: kMinTextSize,
+                    fontWeight: FontWeight.bold,
+                    color: red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (widget.onRetry != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy ? null : _retry,
+              icon: const Icon(Icons.refresh, size: 28),
+              label: Text(strings.tryAgain),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// `HH:mm` for today, otherwise the day followed by `HH:mm`.
+String _timeLabel(DateTime time, Strings strings) {
+  final day = formatMessageTime(time, yesterday: strings.yesterday);
+  final clock = formatClock(time);
+  return day == clock ? clock : '$day $clock';
+}
+
+/// A large text field and send button. Clears itself after a successful send.
+class ReplyBox extends StatefulWidget {
+  /// Creates the reply box; [onSend] gets the trimmed text.
+  const ReplyBox({super.key, required this.onSend});
+
+  /// Sends the text. If it throws, the text stays in the box.
+  final Future<void> Function(String text) onSend;
+
+  @override
+  State<ReplyBox> createState() => _ReplyBoxState();
+}
+
+class _ReplyBoxState extends State<ReplyBox> {
+  final _controller = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await widget.onSend(text);
+      _controller.clear();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              Strings.of(context).sendFailed,
+              style: const TextStyle(fontSize: kBodyTextSize),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(color: kReplyBorderColor),
+        boxShadow: kFloatShadow,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // At the reading start: the right, in Hebrew and Arabic. Only
+          // there when there is something to send.
+          ValueListenableBuilder(
+            valueListenable: _controller,
+            builder: (context, value, _) => value.text.trim().isEmpty
+                // As tall as the button, so the box does not jump.
+                ? const SizedBox(height: 64)
+                : FilledButton.icon(
+                    onPressed: _sending ? null : _send,
+                    icon: const Icon(Icons.arrow_upward, size: 26),
+                    label: Text(strings.send),
+                  ),
+          ),
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.newline,
+              style: const TextStyle(fontSize: kBodyTextSize),
+              decoration: InputDecoration(
+                hintText: strings.replyHint,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

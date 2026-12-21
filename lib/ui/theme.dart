@@ -23,6 +23,25 @@ const Color kTrustedColor = kPrimaryColor;
 /// Light grey background of incoming message bubbles.
 const Color kIncomingBubbleColor = Color(0xFFE8E8ED);
 
+/// The time under an incoming message, on [kIncomingBubbleColor]: 7:1.
+const Color kIncomingTimeColor = Color(0xFF4A4A52);
+
+/// Edge of the reply box: easy to find, 3.5:1 on white.
+const Color kReplyBorderColor = Color(0xFF8A8A93);
+
+/// Errors and "not sent": dark red, 6.4:1 on white. Always shown with an
+/// icon or words, never by colour alone.
+const Color kErrorColor = Color(0xFFB00020);
+
+/// Light red behind an error banner.
+const Color kErrorBackgroundColor = Color(0xFFFDECEE);
+
+/// Light blue behind an information banner.
+const Color kInfoBackgroundColor = Color(0xFFE7EFFC);
+
+/// Behind the headings that split search results into groups.
+const Color kSectionHeadingColor = Color(0xFFE3E8F2);
+
 /// Thin lines between list rows and round the edge of floating glass.
 const Color kHairlineColor = Color(0xFFD5D6DE);
 

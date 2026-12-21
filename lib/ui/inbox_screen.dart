@@ -308,7 +308,10 @@ class _InboxScreenState extends State<InboxScreen> {
       return const LoadingIndicator();
     }
     if (conversations.isEmpty) {
-      return Center(child: Text(strings.inboxEmpty));
+      return EmptyState(
+        icon: Icons.forum_outlined,
+        message: strings.inboxEmpty,
+      );
     }
     return ListView.builder(
       // Room to scroll the last row clear of the floating button.
@@ -332,7 +335,7 @@ extension on _InboxScreenState {
     final results = <Widget>[];
     if (query.isNotEmpty) {
       if (conversations.isNotEmpty) {
-        results.add(_SectionHeading(strings.searchConversations));
+        results.add(SectionHeading(strings.searchConversations));
         for (final c in conversations) {
           results.add(_ConversationTile(latest: c, onTap: () => _open(c)));
         }
@@ -342,7 +345,7 @@ extension on _InboxScreenState {
           const Padding(padding: EdgeInsets.all(24), child: LoadingIndicator()),
         );
       } else if (hits.isNotEmpty) {
-        results.add(_SectionHeading(strings.searchMessages));
+        results.add(SectionHeading(strings.searchMessages));
         for (final m in hits) {
           results
             ..add(
@@ -356,13 +359,9 @@ extension on _InboxScreenState {
         }
       } else if (conversations.isEmpty) {
         results.add(
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              strings.searchNothingFound,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: kBodyTextSize),
-            ),
+          EmptyState(
+            icon: Icons.search_off,
+            message: strings.searchNothingFound,
           ),
         );
       }
@@ -404,33 +403,6 @@ String _localDigits(String text) {
   if (digits.startsWith('972')) digits = digits.substring(3);
   if (digits.length > 1 && digits.startsWith('0')) digits = digits.substring(1);
   return digits;
-}
-
-/// A bold heading over a group of search results.
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFE3E8F2),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Semantics(
-        header: true,
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: kMinTextSize,
-            fontWeight: FontWeight.bold,
-            color: kTextColor,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// One message found by the search: who it is with, when, and the text
