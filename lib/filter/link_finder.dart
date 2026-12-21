@@ -57,8 +57,7 @@ bool hasUnreadableLink(String text) {
     final address = word.replaceFirst(_attachedPrefix, '');
     if (_notAscii.hasMatch(address)) return true;
     // [findLinks] does not see an address after "ב-".
-    return address != word &&
-        !findLinkHosts(address).every(readable.contains);
+    return address != word && !findLinkHosts(address).every(readable.contains);
   });
 }
 
