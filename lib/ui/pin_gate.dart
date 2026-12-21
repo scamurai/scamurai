@@ -133,62 +133,68 @@ class _PinGateState extends State<PinGate> {
       appBar: AppBar(title: Text(widget.title)),
       body: _step == _Step.loading
           ? const LoadingIndicator()
-          : ListView(
+          : SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              children: [
-                Text(
-                  switch (_step) {
-                    _Step.choose => strings.pinChoose,
-                    _Step.repeat => strings.pinRepeat,
-                    _ => strings.pinEnter,
-                  },
-                  style: text.headlineMedium,
-                  textAlign: TextAlign.center,
-                ),
-                if (_step == _Step.choose) ...[
-                  const SizedBox(height: 16),
-                  Text(strings.pinChooseNote, textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _text,
-                  focusNode: _focus,
-                  autofocus: true,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(PinStore.length),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    switch (_step) {
+                      _Step.choose => strings.pinChoose,
+                      _Step.repeat => strings.pinRepeat,
+                      _ => strings.pinEnter,
+                    },
+                    style: text.headlineMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_step == _Step.choose) ...[
+                    const SizedBox(height: 16),
+                    Text(strings.pinChooseNote, textAlign: TextAlign.center),
                   ],
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.center,
-                  style: text.headlineLarge,
-                  decoration: InputDecoration(labelText: strings.pinField),
-                  // Keeps the keyboard open for the next step.
-                  onEditingComplete: () {},
-                  onSubmitted: (_) => _submit(),
-                ),
-                if (_error case final error?) ...[
-                  const SizedBox(height: 12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      error,
-                      style: text.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
+                  const SizedBox(height: 24),
+                  // The key keeps the field, and its open keyboard, when the
+                  // texts above it change with the step.
+                  TextField(
+                    key: const ValueKey('pin'),
+                    controller: _text,
+                    focusNode: _focus,
+                    autofocus: true,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(PinStore.length),
+                    ],
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: text.headlineLarge,
+                    decoration: InputDecoration(labelText: strings.pinField),
+                    // Keeps the keyboard open for the next step.
+                    onEditingComplete: () {},
+                    onSubmitted: (_) => _submit(),
+                  ),
+                  if (_error case final error?) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error,
+                        style: text.bodyLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: Text(strings.pinContinue),
                   ),
                 ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: Text(strings.pinContinue),
-                ),
-              ],
+              ),
             ),
     );
   }

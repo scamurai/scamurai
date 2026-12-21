@@ -86,6 +86,20 @@ void main() {
     expect(find.text(he.trustedList), findsOneWidget);
   });
 
+  testWidgets('the keyboard keeps working from step to step', (tester) async {
+    await openSettings(tester);
+    // Straight into the open keyboard: enterText would focus the field again
+    // and hide a keyboard that lost it.
+    for (final pin in ['1234', '9999', '1234', '1234']) {
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      tester.testTextInput.enterText(pin);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+    expect(store.pin, '1234');
+    expect(find.text(he.trustedList), findsOneWidget);
+  });
+
   testWidgets('only the right PIN opens the settings, every time', (
     tester,
   ) async {
