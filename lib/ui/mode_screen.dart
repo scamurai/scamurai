@@ -32,12 +32,14 @@ class ModeScreen extends StatefulWidget {
 
 class _ModeScreenState extends State<ModeScreen> {
   bool _saving = false;
-  bool _failed = false;
+
+  /// The choice that could not be saved, to say so under its button.
+  ProtectionMode? _failed;
 
   Future<void> _choose(ProtectionMode mode) async {
     setState(() {
       _saving = true;
-      _failed = false;
+      _failed = null;
     });
     try {
       await widget.store.write(mode);
@@ -46,7 +48,7 @@ class _ModeScreenState extends State<ModeScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _failed = true;
+          _failed = mode;
         });
       }
       return;
@@ -74,25 +76,14 @@ class _ModeScreenState extends State<ModeScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
-            if (_failed) ...[
-              const SizedBox(height: 16),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  strings.modeSaveFailed,
-                  style: text.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
             const SizedBox(height: 24),
             _choice(ProtectionMode.strict, strings.modeStrict),
+            if (_failed == ProtectionMode.strict) _failure(strings),
             const SizedBox(height: 12),
             Text(strings.modeStrictNote),
             const SizedBox(height: 32),
             _choice(ProtectionMode.filter, strings.modeFilter),
+            if (_failed == ProtectionMode.filter) _failure(strings),
             const SizedBox(height: 12),
             Text(strings.modeFilterNote),
             const SizedBox(height: 12),
@@ -102,6 +93,21 @@ class _ModeScreenState extends State<ModeScreen> {
               Text(strings.modeChangeLater, textAlign: TextAlign.center),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _failure(Strings strings) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          strings.modeSaveFailed,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).colorScheme.error,
+          ),
         ),
       ),
     );
