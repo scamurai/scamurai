@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/format.dart';
@@ -15,11 +17,11 @@ const _float = [
   BoxShadow(color: Color(0x141B2440), blurRadius: 3, offset: Offset(0, 1)),
 ];
 
-/// The inbox of [Direction.cards]: a large title, floating white cards, and
-/// round buttons floating at the bottom, within reach of the thumb.
-class CardsInbox extends StatelessWidget {
+/// The inbox of [Direction.floating]: a large title over a plain list, and
+/// glass buttons floating at the bottom, within reach of the thumb.
+class FloatingInbox extends StatelessWidget {
   /// Creates the inbox showing [rows], the newest message of each sender.
-  const CardsInbox({super.key, required this.rows, required this.onOpen});
+  const FloatingInbox({super.key, required this.rows, required this.onOpen});
 
   /// The newest message of each conversation, newest first.
   final List<Message> rows;
@@ -37,10 +39,10 @@ class CardsInbox extends StatelessWidget {
         child: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 124),
+              padding: const EdgeInsets.only(bottom: 124),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 18, 8, 14),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
                   child: Semantics(
                     header: true,
                     child: Text(
@@ -49,7 +51,7 @@ class CardsInbox extends StatelessWidget {
                     ),
                   ),
                 ),
-                for (final m in rows) _Card(m, () => onOpen(m)),
+                for (final m in rows) _Row(m, () => onOpen(m)),
               ],
             ),
             Align(
@@ -63,23 +65,21 @@ class CardsInbox extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
                     child: Row(
                       children: [
-                        _RoundButton(
-                          icon: Icons.search,
-                          label: strings.searchAll,
-                          size: 68,
-                          onTap: () {},
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
+                          child: _SearchPill(
+                            label: strings.searchAll,
+                            onTap: () {},
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(34),
+                              borderRadius: BorderRadius.circular(32),
                               boxShadow: _float,
                             ),
                             child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(64, 68),
-                              ),
                               onPressed: () {},
                               icon: const Icon(Icons.edit_outlined, size: 28),
                               label: Text(strings.newMessage),
@@ -122,26 +122,51 @@ class _Fade extends StatelessWidget {
   );
 }
 
+/// Frosted glass: what scrolls behind it shows through, blurred.
+class _Glass extends StatelessWidget {
+  const _Glass({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: shape, boxShadow: _float),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              // Mostly white, so text on the glass keeps its contrast.
+              color: Colors.white.withValues(alpha: 0.86),
+              borderRadius: shape,
+              border: Border.all(color: const Color(0xFFD5D6DE)),
+            ),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.size = 60,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final double size;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      shape: BoxShape.circle,
-      boxShadow: _float,
-    ),
+  Widget build(BuildContext context) => _Glass(
+    radius: 30,
     child: IconButton(
       icon: Icon(
         icon,
@@ -149,8 +174,42 @@ class _RoundButton extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurface,
       ),
       tooltip: label,
-      constraints: BoxConstraints.tightFor(width: size, height: size),
+      constraints: const BoxConstraints.tightFor(width: 60, height: 60),
       onPressed: onTap,
+    ),
+  );
+}
+
+/// The search button: an icon and the word, on glass.
+class _SearchPill extends StatelessWidget {
+  const _SearchPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Glass(
+    radius: 32,
+    child: TappableRow(
+      onTap: onTap,
+      child: SizedBox(
+        height: 64,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.search, size: 30),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -222,8 +281,10 @@ class _Known extends StatelessWidget {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card(this.message, this.onTap);
+/// One conversation in the list. The line under it starts at the text, so
+/// the pictures stand in a clean column.
+class _Row extends StatelessWidget {
+  const _Row(this.message, this.onTap);
 
   final Message message;
   final VoidCallback onTap;
@@ -232,75 +293,79 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final text = Theme.of(context).textTheme;
-    const radius = BorderRadius.all(Radius.circular(26));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: const BoxDecoration(borderRadius: radius, boxShadow: _float),
-      child: Material(
-        color: Colors.white,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: TappableRow(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Avatar(message.contactName),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: SenderName(
-                                address: message.address,
-                                contactName: message.contactName,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            formatMessageTime(
-                              message.timestamp,
-                              yesterday: strings.yesterday,
-                            ),
-                            style: text.bodySmall?.copyWith(color: _quiet),
-                          ),
-                        ],
-                      ),
-                      if (message.contactName != null) const _Known(),
-                      const SizedBox(height: 2),
-                      Text(
-                        message.isIncoming
-                            ? message.body
-                            : '${strings.youPrefix}${message.body}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return TappableRow(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _Avatar(message.contactName),
             ),
-          ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 12, 14),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Color(0xFFD5D6DE))),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SenderName(
+                              address: message.address,
+                              contactName: message.contactName,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          formatMessageTime(
+                            message.timestamp,
+                            yesterday: strings.yesterday,
+                          ),
+                          style: text.bodySmall?.copyWith(color: _quiet),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 28,
+                          color: Color(0xFF8A8A93),
+                        ),
+                      ],
+                    ),
+                    if (message.contactName != null) const _Known(),
+                    const SizedBox(height: 2),
+                    Text(
+                      message.isIncoming
+                          ? message.body
+                          : '${strings.youPrefix}${message.body}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: _quiet),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// The conversation of [Direction.cards]: messages run under a floating
+/// The conversation of [Direction.floating]: messages run under a floating
 /// header and above a floating reply box.
-class CardsConversation extends StatelessWidget {
+class FloatingConversation extends StatelessWidget {
   /// Creates the conversation showing [messages], oldest first.
-  const CardsConversation({
+  const FloatingConversation({
     super.key,
     required this.messages,
     required this.reply,
@@ -382,22 +447,19 @@ class _Header extends StatelessWidget {
               // The name's card overlaps the picture, as one badge.
               Transform.translate(
                 offset: const Offset(0, -10),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: _float,
-                  ),
-                  child: Column(
-                    children: [
-                      SenderName(
-                        address: message.address,
-                        contactName: message.contactName,
-                      ),
-                      if (message.contactName != null) const _Known(),
-                    ],
+                child: _Glass(
+                  radius: 24,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
+                    child: Column(
+                      children: [
+                        SenderName(
+                          address: message.address,
+                          contactName: message.contactName,
+                        ),
+                        if (message.contactName != null) const _Known(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -422,7 +484,7 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Direction.cards.palette;
+    final p = Direction.floating.palette;
     final text = Theme.of(context).textTheme;
     final incoming = message.isIncoming;
     final rtl = Directionality.of(context) == TextDirection.rtl;

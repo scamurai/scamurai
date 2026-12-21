@@ -4,7 +4,7 @@ import 'package:safesms/ui/format.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/widgets.dart';
 
-import 'cards.dart';
+import 'floating.dart';
 
 /// Colours of one design direction.
 class Palette {
@@ -60,10 +60,11 @@ enum Direction {
     ),
   ),
 
-  /// White cards and round buttons that float, in a messaging app's blue.
-  cards(
+  /// A plain list with glass buttons floating over it, in a messaging app's
+  /// blue and grey.
+  floating(
     Palette(
-      page: Color(0xFFF1F2F7),
+      page: Colors.white,
       ink: Color(0xFF101014),
       brand: Color(0xFF0A5BD8),
       action: Color(0xFF0A5BD8),
@@ -137,7 +138,7 @@ enum Direction {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(switch (this) {
               Direction.sunflower => 32,
-              Direction.cards => 34,
+              Direction.floating => 34,
               Direction.letters => 6,
             }),
           ),
@@ -204,8 +205,8 @@ class DesignInbox extends StatelessWidget {
         ),
       ),
     );
-    if (direction == Direction.cards) {
-      return CardsInbox(rows: rows, onOpen: open);
+    if (direction == Direction.floating) {
+      return FloatingInbox(rows: rows, onOpen: open);
     }
     final newMessage = FilledButton.icon(
       onPressed: () {},
@@ -503,8 +504,8 @@ class _DesignConversationState extends State<DesignConversation> {
   @override
   Widget build(BuildContext context) {
     final direction = widget.direction;
-    if (direction == Direction.cards) {
-      return CardsConversation(
+    if (direction == Direction.floating) {
+      return FloatingConversation(
         messages: _messages,
         reply: _reply,
         onSend: _send,
