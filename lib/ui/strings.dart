@@ -440,6 +440,7 @@ class Strings {
 
   /// Button that agrees to remove the entry.
   final String removeConfirm;
+
   /// Settings row and title of the screen that changes the mode.
   final String modeSetting;
 
