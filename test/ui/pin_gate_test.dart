@@ -99,7 +99,7 @@ void main() {
     await type(tester, '1234');
     expect(find.text(he.trustedList), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(he.settings));
     await tester.pumpAndSettle();
