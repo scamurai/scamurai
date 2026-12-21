@@ -70,7 +70,6 @@ class WhitelistScope extends InheritedNotifier<WhitelistController> {
 
   /// The controller, or null when the app runs without one (sample data).
   /// The calling widget rebuilds when the list changes.
-  static WhitelistController? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<WhitelistScope>()
-      ?.notifier;
+  static WhitelistController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WhitelistScope>()?.notifier;
 }
