@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/theme.dart';
 
 import '../../tool/design/directions.dart';
@@ -119,7 +120,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         await tester.enterText(find.byType(TextField), 'בסדר');
-        await tester.tap(find.byIcon(Icons.send));
+        await tester.tap(find.text(Strings.forLanguage(language).send));
         await tester.pumpAndSettle();
         expect(find.text('בסדר'), findsOneWidget);
         expect(tester.takeException(), isNull);

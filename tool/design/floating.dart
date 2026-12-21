@@ -17,8 +17,9 @@ const _float = [
   BoxShadow(color: Color(0x141B2440), blurRadius: 3, offset: Offset(0, 1)),
 ];
 
-/// The inbox of [Direction.floating]: a large title over a plain list, and
-/// glass buttons floating at the bottom, within reach of the thumb.
+/// The inbox of [Direction.floating]: the title with search across from it,
+/// a plain list, and "new message" floating over the list at the bottom,
+/// under the title.
 class FloatingInbox extends StatelessWidget {
   /// Creates the inbox showing [rows], the newest message of each sender.
   const FloatingInbox({super.key, required this.rows, required this.onOpen});
@@ -32,90 +33,69 @@ class FloatingInbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    final page = Theme.of(context).scaffoldBackgroundColor;
     return Scaffold(
       body: SafeArea(
-        bottom: false,
-        child: Stack(
+        child: Column(
           children: [
-            ListView(
-              padding: const EdgeInsets.only(bottom: 124),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      strings.inboxTitle,
-                      style: Theme.of(context).textTheme.headlineMedium,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        strings.inboxTitle,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
                     ),
                   ),
-                ),
-                for (final m in rows) _Row(m, () => onOpen(m)),
-              ],
+                  const SizedBox(width: 12),
+                  _SearchPill(label: strings.searchAll, onTap: () {}),
+                ],
+              ),
             ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: _Fade(
-                color: page,
-                toTop: true,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _SearchPill(
-                            label: strings.searchAll,
-                            onTap: () {},
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 2,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(32),
-                              boxShadow: _float,
-                            ),
-                            child: FilledButton.icon(
-                              onPressed: () {},
-                              icon: const Icon(Icons.edit_outlined, size: 28),
-                              label: Text(strings.newMessage),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            Expanded(
+              child: ListView(
+                // Room to scroll the last row clear of the button.
+                padding: const EdgeInsets.only(bottom: 100),
+                children: [for (final m in rows) _Row(m, () => onOpen(m))],
               ),
             ),
           ],
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      floatingActionButton: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(34),
+          boxShadow: _float,
+        ),
+        child: FilledButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.edit_outlined, size: 28),
+          label: Text(strings.newMessage),
         ),
       ),
     );
   }
 }
 
-/// A background that fades out, so messages scroll away under the floating
-/// buttons instead of being cut off.
+/// White that fades out at the bottom, so messages scroll away under the
+/// floating header instead of being cut off.
 class _Fade extends StatelessWidget {
-  const _Fade({required this.color, required this.toTop, required this.child});
+  const _Fade({required this.child});
 
-  final Color color;
-  final bool toTop;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+    decoration: const BoxDecoration(
       gradient: LinearGradient(
-        begin: toTop ? Alignment.bottomCenter : Alignment.topCenter,
-        end: toTop ? Alignment.topCenter : Alignment.bottomCenter,
-        colors: [color, color, color.withValues(alpha: 0)],
-        stops: const [0, 0.72, 1],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+        stops: [0, 0.72, 1],
       ),
     ),
     child: child,
@@ -192,10 +172,11 @@ class _SearchPill extends StatelessWidget {
     radius: 32,
     child: TappableRow(
       onTap: onTap,
-      child: SizedBox(
-        height: 64,
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.search, size: 30),
             const SizedBox(width: 6),
@@ -307,7 +288,7 @@ class _Row extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 12, 14),
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 16, 14),
                 decoration: const BoxDecoration(
                   border: Border(bottom: BorderSide(color: Color(0xFFD5D6DE))),
                 ),
@@ -332,11 +313,6 @@ class _Row extends StatelessWidget {
                             yesterday: strings.yesterday,
                           ),
                           style: text.bodySmall?.copyWith(color: _quiet),
-                        ),
-                        const Icon(
-                          Icons.chevron_right,
-                          size: 28,
-                          color: Color(0xFF8A8A93),
                         ),
                       ],
                     ),
@@ -407,11 +383,7 @@ class FloatingConversation extends StatelessWidget {
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: _Fade(
-                    color: Colors.white,
-                    toTop: false,
-                    child: _Header(messages.first),
-                  ),
+                  child: _Fade(child: _Header(messages.first)),
                 ),
               ],
             ),
@@ -588,6 +560,12 @@ class _ReplyBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          // At the reading start: the right, in Hebrew and Arabic.
+          FilledButton.icon(
+            onPressed: onSend,
+            icon: const Icon(Icons.arrow_upward, size: 26),
+            label: Text(strings.send),
+          ),
           Expanded(
             child: TextField(
               controller: controller,
@@ -601,11 +579,6 @@ class _ReplyBox extends StatelessWidget {
                 focusedBorder: InputBorder.none,
               ),
             ),
-          ),
-          FilledButton.icon(
-            onPressed: onSend,
-            icon: const Icon(Icons.send, size: 26),
-            label: Text(strings.send),
           ),
         ],
       ),
