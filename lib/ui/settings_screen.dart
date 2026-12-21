@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../filter/protection_mode.dart';
 import 'mode_screen.dart';
+import 'pin_gate.dart';
 import 'strings.dart';
 import 'trusted_list_screen.dart';
 import 'widgets.dart';
 
-/// The app's settings: one large row for each.
+/// The app's settings: one large row for each. They open with the PIN.
 class SettingsScreen extends StatelessWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
@@ -15,7 +16,8 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final modeStore = ModeScope.maybeOf(context);
-    return Scaffold(
+    final pinStore = PinScope.maybeOf(context);
+    final settings = Scaffold(
       appBar: AppBar(title: Text(strings.settings)),
       body: ListView(
         children: [
@@ -40,6 +42,8 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+    if (pinStore == null) return settings;
+    return PinGate(store: pinStore, title: strings.settings, child: settings);
   }
 
   Future<void> _changeMode(

@@ -90,6 +90,17 @@ void main() {
       ar.modeFilterNumbers,
       ar.modeChangeLater,
       ar.modeSaveFailed,
+      ar.pinField,
+      ar.pinChoose,
+      ar.pinChooseNote,
+      ar.pinRepeat,
+      ar.pinMismatch,
+      ar.pinEnter,
+      ar.pinTooShort,
+      ar.pinWrong,
+      ar.pinLocked,
+      ar.pinFailed,
+      ar.pinContinue,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });

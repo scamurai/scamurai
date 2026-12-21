@@ -70,6 +70,18 @@ class Strings {
     required this.modeFilterNumbers,
     required this.modeChangeLater,
     required this.modeSaveFailed,
+    // PIN.
+    required this.pinField,
+    required this.pinChoose,
+    required this.pinChooseNote,
+    required this.pinRepeat,
+    required this.pinMismatch,
+    required this.pinEnter,
+    required this.pinTooShort,
+    required this.pinWrong,
+    required this.pinLocked,
+    required this.pinFailed,
+    required this.pinContinue,
   });
 
   /// Hebrew, the default.
@@ -147,6 +159,20 @@ class Strings {
         'טובות.',
     modeChangeLater: 'אפשר לשנות את הבחירה אחר כך בהגדרות.',
     modeSaveFailed: 'השמירה נכשלה. נסו שוב.',
+    // PIN.
+    pinField: 'קוד סודי',
+    pinChoose: 'בחרו קוד של 4 ספרות',
+    pinChooseNote:
+        'הקוד שומר על ההגדרות ועל ההודעות החסומות. רשמו אותו במקום בטוח, '
+        'כי אי אפשר לשחזר אותו.',
+    pinRepeat: 'הקלידו את הקוד שוב',
+    pinMismatch: 'הקודים לא זהים. בחרו קוד מחדש.',
+    pinEnter: 'הקלידו את הקוד הסודי',
+    pinTooShort: 'צריך להקליד 4 ספרות',
+    pinWrong: 'הקוד שגוי. נסו שוב.',
+    pinLocked: 'יותר מדי ניסיונות. חכו דקה ונסו שוב.',
+    pinFailed: 'משהו השתבש. נסו שוב.',
+    pinContinue: 'המשך',
   );
 
   /// Arabic.
@@ -213,17 +239,33 @@ class Strings {
     modeSetting: 'طريقة الحماية',
     modeQuestion: 'ممن تريد استقبال الرسائل؟',
     modeStrict: 'فقط من أشخاص أعرفهم',
-    modeStrictNote: 'رسائل الآخرين ستُحفظ في مجلد الرسائل المزعجة، بدون إشعار.',
+    modeStrictNote:
+        'رسائل الآخرين ستُحفظ في مجلد الرسائل غير المرغوب فيها، بدون إشعار.',
     modeFilter: 'أخفِ الرسائل المشبوهة',
     modeFilterNote:
         'ستستقبل الرسائل من الجميع، ونحن نخفي الرسائل المشبوهة. التصفية '
-        'ليست دقيقة 100%. الرسائل التي تخفيها تبقى في مجلد الرسائل المزعجة.',
+        'ليست دقيقة 100%. الرسائل التي تخفيها تبقى في مجلد الرسائل غير '
+        'المرغوب فيها.',
     modeFilterNumbers:
         'في مجموعة رسائل للاختبار، حجبت التصفية 22 من 23 رسالة احتيال، ولم '
         'تحجب أيًا من الرسائل العادية الـ21. في الاستخدام الحقيقي قد تكون '
         'النتائج أقل جودة.',
     modeChangeLater: 'يمكنك تغيير اختيارك لاحقًا من الإعدادات.',
     modeSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
+    // PIN.
+    pinField: 'الرمز السري',
+    pinChoose: 'اختر رمزًا من 4 أرقام',
+    pinChooseNote:
+        'يحمي الرمز الإعدادات والرسائل المحظورة. اكتبه في مكان آمن، لأنه '
+        'لا يمكن استعادته.',
+    pinRepeat: 'أدخل الرمز مرة أخرى',
+    pinMismatch: 'الرمزان غير متطابقين. اختر رمزًا من جديد.',
+    pinEnter: 'أدخل الرمز السري',
+    pinTooShort: 'يجب إدخال 4 أرقام',
+    pinWrong: 'الرمز غير صحيح. حاول مرة أخرى.',
+    pinLocked: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+    pinFailed: 'حدث خطأ. حاول مرة أخرى.',
+    pinContinue: 'متابعة',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -413,6 +455,39 @@ class Strings {
 
   /// Shown when the choice could not be saved.
   final String modeSaveFailed;
+
+  /// Label of the PIN field.
+  final String pinField;
+
+  /// Title when the user chooses a PIN.
+  final String pinChoose;
+
+  /// Under it: what the PIN is for, and that it cannot be recovered.
+  final String pinChooseNote;
+
+  /// Title when the user types the new PIN again.
+  final String pinRepeat;
+
+  /// Shown when the two PINs differ.
+  final String pinMismatch;
+
+  /// Title when the PIN is asked for.
+  final String pinEnter;
+
+  /// Shown when fewer than 4 digits were typed.
+  final String pinTooShort;
+
+  /// Shown after a wrong PIN.
+  final String pinWrong;
+
+  /// Shown after too many wrong PINs.
+  final String pinLocked;
+
+  /// Shown when the phone could not read or save the PIN.
+  final String pinFailed;
+
+  /// Button that sends the typed PIN.
+  final String pinContinue;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
