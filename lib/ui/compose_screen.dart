@@ -114,7 +114,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Widget _resultList(Strings strings) {
     final number = _typedNumber();
     if (_results.isEmpty && number == null && _query.text.trim().isNotEmpty) {
-      return Center(child: Text(strings.noContactsFound));
+      return EmptyState(
+        icon: Icons.person_search,
+        message: strings.noContactsFound,
+      );
     }
     final extra = number == null ? 0 : 1;
     return ListView.separated(
@@ -210,21 +213,9 @@ class _ContactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = contact.name.isEmpty ? '?' : contact.name.characters.first;
     return Row(
       children: [
-        // Decorative: the name next to it already says who it is.
-        ExcludeSemantics(
-          child: CircleAvatar(
-            radius: 26,
-            backgroundColor: kPrimaryColor,
-            foregroundColor: Colors.white,
-            child: Text(
-              initial,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
+        ContactAvatar(contactName: contact.name, size: 52),
         const SizedBox(width: 14),
         Expanded(
           child: Column(

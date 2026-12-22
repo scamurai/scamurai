@@ -4,6 +4,7 @@ import '../setup/default_sms_role.dart';
 import 'about_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// First-run screen: one sentence of explanation and one big button that
 /// makes SafeSMS the default SMS app. `HomeGate` finishes the setup.
@@ -91,14 +92,7 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
         if (_refused) ...[
           const SizedBox(height: 16),
-          Text(
-            strings.setupRefused,
-            style: text.bodyLarge?.copyWith(
-              color: const Color(0xFFB00020),
-              fontWeight: FontWeight.bold,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          MessageBanner(message: strings.setupRefused, tone: BannerTone.error),
         ],
         const Spacer(),
         SizedBox(
