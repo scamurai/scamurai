@@ -5,10 +5,12 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reads and writes the phone's SMS store (the Telephony content provider).
@@ -20,7 +22,18 @@ import android.telephony.SmsManager
  */
 class SmsStore(private val context: Context) {
     private val resolver get() = context.contentResolver
-    private val contactCache = HashMap<String, String?>()
+
+    /**
+     * Contact name per address; [NO_CONTACT] for an address that is not a
+     * saved contact, so unknown senders are not looked up again on every
+     * inbox load. Emptied as soon as a contact is added, edited or deleted
+     * ([ContactChanges]), and every [CONTACT_CACHE_MS] as a backup in case a
+     * change was missed. Read from more than one thread.
+     */
+    private val contactCache = ConcurrentHashMap<String, String>()
+    @Volatile private var contactCacheStarted = 0L
+    @Volatile private var contactCacheVersion = -1L
+    @Volatile private var phoneBook: PhoneBook? = null
 
     /** Latest message of every conversation, newest first. */
     fun conversations(): List<Map<String, Any?>> {
@@ -71,6 +84,44 @@ class SmsStore(private val context: Context) {
             while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
         result.reverse()
+        return result
+    }
+
+    /**
+     * Up to [limit] messages whose text contains [text], newest first: from
+     * every conversation, or only from the one with [address] when given.
+     * SQLite's LIKE ignores case for English letters; Hebrew and Arabic
+     * have none.
+     */
+    fun search(text: String, address: String? = null, limit: Int = 100): List<Map<String, Any?>> {
+        val needle = text.trim()
+        if (needle.isEmpty()) return emptyList()
+        val escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val where = StringBuilder("${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'")
+        val argList = arrayListOf("%$escaped%")
+        if (address != null) {
+            val thread = threadIdFor(address)
+            if (thread != null) {
+                where.append(" AND ${Telephony.Sms.THREAD_ID} = ?")
+                argList.add(thread.toString())
+            } else {
+                where.append(" AND ${Telephony.Sms.ADDRESS} = ?")
+                argList.add(address)
+            }
+        }
+        val args = argList.toTypedArray()
+        val selection = where.toString()
+        val max = limit.coerceIn(1, 500)
+        val order = "${Telephony.Sms.DATE} DESC"
+        val cursor = try {
+            query(Telephony.Sms.CONTENT_URI, selection, args, "$order LIMIT $max")
+        } catch (e: IllegalArgumentException) {
+            query(Telephony.Sms.CONTENT_URI, selection, args, order)
+        }
+        val result = ArrayList<Map<String, Any?>>()
+        cursor?.use { c ->
+            while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        }
         return result
     }
 
@@ -192,26 +243,97 @@ class SmsStore(private val context: Context) {
         return message(uri, address, body, timestamp, incoming = true)
     }
 
+    /**
+     * Every received message, newest first, for the setup cleanup. Not
+     * capped like [conversations]: a scam must not survive by being old.
+     */
+    fun inbox(): List<Map<String, Any?>> {
+        val result = ArrayList<Map<String, Any?>>()
+        query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
+            while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    /**
+     * Removes the stored message with [id] and returns how many rows went
+     * (0 if it was already gone). Default SMS app only.
+     */
+    fun delete(id: String): Int =
+        resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
+
     /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
-    fun contactName(address: String): String? = contactCache.getOrPut(address) {
+    fun contactName(address: String): String? {
+        val now = SystemClock.elapsedRealtime()
+        // Watch first and read the version before the contacts: a change that
+        // lands while they are being read then empties the cache again on
+        // the next call. A saved contact must be trusted from its first
+        // message, not up to 2 minutes later.
+        ContactChanges.watch(context)
+        val version = ContactChanges.version
+        if (version != contactCacheVersion || now - contactCacheStarted > CONTACT_CACHE_MS) {
+            contactCache.clear()
+            phoneBook = null
+            contactCacheStarted = now
+            contactCacheVersion = version
+        }
+        val name = contactCache[address] ?: run {
+            val book = phoneBook ?: loadPhoneBook()?.also { phoneBook = it }
+                ?: return null // No contacts permission yet: ask again next time.
+            (book.nameFor(address) ?: NO_CONTACT).also { contactCache[address] = it }
+        }
+        return if (name === NO_CONTACT) null else name
+    }
+
+    /**
+     * Every saved phone number with its contact's name, read in one query.
+     * Asking the contacts provider about each sender took about 6 ms per
+     * sender, seconds for a full inbox. Null without READ_CONTACTS.
+     */
+    private fun loadPhoneBook(): PhoneBook? =
         try {
-            val uri = Uri.withAppendedPath(
-                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-                Uri.encode(address),
-            )
+            val bySuffix = HashMap<String, MutableList<Pair<String, String>>>()
             resolver.query(
-                uri,
-                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ),
                 null,
                 null,
                 null,
-            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val number = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
+                }
+            }
+            PhoneBook(bySuffix)
         } catch (e: SecurityException) {
             null
         } catch (e: IllegalArgumentException) {
             null
         }
+
+    /** Saved numbers grouped by [suffixOf], each with its contact's name. */
+    private inner class PhoneBook(private val bySuffix: Map<String, List<Pair<String, String>>>) {
+        /**
+         * Name of the contact whose number is [address], also when written
+         * another way (+972 54… vs 054…). Sender names with letters ("Bank")
+         * are never a contact's number.
+         */
+        fun nameFor(address: String): String? {
+            if (address.any { it.isLetter() }) return null
+            return bySuffix[suffixOf(address)]
+                ?.firstOrNull { (number, _) -> PhoneNumberUtils.compare(context, address, number) }
+                ?.second
+        }
     }
+
+    /** The last [SUFFIX_DIGITS] digits of [number] (all of them if fewer). */
+    private fun suffixOf(number: String): String =
+        number.filter { it.isDigit() }.takeLast(SUFFIX_DIGITS)
 
     /**
      * The conversation with [address]. Tries the exact address first, then
@@ -221,15 +343,20 @@ class SmsStore(private val context: Context) {
     private fun threadIdFor(address: String): Long? =
         exactThreadIdFor(address) ?: matchingThreadIdFor(address)
 
-    private fun exactThreadIdFor(address: String): Long? =
-        query(
-            Telephony.Sms.CONTENT_URI,
-            "${Telephony.Sms.ADDRESS} = ?",
-            arrayOf(address),
-            "${Telephony.Sms.DATE} DESC",
-        )?.use { c ->
-            if (c.moveToFirst()) c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)) else null
+    private fun exactThreadIdFor(address: String): Long? {
+        // Only the newest row's thread id is needed, not every message.
+        val columns = arrayOf(Telephony.Sms.THREAD_ID)
+        val where = "${Telephony.Sms.ADDRESS} = ?"
+        val args = arrayOf(address)
+        val order = "${Telephony.Sms.DATE} DESC"
+        val cursor = try {
+            resolver.query(Telephony.Sms.CONTENT_URI, columns, where, args, "$order LIMIT 1")
+        } catch (e: IllegalArgumentException) {
+            // Some phone makers' SMS stores refuse LIMIT.
+            resolver.query(Telephony.Sms.CONTENT_URI, columns, where, args, order)
         }
+        return cursor?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    }
 
     private fun matchingThreadIdFor(address: String): Long? {
         if (!address.any { it.isDigit() } || address.any { it.isLetter() }) return null
@@ -288,6 +415,18 @@ class SmsStore(private val context: Context) {
     private companion object {
         /** Upper bound on rows scanned for the inbox, to keep it fast. */
         const val MAX_ROWS = 5000
+
+        /**
+         * Longest that contact names are remembered, in milliseconds. A
+         * backup only: [ContactChanges] empties the cache at once.
+         */
+        const val CONTACT_CACHE_MS = 2 * 60 * 1000L
+
+        /** Digits compared first when matching a sender to a contact. */
+        const val SUFFIX_DIGITS = 7
+
+        /** Cached value for an address that is not a saved contact. */
+        val NO_CONTACT = String(charArrayOf())
 
         val PROJECTION = arrayOf(
             Telephony.Sms._ID,

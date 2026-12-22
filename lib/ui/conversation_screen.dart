@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'highlight.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -18,6 +20,8 @@ class ConversationScreen extends StatefulWidget {
     required this.address,
     this.contactName,
     this.onSeen,
+    this.searchFor,
+    this.showMessageId,
   });
 
   /// Where messages come from and are sent through.
@@ -32,6 +36,14 @@ class ConversationScreen extends StatefulWidget {
   /// Called with [address] when the conversation opens and when it closes,
   /// to remove its notification (messages that arrived meanwhile were seen).
   final void Function(String address)? onSeen;
+
+  /// Opens with the search bar already showing this text (from the inbox
+  /// search), or null for a normal open.
+  final String? searchFor;
+
+  /// With [searchFor]: the result to show first, the message the user
+  /// tapped in the inbox search.
+  final String? showMessageId;
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
@@ -50,6 +62,39 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _hasOlder = false;
   bool _loadingOlder = false;
 
+  final _scroll = ScrollController();
+
+  /// The bubbles built right now, by message id, so a search result can be
+  /// scrolled into view once it is built.
+  final _built = <String, BuildContext>{};
+
+  /// True while the search bar is open (it replaces the reply box).
+  bool _searching = false;
+
+  /// True while the search waits for the SMS store: for the results, or
+  /// for the older page that holds the result to show.
+  bool _searchPending = false;
+
+  /// Number of the newest search; older ones drop their result.
+  int _searchGeneration = 0;
+
+  /// Waits for a pause in typing before searching the SMS store.
+  Timer? _searchDelay;
+
+  final _searchController = TextEditingController();
+
+  /// The text searched for, as typed.
+  String _query = '';
+
+  /// Ids of the messages that contain [_query], newest first.
+  List<String> _matchIds = const [];
+
+  /// Index in [_matchIds] of the result shown (0 is the newest).
+  int _current = 0;
+
+  /// Bumped on every jump, so an older jump still scrolling stops.
+  int _jumpToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +109,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void dispose() {
     widget.onSeen?.call(widget.address);
     _subscription?.cancel();
+    _searchDelay?.cancel();
+    _scroll.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -72,30 +120,49 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final messages = await widget.repository.messages(widget.address);
     if (!mounted) return;
     if (_contactName == null) _findContactName(messages);
+    final firstLoad = _messages == null;
     setState(() {
       _messages = messages;
       _hasOlder = messages.length >= messagePageSize;
     });
+    final searchFor = widget.searchFor;
+    if (firstLoad && searchFor != null && searchFor.trim().isNotEmpty) {
+      _searchController.text = searchFor;
+      _query = searchFor;
+      _openSearch(showId: widget.showMessageId);
+    }
   }
 
-  /// Loads the page before the oldest message shown (user scrolled up).
-  Future<void> _loadOlder() async {
+  /// Loads up to [limit] messages before the oldest one shown (the user
+  /// scrolled up, or a search result is older). Returns false if the load
+  /// failed, so a caller that loops stops.
+  Future<bool> _loadOlder({int limit = messagePageSize}) async {
     final messages = _messages;
     if (messages == null || messages.isEmpty || !_hasOlder || _loadingOlder) {
-      return;
+      return true;
     }
     setState(() => _loadingOlder = true);
-    final older = await widget.repository.messages(
-      widget.address,
-      before: messages.first.timestamp,
-    );
-    if (!mounted) return;
-    final shown = {for (final m in messages) m.id};
+    final List<Message> older;
+    try {
+      older = await widget.repository.messages(
+        widget.address,
+        before: messages.first.timestamp,
+        limit: limit,
+      );
+    } catch (e) {
+      debugPrint('SafeSMS: loading older messages failed: $e');
+      if (mounted) setState(() => _loadingOlder = false);
+      return false;
+    }
+    if (!mounted) return false;
+    final current = _messages ?? messages;
+    final shown = {for (final m in current) m.id};
     setState(() {
-      _messages = [...older.where((m) => !shown.contains(m.id)), ...messages];
-      _hasOlder = older.length >= messagePageSize;
+      _messages = [...older.where((m) => !shown.contains(m.id)), ...current];
+      _hasOlder = older.length >= limit;
       _loadingOlder = false;
     });
+    return true;
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -135,10 +202,183 @@ class _ConversationScreenState extends State<ConversationScreen> {
       return;
     }
     setState(() => _messages = [...messages, message]);
+    if (_searching) _addIfMatch(message);
+  }
+
+  // ---------------------------------------------------------------- search
+
+  /// Most results one search shows.
+  static const _maxResults = 500;
+
+  /// Opens the search bar (with text already in it when opened from the
+  /// inbox search, showing the message [showId]).
+  void _openSearch({String? showId}) {
+    setState(() => _searching = true);
+    if (_query.trim().isNotEmpty) {
+      _runSearch(showId: showId, delay: Duration.zero);
+    }
+  }
+
+  void _closeSearch() {
+    _jumpToken++;
+    _searchGeneration++;
+    _searchDelay?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _searchPending = false;
+      _query = '';
+      _matchIds = const [];
+      _current = 0;
+    });
+  }
+
+  /// New search text: start again from the newest result.
+  void _onQueryChanged(String text) {
+    setState(() {
+      _query = text;
+      _matchIds = const [];
+      _current = 0;
+    });
+    _runSearch();
+  }
+
+  /// Asks the SMS store for this conversation's messages that have
+  /// [_query]: one query however long the conversation is, after a short
+  /// pause in typing. Shows the newest result, or [showId] if it is one.
+  void _runSearch({
+    String? showId,
+    Duration delay = const Duration(milliseconds: 250),
+  }) {
+    _searchDelay?.cancel();
+    _jumpToken++;
+    final generation = ++_searchGeneration;
+    final query = _query.trim();
+    if (query.isEmpty) {
+      setState(() => _searchPending = false);
+      return;
+    }
+    setState(() => _searchPending = true);
+    _searchDelay = Timer(delay, () async {
+      List<Message> found;
+      try {
+        found = await widget.repository.search(
+          query,
+          address: widget.address,
+          limit: _maxResults,
+        );
+      } catch (e) {
+        debugPrint('SafeSMS: search in a conversation failed: $e');
+        found = const [];
+      }
+      if (!mounted || generation != _searchGeneration) return;
+      final ids = [for (final m in found) m.id];
+      final index = showId == null ? -1 : ids.indexOf(showId);
+      setState(() {
+        _matchIds = ids;
+        _current = index >= 0 ? index : 0;
+        _searchPending = false;
+      });
+      _showCurrent();
+    });
+  }
+
+  /// A message arrived while searching: if it has the text, it becomes the
+  /// newest result, and the result shown stays the same.
+  void _addIfMatch(Message message) {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty || _matchIds.contains(message.id)) return;
+    if (!message.body.toLowerCase().contains(query)) return;
+    setState(() {
+      _matchIds = [message.id, ..._matchIds];
+      if (_matchIds.length > 1) _current++;
+    });
+  }
+
+  bool _isLoaded(String id) => _messages?.any((m) => m.id == id) ?? false;
+
+  /// Moves [delta] results: +1 is the next older one, -1 the next newer.
+  void _move(int delta) {
+    final next = _current + delta;
+    if (next < 0 || next >= _matchIds.length) return;
+    setState(() => _current = next);
+    _showCurrent();
+  }
+
+  /// Scrolls until the current result's bubble is built, then centers it.
+  /// The list builds only the bubbles near the screen and their heights
+  /// differ, so it moves a screen at a time towards the result.
+  Future<void> _showCurrent() async {
+    final token = ++_jumpToken;
+    if (_matchIds.isEmpty) return;
+    final id = _matchIds[_current];
+    // Only the newest messages are loaded; load older pages until the
+    // result is among them.
+    if (!_isLoaded(id)) {
+      setState(() => _searchPending = true);
+      while (mounted && token == _jumpToken && _hasOlder && !_isLoaded(id)) {
+        if (_loadingOlder) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          continue;
+        }
+        if (!await _loadOlder(limit: _maxResults)) break;
+      }
+      if (!mounted || token != _jumpToken) return;
+      setState(() => _searchPending = false);
+    }
+    final messages = _messages;
+    if (messages == null) return;
+    final indexOf = {
+      for (var i = 0; i < messages.length; i++) messages[i].id: i,
+    };
+    final target = indexOf[id];
+    if (target == null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    for (var step = 0; step < 500; step++) {
+      if (!mounted || token != _jumpToken || !_scroll.hasClients) return;
+      final context = _built[id];
+      if (context != null && context.mounted) {
+        await Scrollable.ensureVisible(
+          context,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 250),
+        );
+        return;
+      }
+      final shown = [
+        for (final builtId in _built.keys)
+          if (indexOf[builtId] != null) indexOf[builtId]!,
+      ];
+      if (shown.isEmpty) return;
+      // The list is reversed: a larger offset shows older messages.
+      final older = target < shown.reduce(math.min);
+      final position = _scroll.position;
+      final stepSize = position.viewportDimension * 0.9;
+      final next = (position.pixels + (older ? stepSize : -stepSize)).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (next == position.pixels) return;
+      position.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return PopScope(
+      // While searching, "back" closes the search, not the conversation;
+      // but opened from the inbox search, it goes back to those results.
+      canPop: !_searching || widget.searchFor != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: _scaffold(context, strings),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, Strings strings) {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: _contactName != null ? 96 : 72,
@@ -153,15 +393,102 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (_contactName != null) const KnownContactLabel(onDark: true),
           ],
         ),
+        actions: [
+          if (!_searching)
+            IconButton(
+              icon: const Icon(Icons.search, size: 36),
+              tooltip: strings.search,
+              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+              onPressed: _messages == null ? null : _openSearch,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
+            if (_searching) _searchBar(strings),
             Expanded(child: _messageList()),
-            const Divider(height: 1),
-            ReplyBox(
-              onSend: (text) => widget.repository.send(widget.address, text),
+            if (!_searching) ...[
+              const Divider(height: 1),
+              ReplyBox(
+                onSend: (text) => widget.repository.send(widget.address, text),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A large search field with a close button, and under it which result
+  /// is shown and two big arrow buttons: up for older, down for newer.
+  Widget _searchBar(Strings strings) {
+    final total = _matchIds.length;
+    final hasQuery = _query.trim().isNotEmpty;
+    const buttonSize = BoxConstraints(minWidth: 64, minHeight: 64);
+    return Material(
+      color: kSearchPanelColor,
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SearchField(
+              controller: _searchController,
+              hint: strings.searchHint,
+              closeLabel: strings.closeSearch,
+              onChanged: _onQueryChanged,
+              onClose: _closeSearch,
+              // Not when opened from the inbox search: the keyboard would
+              // cover the message the user tapped.
+              autofocus: widget.searchFor == null,
             ),
+            if (hasQuery || _searchPending) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _searchPending
+                        ? const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SizedBox.square(
+                              dimension: 28,
+                              child: CircularProgressIndicator(),
+                            ),
+                          )
+                        // A live region: a screen reader reads the new
+                        // position aloud each time the arrows move it.
+                        : Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              total == 0
+                                  ? strings.searchNoResults
+                                  : strings.resultOf(_current + 1, total),
+                              style: const TextStyle(
+                                fontSize: kMinTextSize,
+                                fontWeight: FontWeight.bold,
+                                color: kTextColor,
+                              ),
+                            ),
+                          ),
+                  ),
+                  IconButton.filled(
+                    icon: const Icon(Icons.keyboard_arrow_up, size: 40),
+                    tooltip: strings.olderResult,
+                    constraints: buttonSize,
+                    onPressed: _current < total - 1 ? () => _move(1) : null,
+                  ),
+                  const SizedBox(width: 12),
+                  IconButton.filled(
+                    icon: const Icon(Icons.keyboard_arrow_down, size: 40),
+                    tooltip: strings.newerResult,
+                    constraints: buttonSize,
+                    onPressed: _current > 0 ? () => _move(-1) : null,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -171,7 +498,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget _messageList() {
     final messages = _messages;
     if (messages == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingIndicator();
     }
     // Reversed so the newest message sits just above the reply box and the
     // list opens scrolled to the bottom. One extra row at the top shows
@@ -180,6 +507,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: ListView.builder(
+        controller: _scroll,
         reverse: true,
         padding: const EdgeInsets.symmetric(vertical: 12),
         itemCount: messages.length + extra,
@@ -187,12 +515,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
           if (index == messages.length) {
             return const Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: LoadingIndicator(),
             );
           }
-          return MessageBubble(
-            message: messages[messages.length - 1 - index],
-            onRetry: widget.repository.resend,
+          final message = messages[messages.length - 1 - index];
+          final isMatch = _searching && _matchIds.contains(message.id);
+          return _Tracked(
+            key: ValueKey(message.id),
+            id: message.id,
+            built: _built,
+            child: MessageBubble(
+              message: message,
+              onRetry: widget.repository.resend,
+              highlight: isMatch ? _query.trim() : null,
+              isCurrentResult: isMatch && _matchIds[_current] == message.id,
+            ),
           );
         },
       ),
@@ -200,11 +537,62 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 }
 
+/// Notes in [built] that the bubble of message [id] is built, while it is.
+class _Tracked extends StatefulWidget {
+  const _Tracked({
+    super.key,
+    required this.id,
+    required this.built,
+    required this.child,
+  });
+
+  final String id;
+  final Map<String, BuildContext> built;
+  final Widget child;
+
+  @override
+  State<_Tracked> createState() => _TrackedState();
+}
+
+class _TrackedState extends State<_Tracked> {
+  @override
+  void initState() {
+    super.initState();
+    widget.built[widget.id] = context;
+  }
+
+  @override
+  void didUpdateWidget(_Tracked old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) {
+      if (identical(old.built[old.id], context)) old.built.remove(old.id);
+      widget.built[widget.id] = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.built[widget.id], context)) {
+      widget.built.remove(widget.id);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// One message. Incoming messages sit on the reading-start side (right in
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
   /// Creates a bubble for [message].
-  const MessageBubble({super.key, required this.message, this.onRetry});
+  const MessageBubble({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.highlight,
+    this.isCurrentResult = false,
+  });
 
   /// The message to show.
   final Message message;
@@ -212,9 +600,16 @@ class MessageBubble extends StatelessWidget {
   /// Sends a [Message.failed] message again; null hides the button.
   final Future<void> Function(Message message)? onRetry;
 
+  /// Searched text to mark in yellow wherever it appears; null marks none.
+  final String? highlight;
+
+  /// True for the search result being shown: the bubble gets a thick frame.
+  final bool isCurrentResult;
+
   @override
   Widget build(BuildContext context) {
     final incoming = message.isIncoming;
+    final strings = Strings.of(context);
     final background = incoming ? kIncomingBubbleColor : kPrimaryColor;
     final foreground = incoming ? kTextColor : Colors.white;
     return Align(
@@ -231,24 +626,42 @@ class MessageBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(18),
+            border: isCurrentResult
+                ? Border.all(color: kSearchCurrentColor, width: 4)
+                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Plain text: selectable text opened a copy / share menu on a
               // long press, which confused seniors and cost time to build.
-              Text(
-                message.body,
-                style: TextStyle(
-                  fontSize: kBodyTextSize,
-                  height: 1.35,
-                  color: foreground,
+              // A screen reader hears the text and its time as one item,
+              // and "me:" before a message the user sent (sighted users
+              // tell the two sides apart by colour and position).
+              MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _body(
+                      semanticsLabel: incoming
+                          ? null
+                          : '${strings.youPrefix}${message.body}',
+                      style: TextStyle(
+                        fontSize: kBodyTextSize,
+                        height: 1.35,
+                        color: foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _timeLabel(message.timestamp, strings),
+                      style: TextStyle(
+                        fontSize: kMinTextSize,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _timeLabel(message.timestamp, Strings.of(context)),
-                style: TextStyle(fontSize: kMinTextSize, color: foreground),
               ),
               if (message.failed) ...[
                 const SizedBox(height: 6),
@@ -259,6 +672,17 @@ class MessageBubble extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+extension on MessageBubble {
+  /// The message text, with every match of [highlight] in black on yellow.
+  Widget _body({String? semanticsLabel, required TextStyle style}) {
+    final marked = highlightSpan(message.body, highlight);
+    if (marked == null) {
+      return Text(message.body, semanticsLabel: semanticsLabel, style: style);
+    }
+    return Text.rich(marked, semanticsLabel: semanticsLabel, style: style);
   }
 }
 

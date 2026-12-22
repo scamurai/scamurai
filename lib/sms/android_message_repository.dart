@@ -38,6 +38,13 @@ class AndroidMessageRepository implements MessageRepository {
   });
 
   @override
+  Future<List<Message>> search(
+    String text, {
+    String? address,
+    int limit = messagePageSize,
+  }) => _list('search', {'text': text, 'address': address, 'limit': limit});
+
+  @override
   Future<void> send(String address, String body) async {
     final stored = await _call('send', {'address': address, 'body': body});
     if (stored != null) _controller.add(messageFromMap(stored));
@@ -59,6 +66,14 @@ class AndroidMessageRepository implements MessageRepository {
     final stored = await _call('insertIncoming', args);
     _controller.add(stored == null ? message : messageFromMap(stored));
   }
+
+  /// Every received message in the phone's SMS store, newest first. For the
+  /// setup cleanup (`existing_sms_cleanup.dart`).
+  Future<List<Message>> inbox() => _list('inbox');
+
+  /// Removes the stored message with [id] from the phone's SMS store.
+  Future<void> delete(String id) =>
+      _channel.invokeMethod<void>('delete', {'id': id});
 
   @override
   Stream<Message> get newMessages => _controller.stream;

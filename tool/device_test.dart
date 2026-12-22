@@ -8,11 +8,20 @@ import 'dart:io';
 /// set as the default SMS app:
 ///
 ///   dart tool/device_test.dart send  [--app-closed] [options]
-///   dart tool/device_test.dart check [options]
+///   dart tool/device_test.dart check [--fail-on-leak] [options]
+///
+/// `check --fail-on-leak` exits with 1 when a blocked scam is still visible,
+/// or when nothing was decided (the app is not the default SMS app). Scams the
+/// filter missed and the 1-second timing are reported but do not fail it. CI
+/// runs it on every commit: `.github/workflows/device-test.yml` (issue #83).
 ///
 /// Options: `--dataset path` (default `test/data/sms_dataset.json`),
 /// `--serial id` (adb serial; default: the only connected device),
 /// `--gap-ms ms` (pause between messages; default 1500).
+///
+/// `check --require-timing` also fails unless at least 95% of sent messages
+/// have a decision within one second and every message has a logged decision.
+/// `--require-verdicts` requires expected delivery and exact hidden verdicts.
 ///
 /// `send` uses `adb emu sms send`, so it works on an emulator only. On a real
 /// phone run `send --manual`: it records the start time and the message list
@@ -22,7 +31,8 @@ void main(List<String> args) async {
   if (args.isEmpty || !{'send', 'check'}.contains(args.first)) {
     stderr.writeln(
       'Usage: dart tool/device_test.dart send|check '
-      '[--dataset path] [--serial id] [--gap-ms ms] [--app-closed] [--manual]',
+      '[--dataset path] [--serial id] [--gap-ms ms] [--app-closed] [--manual] '
+      '[--fail-on-leak] [--require-timing] [--require-verdicts]',
     );
     exitCode = 64;
     return;
@@ -47,7 +57,16 @@ final _phoneNumber = RegExp(r'^\+?[0-9]{3,15}$');
 final _decided = RegExp(r'SMS decided: verdict=(\w+) in (\d+)ms');
 
 class _Options {
-  _Options(this.dataset, this.serial, this.gapMs, this.appClosed, this.manual);
+  _Options(
+    this.dataset,
+    this.serial,
+    this.gapMs,
+    this.appClosed,
+    this.manual,
+    this.failOnLeak,
+    this.requireTiming,
+    this.requireVerdicts,
+  );
 
   factory _Options.parse(List<String> args) {
     var dataset = 'test/data/sms_dataset.json';
@@ -55,6 +74,9 @@ class _Options {
     var gapMs = 1500;
     var appClosed = false;
     var manual = false;
+    var failOnLeak = false;
+    var requireTiming = false;
+    var requireVerdicts = false;
     for (var i = 0; i < args.length; i++) {
       switch (args[i]) {
         case '--dataset':
@@ -67,11 +89,26 @@ class _Options {
           appClosed = true;
         case '--manual':
           manual = true;
+        case '--fail-on-leak':
+          failOnLeak = true;
+        case '--require-timing':
+          requireTiming = true;
+        case '--require-verdicts':
+          requireVerdicts = true;
         default:
           throw ArgumentError('Unknown option ${args[i]}');
       }
     }
-    return _Options(dataset, serial, gapMs, appClosed, manual);
+    return _Options(
+      dataset,
+      serial,
+      gapMs,
+      appClosed,
+      manual,
+      failOnLeak,
+      requireTiming,
+      requireVerdicts,
+    );
   }
 
   final String dataset;
@@ -79,6 +116,9 @@ class _Options {
   final int gapMs;
   final bool appClosed;
   final bool manual;
+  final bool failOnLeak;
+  final bool requireTiming;
+  final bool requireVerdicts;
 }
 
 /// Runs adb and returns its standard output; throws if adb fails.
@@ -208,17 +248,26 @@ Future<void> _check(_Options options) async {
   ]);
   final inboxText = _squash(inbox);
 
-  // 2. Scamurai's hidden store (debug builds allow run-as).
-  final hidden = <String>[];
+  // 2. Scamurai's hidden store. It is encrypted, so a debug-only receiver
+  //    (android/app/src/debug) writes a decrypted copy, read with run-as.
+  final hidden = <({String body, String verdict})>[];
+  await _adb(options, [
+    'shell',
+    'am broadcast -n $_package/.debug.DumpHiddenReceiver',
+  ]);
+  const dump = 'cache/blocked_sms_dump.jsonl';
   final hiddenRaw = await _adb(options, [
     'shell',
-    'run-as $_package cat files/blocked_sms.jsonl 2>/dev/null || true',
+    'run-as $_package sh -c "cat $dump 2>/dev/null; rm -f $dump"',
   ]);
   for (final line in const LineSplitter().convert(hiddenRaw)) {
     if (line.trim().isEmpty) continue;
     final record = jsonDecode(line) as Map<String, dynamic>;
     if ((record['timestamp'] as num) < startedMs) continue;
-    hidden.add(_squash(record['body'] as String));
+    hidden.add((
+      body: _squash(record['body'] as String),
+      verdict: record['verdict'] as String,
+    ));
   }
 
   // 3. Notifications currently shown.
@@ -235,12 +284,14 @@ Future<void> _check(_Options options) async {
   var safeTotal = 0, safeDelivered = 0, unsafeTotal = 0, unsafeBlocked = 0;
   final leaks = <String>[], misses = <String>[], lostSafe = <String>[];
   final unreceived = <String>[];
+  final wrongVerdicts = <String>[];
   for (final m in messages) {
     final id = m['id'] as String;
     final key = _key(m['key'] as String);
     final inInbox = inboxText.contains(key);
     final notified = notifications.contains(key);
-    final hiddenCount = hidden.where((body) => body.startsWith(key)).length;
+    final hiddenMatches = hidden.where((entry) => entry.body.startsWith(key));
+    final hiddenCount = hiddenMatches.length;
     String outcome;
     if (m['expected'] == 'safe') {
       safeTotal++;
@@ -254,6 +305,9 @@ Future<void> _check(_Options options) async {
     } else {
       unsafeTotal++;
       if (hiddenCount > 0) unsafeBlocked++;
+      if (hiddenCount != 1 || hiddenMatches.single.verdict != m['expected']) {
+        wrongVerdicts.add(id);
+      }
       if (hiddenCount > 0 && (inInbox || notified || hiddenCount > 1)) {
         leaks.add(id);
         outcome = 'LEAK';
@@ -277,6 +331,10 @@ Future<void> _check(_Options options) async {
   final p95 = times.isEmpty
       ? null
       : times[((times.length * 0.95).ceil() - 1).clamp(0, times.length - 1)];
+  final timingPassed =
+      messages.isNotEmpty &&
+      times.length == messages.length &&
+      fast >= 0.95 * messages.length;
   final visibleScams = leaks.length + misses.length;
   String pass(bool ok) => ok ? 'PASS' : 'FAIL';
   final report = StringBuffer()
@@ -301,7 +359,7 @@ Future<void> _check(_Options options) async {
     ..writeln(
       '| Decided within 1 s | $fast/${times.length}'
       '${p95 == null ? '' : ' (p95 ${p95}ms)'} | '
-      '${pass(times.isNotEmpty && fast >= 0.95 * times.length)} |',
+      '${pass(timingPassed)} |',
     )
     ..writeln(
       '| Scams blocked | $unsafeBlocked/$unsafeTotal | '
@@ -326,6 +384,33 @@ Future<void> _check(_Options options) async {
   File(_reportFile).writeAsStringSync(report.toString());
   stdout.write(report.toString());
   stdout.writeln('\nSaved to $_reportFile');
+
+  if (options.requireTiming && !timingPassed) {
+    stderr.writeln(
+      'FAIL: fewer than 95% decided within 1 s or decision count differs from sent count',
+    );
+    exitCode = 1;
+  }
+  if (options.requireVerdicts &&
+      (wrongVerdicts.isNotEmpty || lostSafe.isNotEmpty || leaks.isNotEmpty)) {
+    stderr.writeln(
+      'FAIL: incorrect hidden verdicts: ${_list(wrongVerdicts)}; '
+      'missing safe deliveries: ${_list(lostSafe)}; leaks: ${_list(leaks)}',
+    );
+    exitCode = 1;
+  }
+  if (options.failOnLeak) {
+    // A run in which nothing was decided shows no leaks either, so it fails.
+    final problems = [
+      if (leaks.isNotEmpty) 'blocked scams still visible: ${_list(leaks)}',
+      if (times.isEmpty) 'nothing decided; is Scamurai the default SMS app?',
+      if (unreceived.isNotEmpty) 'scams not received: ${_list(unreceived)}',
+    ];
+    for (final problem in problems) {
+      stderr.writeln('FAIL: $problem');
+    }
+    if (problems.isNotEmpty) exitCode = 1;
+  }
 }
 
 String _list(List<String> ids) => ids.isEmpty ? 'none' : ids.join(', ');

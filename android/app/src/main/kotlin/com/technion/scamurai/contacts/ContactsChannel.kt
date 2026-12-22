@@ -76,7 +76,11 @@ class ContactsChannel(context: Context, messenger: BinaryMessenger) : MethodChan
         /** Channel name; must match `lib/contacts/contacts_repository.dart`. */
         const val NAME = "safesms/contacts"
 
-        private const val MAX_RESULTS = 50
+        /**
+         * Safety bound only: the whole address book is listed, so a person
+         * who scrolls for a name instead of typing it finds every contact.
+         */
+        private const val MAX_RESULTS = 10000
 
         private val io = Executors.newSingleThreadExecutor()
     }

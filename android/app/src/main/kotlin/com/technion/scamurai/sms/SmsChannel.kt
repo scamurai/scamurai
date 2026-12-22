@@ -47,7 +47,10 @@ class SmsChannel private constructor(
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        io.execute {
+        // Reads get their own threads, so opening a chat does not wait for an
+        // inbox load (or a send) that is still running.
+        val executor = if (call.method in READS) reads else io
+        executor.execute {
             val started = SystemClock.elapsedRealtime()
             try {
                 val value: Any? = when (call.method) {
@@ -55,6 +58,11 @@ class SmsChannel private constructor(
                     "messages" -> store.messages(
                         call.argument<String>("address")!!,
                         before = call.argument<Number>("before")?.toLong(),
+                        limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
+                    )
+                    "search" -> store.search(
+                        call.argument<String>("text")!!,
+                        address = call.argument<String>("address"),
                         limit = call.argument<Number>("limit")?.toInt() ?: PAGE_SIZE,
                     )
                     "send" -> store.send(
@@ -67,6 +75,8 @@ class SmsChannel private constructor(
                         call.argument<String>("body")!!,
                         call.argument<Number>("timestamp")!!.toLong(),
                     )
+                    "inbox" -> store.inbox()
+                    "delete" -> store.delete(call.argument<String>("id")!!)
                     "contactName" -> store.contactName(call.argument<String>("address")!!)
                     else -> NOT_IMPLEMENTED
                 }
@@ -101,6 +111,11 @@ class SmsChannel private constructor(
 
         /** One worker thread, so writes happen in order. */
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
+
+        /** Methods that only read; they run on [reads]. */
+        private val READS = setOf("conversations", "messages", "contactName", "search")
+
+        private val reads: ExecutorService = Executors.newFixedThreadPool(2)
 
         /**
          * Tells every open engine that a stored message changed (for example,

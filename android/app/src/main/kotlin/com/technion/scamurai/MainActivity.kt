@@ -79,6 +79,9 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
                     result.success(null)
                 }
+                // Only the default SMS app may delete from the SMS store.
+                "cleanExistingSms" ->
+                    if (isDefaultSmsApp()) SmsBackgroundEngine.cleanExisting(this, result) else result.success(0)
                 else -> result.notImplemented()
             }
         }

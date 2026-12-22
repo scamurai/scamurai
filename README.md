@@ -79,6 +79,13 @@ flutter analyze
 flutter test
 ```
 
+The **Device test** workflow also runs on every commit: it starts an Android 14 emulator, makes SafeSMS the default SMS app, sends `test/data/sms_dataset.json` with the app closed, and fails if a blocked scam is still visible. Its report (leaks, filter misses and the 1-second timing) is on the run's summary page. Run it against your own emulator with:
+
+```sh
+flutter build apk --debug
+bash tool/ci_device_test.sh
+```
+
 ## Demonstrate the MVP
 
 Finish setup and grant Contacts and Notifications first. For the offline demo, turn off Wi-Fi and mobile data in the emulator while leaving its cellular radio on. Save **Demo Contact** with number `15555215574` in Android Contacts, then open SafeSMS.
@@ -99,7 +106,7 @@ Finish setup and grant Contacts and Notifications first. For the offline demo, t
 - `lib/ui/` contains the inbox, conversations, and guided setup.
 - `android/` contains the Kotlin host and native SMS receivers. `test/` contains the automated tests and fixtures.
 
-Use `develop` for integration. Branch `feature/<issue>-<title>` and `bugfix/<issue>-<title>` from `develop` and open PRs back into it. Branch `release/<version>` from `develop`, open a reviewed PR into `master`, then merge the release changes back into `develop`. Branch live `hotfix/<issue>-<title>` from `master` and merge back into both permanent branches. Tag approved releases `v<version>` on the release history. Use issue references, Conventional Commits, green CI, and an approving review. Keep approved work on [the backlog](https://github.com/orgs/scamurai/projects/2/views/1) and use the [MVP milestone](https://github.com/scamurai/scamurai/milestone/1) for submission evidence.
+Use `develop` for integration. Branch `feature/<issue>-<title>` and `bugfix/<issue>-<title>` from `develop` and open PRs back into it. Branch `release/<version>` from `develop`, open a reviewed PR into `master`, then merge the release changes back into `develop`. Branch live `hotfix/<issue>-<title>` from `master` and merge back into both permanent branches. Tag approved releases `v<version>` on the release history. Use issue references, Conventional Commits, green CI, and an approving review. AI coding agents and the people running them follow [AGENTS.md](AGENTS.md). Keep approved work on [the backlog](https://github.com/orgs/scamurai/projects/2/views/1) and use the [MVP milestone](https://github.com/scamurai/scamurai/milestone/1) for submission evidence.
 
 ## License
 

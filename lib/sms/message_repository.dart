@@ -61,6 +61,15 @@ abstract interface class MessageRepository {
     int limit = messagePageSize,
   });
 
+  /// Up to [limit] messages whose text contains [text] (ignoring case),
+  /// newest first: from every conversation (the inbox search), or only from
+  /// the one with [address] (the search inside a conversation).
+  Future<List<Message>> search(
+    String text, {
+    String? address,
+    int limit = messagePageSize,
+  });
+
   /// Sends [body] to [address] and stores it as sent.
   Future<void> send(String address, String body);
 

@@ -3,7 +3,12 @@
 /// This is an offline finder, not a reputation check. Email addresses and
 /// domain-looking text inside a URL's path, query, or user information do not
 /// become extra hosts. Internationalised hosts must use their ASCII form.
-List<String> findLinkHosts(String text) {
+List<String> findLinkHosts(String text) =>
+    {for (final link in findLinks(text)) _normaliseHost(link.host)}.toList();
+
+/// Extracts unique URLs in text order, preserving each path and query.
+/// Scheme-less links are interpreted as HTTPS. Fragments stay local.
+List<Uri> findLinks(String text) {
   final urls = _httpLinks.allMatches(text).toList();
   final emails = _emails.allMatches(text).toList();
   final candidates = <({int start, String value, bool hasScheme})>[
@@ -26,15 +31,17 @@ List<String> findLinkHosts(String text) {
     candidates.add((start: match.start, value: match[0]!, hasScheme: false));
   }
   candidates.sort((a, b) => a.start.compareTo(b.start));
-  final hosts = <String>{};
+  final links = <Uri>{};
   for (final candidate in candidates) {
     final value = candidate.value.replaceFirst(_trailingPunctuation, '');
     final uri = Uri.tryParse(candidate.hasScheme ? value : 'https://$value');
     if (uri == null || uri.host.isEmpty) continue;
     final host = _normaliseHost(uri.host);
-    if (_domain.hasMatch(host) || _ipv4.hasMatch(host)) hosts.add(host);
+    if (_domain.hasMatch(host) || _ipv4.hasMatch(host)) {
+      links.add(uri.replace(host: host).removeFragment());
+    }
   }
-  return hosts.toList();
+  return links.toList();
 }
 
 /// Whether [host] is a listed domain or a subdomain of one.

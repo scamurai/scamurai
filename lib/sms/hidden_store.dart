@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
 /// A message the filter blocked. Never shown, never notified, never in the
 /// phone's SMS store.
 class BlockedSms {
@@ -45,15 +48,24 @@ class BlockedSms {
   };
 }
 
-/// SafeSMS's private store for blocked messages: one JSON object per line in
-/// a file inside the app's own folder (`blocked_sms.jsonl`). The native
+/// SafeSMS's private store for blocked messages: one record per line in a
+/// file inside the app's own folder (`blocked_sms.jsonl`). The native
 /// fallback in `SmsBackgroundEngine.kt` writes the same format.
+///
+/// On the phone every line is encrypted (HLD §2.4): the JSON record is sealed
+/// with an AES-256-GCM key that stays in the Android Keystore
+/// (`HiddenStoreCipher.kt`), so the file is unreadable outside the app.
+/// A sealed line is base64 and never starts with `{`; a line that does is a
+/// plain record from an older version, still read, and sealed by
+/// [sealPlainLines].
 ///
 /// The MVP has no screen for it; the leak test and a later recovery screen
 /// read it with [all].
 class HiddenStore {
-  /// Creates the store on [file].
-  HiddenStore(this.file);
+  /// Creates the store on [file]. [cipher] is the channel whose `sealHidden`
+  /// and `openHidden` methods encrypt and decrypt lines (the background
+  /// engine's); without it records are stored plain (tests, off the phone).
+  HiddenStore(this.file, {this.cipher});
 
   /// File name inside the app's files folder.
   static const fileName = 'blocked_sms.jsonl';
@@ -61,21 +73,130 @@ class HiddenStore {
   /// Where the records live.
   final File file;
 
-  /// Appends [sms].
-  Future<void> add(BlockedSms sms) => file.writeAsString(
-    '${jsonEncode(sms.toJson())}\n',
+  /// Encrypts and decrypts the lines, or null to store them plain.
+  final MethodChannel? cipher;
+
+  /// Appends [sms], encrypted when there is a [cipher]. Throws if it cannot
+  /// be encrypted; the native side then keeps the message (fail closed).
+  Future<void> add(BlockedSms sms) async => file.writeAsString(
+    '${await _seal(jsonEncode(sms.toJson()))}\n',
     mode: FileMode.append,
     flush: true,
   );
 
-  /// Every blocked message, oldest first.
-  Future<List<BlockedSms>> all() async {
-    if (!await file.exists()) return [];
-    final lines = await file.readAsLines();
-    return [
-      for (final line in lines)
-        if (line.trim().isNotEmpty)
-          BlockedSms.fromJson(jsonDecode(line) as Map<String, Object?>),
-    ];
+  /// Every blocked message, oldest first. A line that cannot be decrypted
+  /// (damaged, or the key is gone after a restore to another phone) is
+  /// skipped, so one bad line does not hide the rest.
+  Future<List<BlockedSms>> all() async => [
+    for (final (_, json) in await _read())
+      if (json != null)
+        BlockedSms.fromJson(jsonDecode(json) as Map<String, Object?>),
+  ];
+
+  /// Removes the first record equal to [sms] and says whether there was one.
+  /// Used when a message the native timeout hid turns out to be safe.
+  ///
+  /// The file is rewritten, so a record appended at that very moment (a few
+  /// milliseconds) could be lost; if that ever matters, give the file one
+  /// writer.
+  Future<bool> remove(BlockedSms sms) async {
+    final entries = await _read();
+    final index = entries.indexWhere((entry) {
+      if (entry.$2 == null) return false;
+      final found = BlockedSms.fromJson(
+        jsonDecode(entry.$2!) as Map<String, Object?>,
+      );
+      return found.sender == sms.sender &&
+          found.body == sms.body &&
+          found.timestamp == sms.timestamp &&
+          found.verdict == sms.verdict;
+    });
+    if (index < 0) return false;
+    entries.removeAt(index);
+    await _replace([for (final (line, _) in entries) line]);
+    return true;
   }
+
+  /// Every stored line with its decrypted JSON; null when it is unreadable.
+  Future<List<(String, String?)>> _read() async {
+    if (!await file.exists()) return [];
+    final lines = [
+      for (final line in await file.readAsLines())
+        if (line.trim().isNotEmpty) line,
+    ];
+    final sealed = [
+      for (final line in lines)
+        if (!_isPlain(line)) line,
+    ];
+    final opened = sealed.isEmpty || cipher == null
+        ? const <String?>[]
+        : await cipher!.invokeListMethod<String?>('openHidden', sealed) ??
+              const <String?>[];
+    final result = <(String, String?)>[];
+    var next = 0;
+    for (final line in lines) {
+      final json = _isPlain(line)
+          ? line
+          : (next < opened.length ? opened[next++] : null);
+      if (json == null) {
+        debugPrint('SafeSMS: skipped an unreadable hidden-store line');
+      }
+      result.add((line, json));
+    }
+    return result;
+  }
+
+  /// Deletes every record received more than [retention] before [now]
+  /// (default: the current time) and returns how many were deleted (HLD
+  /// §2.4). Records written by the native fallback in `SmsBackgroundEngine.kt`
+  /// are in the same file and format, so they are deleted the same way.
+  ///
+  /// A line that cannot be decrypted has no readable date, so it is kept.
+  /// The file is rewritten only when something was deleted; see [remove] for
+  /// the risk that carries.
+  Future<int> purgeExpired({DateTime? now}) async {
+    final cutoff = (now ?? DateTime.now()).subtract(retention);
+    final entries = await _read();
+    final kept = [
+      for (final (line, json) in entries)
+        if (json == null || !_receivedBefore(json, cutoff)) line,
+    ];
+    final deleted = entries.length - kept.length;
+    if (deleted > 0) await _replace(kept);
+    return deleted;
+  }
+
+  /// How long a blocked message is kept.
+  static const retention = Duration(days: 30);
+
+  static bool _receivedBefore(String json, DateTime cutoff) {
+    final record = jsonDecode(json) as Map<String, Object?>;
+    return BlockedSms.fromJson(record).timestamp.isBefore(cutoff);
+  }
+
+  /// Encrypts the plain lines an older version (or the native fallback when
+  /// the Keystore failed) left in the file. Does nothing when there are none.
+  Future<void> sealPlainLines() async {
+    if (cipher == null || !await file.exists()) return;
+    final lines = await file.readAsLines();
+    if (!lines.any(_isPlain)) return;
+    final sealed = [
+      for (final line in lines)
+        if (line.trim().isNotEmpty) _isPlain(line) ? await _seal(line) : line,
+    ];
+    await _replace(sealed);
+  }
+
+  /// Writes beside the file, then swaps, so a crash never leaves it half-way.
+  Future<void> _replace(List<String> lines) async {
+    final copy = File('${file.path}.tmp');
+    await copy.writeAsString(lines.map((l) => '$l\n').join(), flush: true);
+    await copy.rename(file.path);
+  }
+
+  Future<String> _seal(String json) async => cipher == null
+      ? json
+      : (await cipher!.invokeMethod<String>('sealHidden', json))!;
+
+  static bool _isPlain(String line) => line.startsWith('{');
 }

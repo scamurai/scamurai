@@ -1,6 +1,6 @@
 # Scamurai Privacy Policy Draft
 
-This policy describes how Scamurai handles SMS and contacts during the Technion course’s Google Play Internal Testing release. Scamurai screens incoming SMS on your Android device while it is your default SMS app. The release has no Scamurai account, backend for message processing, or developer analytics.
+This draft covers the original Scamurai 1.0.0 bundle (version code 1) used for Technion course Internal Testing. Review it against the build configuration and retention behavior before using it for a later release. Scamurai screens incoming SMS on your Android device while it is your default SMS app. The original release has no Scamurai account, backend for message processing, or developer analytics.
 
 ## Information Scamurai uses
 

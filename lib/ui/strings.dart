@@ -22,12 +22,25 @@ class Strings {
     required this.writeTo,
     required this.noContactsFound,
     required this.yesterday,
+    required this.loading,
     required this.setupTitle,
     required this.setupExplanation,
     required this.setupButton,
     required this.setupRefused,
     required this.setupOpenSettings,
     required this.about,
+    required this.search,
+    required this.searchHint,
+    required this.searchNoResults,
+    required this.searchResultOf,
+    required this.olderResult,
+    required this.newerResult,
+    required this.closeSearch,
+    required this.searchAll,
+    required this.searchAllHint,
+    required this.searchConversations,
+    required this.searchMessages,
+    required this.searchNothingFound,
   });
 
   static const appName = 'Scamurai';
@@ -48,6 +61,7 @@ class Strings {
     writeTo: 'כתיבה למספר',
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
+    loading: 'טוען',
     setupTitle: 'ברוכים הבאים ל-$appName',
     setupExplanation:
         '$appName מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
@@ -56,6 +70,18 @@ class Strings {
     setupRefused: '$appName עדיין לא מגן עליכם. לחצו שוב ובחרו ב-$appName.',
     setupOpenSettings: 'פתיחת הגדרות הטלפון',
     about: 'מידע על האפליקציה',
+    search: 'חיפוש בשיחה',
+    searchHint: 'מה לחפש?',
+    searchNoResults: 'לא נמצאו הודעות',
+    searchResultOf: '{i} מתוך {n}',
+    olderResult: 'תוצאה ישנה יותר',
+    newerResult: 'תוצאה חדשה יותר',
+    closeSearch: 'סגירת החיפוש',
+    searchAll: 'חיפוש',
+    searchAllHint: 'שם, מספר או מילה',
+    searchConversations: 'שיחות',
+    searchMessages: 'נמצא בהודעות',
+    searchNothingFound: 'לא נמצא דבר. נסו מילה אחרת.',
   );
 
   /// Arabic.
@@ -74,6 +100,7 @@ class Strings {
     writeTo: 'اكتب إلى الرقم',
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
+    loading: 'جارٍ التحميل',
     setupTitle: 'مرحبًا بك في $appName',
     setupExplanation:
         'يخفي $appName رسائل الاحتيال قبل أن تصل إليك. '
@@ -82,6 +109,18 @@ class Strings {
     setupRefused: '$appName لا يحميك بعد. اضغط مرة أخرى واختر $appName.',
     setupOpenSettings: 'فتح إعدادات الهاتف',
     about: 'حول التطبيق',
+    search: 'البحث في المحادثة',
+    searchHint: 'عمّ تبحث؟',
+    searchNoResults: 'لم يتم العثور على رسائل',
+    searchResultOf: '{i} من {n}',
+    olderResult: 'نتيجة أقدم',
+    newerResult: 'نتيجة أحدث',
+    closeSearch: 'إغلاق البحث',
+    searchAll: 'بحث',
+    searchAllHint: 'اسم أو رقم أو كلمة',
+    searchConversations: 'المحادثات',
+    searchMessages: 'وُجد في الرسائل',
+    searchNothingFound: 'لم يتم العثور على شيء. جرّب كلمة أخرى.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -134,6 +173,9 @@ class Strings {
   /// "Yesterday", for message times.
   final String yesterday;
 
+  /// Read by a screen reader while a list is loading (never shown).
+  final String loading;
+
   /// Setup screen title.
   final String setupTitle;
 
@@ -151,4 +193,44 @@ class Strings {
 
   /// Opens app information and software licenses.
   final String about;
+
+  /// Button in a conversation that searches its messages.
+  final String search;
+
+  /// Hint inside the search field.
+  final String searchHint;
+
+  /// Shown when no message in the conversation has the searched text.
+  final String searchNoResults;
+
+  /// Which result is shown, with `{i}` and `{n}`; see [resultOf].
+  final String searchResultOf;
+
+  /// Button that moves to the next older result.
+  final String olderResult;
+
+  /// Button that moves to the next newer result.
+  final String newerResult;
+
+  /// Button that closes the search.
+  final String closeSearch;
+
+  /// Button on the inbox that searches every conversation.
+  final String searchAll;
+
+  /// Hint inside the inbox search field.
+  final String searchAllHint;
+
+  /// Heading over the conversations whose name or number matches.
+  final String searchConversations;
+
+  /// Heading over the messages whose text matches.
+  final String searchMessages;
+
+  /// Shown when the inbox search finds nothing.
+  final String searchNothingFound;
+
+  /// "Result [i] of [n]".
+  String resultOf(int i, int n) =>
+      searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
 }

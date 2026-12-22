@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -264,6 +266,72 @@ void main() {
     expect(find.text('הודעה חדשה למעלה'), findsOneWidget);
     expect(repo.conversationReads, reads);
   });
+
+  testWidgets('an older inbox load that finishes late does not overwrite a '
+      'newer one', (tester) async {
+    final repo = _HeldLoadsRepository();
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pump();
+    expect(repo.held, hasLength(1)); // The first load, still reading.
+
+    // A message from a new sender arrives and starts a second load.
+    await repo.saveIncoming(
+      Message(
+        id: 'late-1',
+        address: '+972500000077',
+        body: 'הגעתי',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pump();
+    expect(repo.held, hasLength(2));
+
+    // The newer load finishes first, then the older one lands.
+    repo.held[1].complete();
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי'), findsOneWidget);
+    repo.held[0].complete();
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי'), findsOneWidget);
+    expect(find.text('+972500000077'), findsOneWidget);
+  });
+
+  testWidgets('a message that arrives while the inbox is loading is not '
+      'lost when that load finishes', (tester) async {
+    final repo = _HeldLoadsRepository()..hold = false;
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Leaving a chat reloads the inbox; hold that load.
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+    repo.hold = true;
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(repo.held, hasLength(1));
+
+    // A listed sender writes while the load is still reading.
+    await repo.saveIncoming(
+      Message(
+        id: 'late-2',
+        address: '+972500000001',
+        body: 'אני בדרך',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+        contactName: 'מיכל',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('אני בדרך'), findsOneWidget);
+
+    // The load that started before the message lands: the preview stays.
+    for (final gate in List.of(repo.held)) {
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('אני בדרך'), findsOneWidget);
+    }
+  });
 }
 
 class _CountingRepository extends FakeMessageRepository {
@@ -273,5 +341,27 @@ class _CountingRepository extends FakeMessageRepository {
   Future<List<Message>> conversations() {
     conversationReads++;
     return super.conversations();
+  }
+}
+
+/// A repository whose inbox reads wait until the test lets them finish, in
+/// any order. Each read takes its snapshot when it is asked for, like a
+/// real read that started before a later message was stored.
+class _HeldLoadsRepository extends FakeMessageRepository {
+  /// Reads that were asked for and not finished yet, oldest first.
+  final held = <Completer<void>>[];
+
+  /// When false, reads finish at once.
+  bool hold = true;
+
+  @override
+  Future<List<Message>> conversations() async {
+    final snapshot = await super.conversations();
+    if (hold) {
+      final gate = Completer<void>();
+      held.add(gate);
+      await gate.future;
+    }
+    return snapshot;
   }
 }
