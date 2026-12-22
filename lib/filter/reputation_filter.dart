@@ -72,22 +72,30 @@ class ReputationFilter {
   Future<Verdict> check(Sms sms, Verdict localVerdict) async {
     if (sms.isContact || localVerdict != Verdict.safe) return localVerdict;
     final List<Uri> links;
+    var canTrustAll = true;
     try {
-      // The offline finder prefers explicit URLs. Ignore URL tails first so
-      // a bare link like host.example/?next=https://private.example cannot
-      // submit a hostname embedded in the query instead of the outer host.
-      final text = sms.body.replaceAllMapped(_linkTail, (m) => m[1]!);
+      final text = sms.body.replaceAllMapped(_linkTail, (match) {
+        // A comma or bracket can separate two links or be part of a URL.
+        // Keep the whole tail private, but don't vouch for a possible second
+        // site just because the first one is trusted.
+        final tail = match[2]!;
+        final boundary = tail.indexOf(_linkBoundary);
+        if (boundary >= 0 &&
+            findLinks(tail.substring(boundary + 1)).isNotEmpty) {
+          canTrustAll = false;
+        }
+        return match[1]!;
+      });
       links = findLinks(text);
     } on FormatException {
       return Verdict.suspicious;
     }
-    if (links.isEmpty) return localVerdict;
+    if (links.isEmpty) return canTrustAll ? localVerdict : Verdict.suspicious;
     final endpoint = _endpoint;
     if (endpoint == null) return Verdict.suspicious;
 
     // The server only sees the hostname. Check every link's transport and
     // shared-host status here, even when another link has the same host.
-    var canTrustAll = true;
     final hosts = <String>{};
     for (final link in links) {
       if (link.userInfo.isNotEmpty ||
@@ -189,10 +197,16 @@ class ReputationFilter {
   }
 }
 
-// Commas, parentheses and even another URL can belong to one path or query.
-// Drop the whole tail before the offline finder can treat it as a second host.
+// Use the same punctuation boundaries as findLinks. An explicit authority
+// must stop before the next link even if the first URL has no path.
+const _linkSeparators =
+    r'''<>"'()\[\]{},;،\u200e\u200f\u202a-\u202e\u2066-\u2069''';
+final _linkBoundary = RegExp('[$_linkSeparators]');
 final _linkTail = RegExp(
-  r'(https?://[^\s/?#]*|\.(?:[a-z]{2,63}|[0-9]{1,3})\.?(?::\d+)?)[/?#]\S*',
+  r'(https?://[^\s/?#'
+  '$_linkSeparators'
+  r']*|'
+  r'\.(?:[a-z]{2,63}|[0-9]{1,3})\.?(?::\d+)?)([/?#]\S*)',
   caseSensitive: false,
 );
 

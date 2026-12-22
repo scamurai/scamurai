@@ -55,25 +55,26 @@ export class ReputationChecker {
     const trusted = this.trustedHosts.has(host) || isListedHost(host, this.trustedDomains);
     const controller = new AbortController();
     let timer;
-    const deadline = new Promise((resolve) => {
+    const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        resolve(verdict('unknown', 'lookup-failed', 'provider-timeout'));
+        reject(new Error('Provider timeout'));
         controller.abort();
       }, this.timeoutMs);
     });
     try {
-      return await Promise.race([this.checkProviders(host, trusted, controller.signal), deadline]);
+      return await this.checkProviders(host, trusted, controller.signal, deadline);
     } catch {
-      return verdict('unknown', 'lookup-failed', 'provider-unavailable');
+      return verdict('unknown', 'lookup-failed',
+        controller.signal.aborted ? 'provider-timeout' : 'provider-unavailable');
     } finally {
       clearTimeout(timer);
     }
   }
 
-  async checkProviders(host, trusted, signal) {
+  async checkProviders(host, trusted, signal, deadline) {
     let expires = this.now() + 300_000;
     if (this.lookup) {
-      const threat = await this.cached('threat:' + host, signal, () => this.lookup(host, signal));
+      const threat = await this.cached('threat:' + host, deadline, () => this.lookup(host, signal));
       if (threat.listed) {
         return verdict('malicious', 'safe-browsing', 'listed-host', this.secondsLeft(threat.expires));
       }
@@ -82,13 +83,20 @@ export class ReputationChecker {
 
     const domain = getDomain(host);
     if (this.registration && domain) {
-      const age = await this.cached('registration:' + domain, signal, async () => {
-        const registered = await this.registration(domain, signal);
-        if (registered !== null && (!Number.isFinite(registered) || registered > this.now())) {
-          throw new Error('Invalid registration date');
-        }
-        return { registered, cacheSeconds: registered === null ? 300 : 86400 };
-      });
+      let age;
+      try {
+        age = await this.cached('registration:' + domain, deadline, async () => {
+          const registered = await this.registration(domain, signal);
+          if (registered !== null && (!Number.isFinite(registered) || registered > this.now())) {
+            throw new Error('Invalid registration date');
+          }
+          return { registered, cacheSeconds: registered === null ? 300 : 86400 };
+        });
+      } catch (error) {
+        // Only a missing age can fall back to the list. Retry on the next check.
+        if (!trusted) throw error;
+        return verdict('safe', 'trusted-list', 'trusted-host');
+      }
       expires = Math.min(expires, age.expires);
       if (age.registered !== null) {
         const threshold = age.registered + 30 * DAY;
@@ -111,12 +119,12 @@ export class ReputationChecker {
     return Math.max(0, Math.floor((expires - this.now()) / 1000));
   }
 
-  async cached(key, signal, load) {
+  async cached(key, deadline, load) {
     const cached = this.cache.get(key);
     if (cached && cached.expires > this.now()) return cached;
     this.cache.delete(key);
-    const result = await load();
-    signal.throwIfAborted();
+    // Race each lookup against the same deadline. A late result cannot enter the cache.
+    const result = await Promise.race([load(), deadline]);
     const entry = { ...result, expires: this.now() + result.cacheSeconds * 1000 };
     if (result.cacheSeconds > 0 && this.maxEntries > 0) {
       if (this.cache.size >= this.maxEntries) this.cache.delete(this.cache.keys().next().value);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { rdapLookup } from '../src/providers.mjs';
 import { BadUrlError, ReputationChecker, isListedHost, normaliseHostname } from '../src/reputation.mjs';
 import { TRUSTED_DOMAINS, TRUSTED_HOSTS } from '../src/trusted_domains.mjs';
 
@@ -135,23 +136,69 @@ test('positive matches expire at the provider deadline, including subsecond TTLs
   assert.equal(calls, 2);
 });
 
-test('configured provider errors fail closed, are retried and never confer trust', async () => {
-  for (const provider of ['lookup', 'registration']) {
+test('a failed IANA bootstrap preserves trust without Safe Browsing and never grants it', async () => {
+  let attempts = 0;
+  const { checker } = fixture({
+    lookup: null,
+    registration: rdapLookup({ fetchImpl: async () => {
+      attempts++;
+      throw new Error('IANA offline');
+    } }),
+  });
+  assert.deepEqual(await checker.check('www.gov.il'), {
+    verdict: 'safe', source: 'trusted-list', reason: 'trusted-host', cacheSeconds: 0,
+  });
+  assert.equal((await checker.check('www.gov.il')).verdict, 'safe');
+  assert.equal((await checker.check('unlisted.co.il')).verdict, 'unknown');
+  assert.equal(attempts, 3);
+});
+
+test('a registry failure after a clear threat result is retried and a young domain still wins', async () => {
+  let attempts = 0;
+  const { checker, calls } = fixture({
+    registration: async () => {
+      if (++attempts === 1) throw new Error('registry offline');
+      return NOW - DAY;
+    },
+  });
+  assert.equal((await checker.check('ksp.co.il')).verdict, 'safe');
+  assert.equal((await checker.check('ksp.co.il')).verdict, 'suspicious');
+  assert.deepEqual(calls, ['threat ksp.co.il']);
+});
+
+test('failed threat checks and failed age checks on untrusted hosts stay unknown and retry', async () => {
+  for (const [provider, host] of [['lookup', 'ksp.co.il'], ['registration', 'unlisted.co.il']]) {
     let failures = 0;
     const { checker } = fixture({ [provider]: async () => {
       failures++;
       throw new Error('offline');
     } });
     for (let i = 0; i < 2; i++) {
-      const result = await checker.check('ksp.co.il');
+      const result = await checker.check(host);
       assert.equal(result.verdict, 'unknown');
+      assert.equal(result.reason, 'provider-unavailable');
       assert.equal(result.cacheSeconds, 0);
     }
     assert.equal(failures, 2);
   }
 });
 
-test('both providers share one deadline even when a provider ignores cancellation', async () => {
+test('a Safe Browsing timeout stays unknown even on a trusted host', async () => {
+  const { checker, calls } = fixture({ timeoutMs: 20, lookup: () => new Promise(() => {}) });
+  const decision = await checker.check('www.gov.il');
+  assert.equal(decision.verdict, 'unknown');
+  assert.equal(decision.reason, 'provider-timeout');
+  assert.deepEqual(calls, []);
+});
+
+test('a registry timeout cannot grant trust to an unlisted host', async () => {
+  const { checker } = fixture({ timeoutMs: 20, registration: () => new Promise(() => {}) });
+  const decision = await checker.check('unlisted.co.il');
+  assert.equal(decision.verdict, 'unknown');
+  assert.equal(decision.reason, 'provider-timeout');
+});
+
+test('a slow registry preserves trust at the shared deadline even if it ignores cancellation', async () => {
   let firstSignal;
   const { checker } = fixture({
     timeoutMs: 80,
@@ -167,7 +214,9 @@ test('both providers share one deadline even when a provider ignores cancellatio
   });
   const start = performance.now();
   const decision = await checker.check('ksp.co.il');
-  assert.equal(decision.reason, 'provider-timeout');
+  assert.deepEqual(decision, {
+    verdict: 'safe', source: 'trusted-list', reason: 'trusted-host', cacheSeconds: 0,
+  });
   assert.equal(firstSignal.aborted, true);
   assert.ok(performance.now() - start < 650);
 });

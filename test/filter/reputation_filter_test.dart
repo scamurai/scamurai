@@ -82,6 +82,62 @@ void main() {
   });
 
   test(
+    'a trusted link cannot hide a second site inside the discarded text',
+    () async {
+      respond = (response, _) async => response.write('{"verdict":"safe"}');
+      final checker = filter();
+      for (final body in [
+        'https://www.gov.il/info,https://club.example/visit',
+        '(https://www.gov.il/info)club.example/visit',
+        'www.gov.il/info;club.example',
+        'https://www.gov.il/?items=a,private.example',
+        'https://www.gov.il/info#details]club.example',
+        'https://www.gov.il/info،https://club.example',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.suspicious,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'www.gov.il'},
+        ], reason: body);
+      }
+    },
+  );
+
+  test('a pathless first URL cannot swallow the next URL scheme', () async {
+    final result = await filter().check(
+      sms('https://safe.example,https://unknown.example/visit'),
+      Verdict.safe,
+    );
+    expect(result, Verdict.suspicious);
+    expect(
+      requests,
+      unorderedEquals([
+        {'hostname': 'safe.example'},
+        {'hostname': 'unknown.example'},
+      ]),
+    );
+  });
+
+  test('punctuation alone and ordinary URL parameters remain safe', () async {
+    final result = await filter().check(
+      sms(
+        '(https://safe.example/info), https://safe.example/file.pdf '
+        'https://safe.example/report?ids=1,2,3 '
+        'safe.example/?next=https://private.example/path',
+      ),
+      Verdict.safe,
+    );
+    expect(result, Verdict.safe);
+    expect(requests, [
+      {'hostname': 'safe.example'},
+    ]);
+  });
+
+  test(
     'punctuation inside a path or query cannot expose a nested host',
     () async {
       final checker = filter();
@@ -160,6 +216,7 @@ void main() {
         'malicious.bit.ly/abc',
         'http://malicious.example',
         'bit.ly/abc malicious.example',
+        'https://malicious.example/pay,https://private.example',
       ]) {
         expect(await checker.check(sms(body), Verdict.safe), Verdict.malicious);
       }

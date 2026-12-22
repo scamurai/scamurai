@@ -45,7 +45,9 @@ unavailable, which can hold legitimate messages as suspicious.
 4. A missing registry or date contributes no evidence. This includes `.il`
    where the [registry listing](https://www.iana.org/domains/root/db/il.html)
    provides WHOIS only. Trusted entries retain their list status. Unverified
-   hosts stay `unknown`. A configured provider failure or timeout returns
+   hosts stay `unknown`. If IANA or the registry fails or times out, a trusted
+   host still returns `safe` with `cacheSeconds: 0` so the next check retries
+   the age lookup. A configured Safe Browsing failure or timeout still returns
    `unknown` even for a trusted entry.
 
 The phone additionally requires HTTPS on the standard port and treats shared

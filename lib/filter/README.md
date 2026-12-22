@@ -153,6 +153,10 @@ For other messages with links, the phone checks up to four distinct hostnames
 concurrently within one 650 ms budget. Each `POST /check` carries only a
 hostname, e.g. `{"hostname":"pay.example.com"}`. Paths, queries, fragments,
 credentials, IP addresses and local-network names stay on the phone.
+If punctuation in a path, query or fragment could introduce a second link,
+the phone keeps that text private and treats the message as suspicious.
+For example, `https://www.gov.il/info,https://club.example/visit` sends
+only `www.gov.il`, and trust in the first host cannot clear the message.
 
 The phone checks each link's scheme and port before trusting a host. Only
 HTTPS on the standard port can pass. Shared platforms and short links can
