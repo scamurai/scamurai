@@ -89,6 +89,11 @@ class AndroidMessageRepository implements MessageRepository {
     }
   }
 
+  /// Like [contactName], but throws a [PlatformException] when the contacts
+  /// cannot be read, so that it is not mistaken for "not a contact".
+  Future<String?> lookupContact(String address) =>
+      _channel.invokeMethod<String>('lookupContact', {'address': address});
+
   Future<Map<Object?, Object?>?> _call(String method, Object? args) =>
       _channel.invokeMapMethod<Object?, Object?>(method, args);
 

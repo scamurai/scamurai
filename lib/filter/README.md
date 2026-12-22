@@ -40,6 +40,15 @@ suspicious and malicious messages are hidden by the App team's handler.
 Unicode domain names, obfuscated links and remotely updated rules are outside
 this first implementation. No backend, online lookup or machine-learning model.
 
+## Strict mode
+
+In `ProtectionMode.strict` a message the filter finds safe is still hidden,
+with no notification, unless its sender is a contact or on the whitelist. Its
+record in the hidden store has the verdict `unknown_sender`; scams keep their
+own verdict. When the contacts cannot be read, without the permission or because
+reading them failed, strict mode does nothing for that message: it would hide
+messages from the user's own family.
+
 ## Whitelist
 
 Sender names can be faked, so being on the whitelist never makes a message

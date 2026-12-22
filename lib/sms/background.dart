@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../filter/organisation_links.dart';
+import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
@@ -65,14 +66,21 @@ Future<void> runSmsBackground() async {
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
+  final modeStore = ProtectionModeStore(
+    File('$filesDir/${ProtectionModeStore.fileName}'),
+  );
+  Future<bool> canReadContacts() async =>
+      await _channel.invokeMethod<bool>('canReadContacts') ?? false;
   final handler = IncomingSmsHandler(
     filter: activeFilter,
     checkReputation: reputation?.check,
     readWhitelist: () async =>
         Whitelist(bundledWhitelist, await personalWhitelist.read()),
+    readMode: modeStore.read,
+    canReadContacts: canReadContacts,
     repository: repository,
     hiddenStore: hiddenStore,
-    lookupContact: repository.contactName,
+    lookupContact: repository.lookupContact,
     notify: notify,
   );
 
@@ -83,8 +91,7 @@ Future<void> runSmsBackground() async {
         hiddenStore: hiddenStore,
         readInbox: repository.inbox,
         delete: repository.delete,
-        canReadContacts: () async =>
-            await _channel.invokeMethod<bool>('canReadContacts') ?? false,
+        canReadContacts: canReadContacts,
       );
     }
     if (call.method != 'onSms') return null;

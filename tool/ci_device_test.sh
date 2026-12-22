@@ -56,3 +56,39 @@ dart tool/device_test.dart send --app-closed
 sleep 15
 echo "==> Checking for leaks"
 dart tool/device_test.dart check --fail-on-leak
+cp build/device_test_report.md build/device_test_filter_report.md
+
+# Strict mode (issue #123): a contact and a sender the user added must arrive;
+# everyone else must be hidden, with no notification. Setup has no choice of
+# mode yet, so the app's own files are written directly.
+echo "==> Strict mode: one contact, one whitelisted sender"
+put_file() {
+  printf '%s' "$2" > build/device_file.json
+  adb push build/device_file.json /data/local/tmp/device_file.json >/dev/null
+  adb shell run-as "$package" cp /data/local/tmp/device_file.json "files/$1"
+}
+put_file protection_mode.json '{"mode":"strict"}'
+put_file personal_whitelist.json '{"senders":["0500000702"],"websites":[]}'
+contacts=content://com.android.contacts
+adb shell content insert --uri "$contacts/raw_contacts" \
+  --bind account_type:n: --bind account_name:n:
+contact=$(adb shell content query --uri "$contacts/raw_contacts" \
+  --projection _id | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)
+adb shell content insert --uri "$contacts/data" \
+  --bind "raw_contact_id:i:$contact" \
+  --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0500000701
+adb shell content insert --uri "$contacts/data" \
+  --bind "raw_contact_id:i:$contact" \
+  --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Dana
+
+dart tool/device_test.dart send --app-closed \
+  --dataset test/data/strict_mode_cases.json
+sleep 15
+dart tool/device_test.dart check --fail-on-leak --require-timing \
+  --require-verdicts
+mv build/device_test_report.md build/device_test_strict_report.md
+{
+  cat build/device_test_filter_report.md
+  printf '\n\n# Strict mode\n\n'
+  cat build/device_test_strict_report.md
+} > build/device_test_report.md

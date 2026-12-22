@@ -78,6 +78,7 @@ class SmsChannel private constructor(
                     "inbox" -> store.inbox()
                     "delete" -> store.delete(call.argument<String>("id")!!)
                     "contactName" -> store.contactName(call.argument<String>("address")!!)
+                    "lookupContact" -> store.lookupContact(call.argument<String>("address")!!)
                     else -> NOT_IMPLEMENTED
                 }
                 Log.d(TAG, "${call.method} took ${SystemClock.elapsedRealtime() - started}ms")
@@ -113,7 +114,8 @@ class SmsChannel private constructor(
         private val io: ExecutorService = Executors.newSingleThreadExecutor()
 
         /** Methods that only read; they run on [reads]. */
-        private val READS = setOf("conversations", "messages", "contactName", "search")
+        private val READS =
+            setOf("conversations", "messages", "contactName", "lookupContact", "search")
 
         private val reads: ExecutorService = Executors.newFixedThreadPool(2)
 

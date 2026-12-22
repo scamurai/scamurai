@@ -72,10 +72,43 @@ class SearchField extends StatelessWidget {
 /// Background of the search panels.
 const Color kSearchPanelColor = Color(0xFFF1F4FA);
 
-/// The "Known contact" label, the MVP's only trust label.
-class KnownContactLabel extends StatelessWidget {
-  /// Creates the label.
-  const KnownContactLabel({super.key});
+/// How far a delivered message can be trusted, as its [TrustLabel] says it.
+/// Blue is only for senders the user can trust: a checked message can still
+/// be a scam, so it must not look as safe as they do.
+enum TrustLevel {
+  /// The sender is saved in the phone's contacts.
+  knownContact(Icons.verified_user, kTrustedColor),
+
+  /// The sender is on a list of trusted senders.
+  trustedSender(Icons.verified, kTrustedColor),
+
+  /// The sender is unknown, but the message passed the checks.
+  checked(Icons.done, kQuietTextColor),
+
+  /// Nothing is known about the sender.
+  unknownSender(Icons.help_outline, kQuietTextColor);
+
+  const TrustLevel(this._icon, this._color);
+
+  final IconData _icon;
+  final Color _color;
+
+  String _text(Strings strings) => switch (this) {
+    knownContact => strings.knownContact,
+    trustedSender => strings.trustedSender,
+    checked => strings.checkedMessage,
+    unknownSender => strings.unknownSender,
+  };
+}
+
+/// The trust label of a message: an icon and a few words. Each [TrustLevel]
+/// has its own icon and words, so it does not rely on colour alone.
+class TrustLabel extends StatelessWidget {
+  /// Creates the label for [level].
+  const TrustLabel(this.level, {super.key});
+
+  /// What the label says.
+  final TrustLevel level;
 
   @override
   Widget build(BuildContext context) {
@@ -86,14 +119,14 @@ class KnownContactLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.verified_user, color: kTrustedColor, size: 22),
+          Icon(level._icon, color: level._color, size: 22),
           const SizedBox(width: 5),
           Text(
-            Strings.of(context).knownContact,
-            style: const TextStyle(
+            level._text(Strings.of(context)),
+            style: TextStyle(
               fontSize: kMinTextSize,
               fontWeight: FontWeight.bold,
-              color: kTrustedColor,
+              color: level._color,
             ),
           ),
         ],
