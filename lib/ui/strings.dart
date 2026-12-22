@@ -28,6 +28,7 @@ class Strings {
     required this.setupButton,
     required this.setupRefused,
     required this.setupOpenSettings,
+    required this.about,
     required this.search,
     required this.searchHint,
     required this.searchNoResults,
@@ -86,6 +87,8 @@ class Strings {
     required this.pinContinue,
   });
 
+  static const appName = 'Scamurai';
+
   /// Hebrew, the default.
   static const he = Strings._(
     inboxTitle: 'הודעות',
@@ -103,13 +106,14 @@ class Strings {
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
     loading: 'טוען',
-    setupTitle: 'ברוכים הבאים ל-SafeSMS',
+    setupTitle: 'ברוכים הבאים ל-$appName',
     setupExplanation:
-        'SafeSMS מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
-        'לחצו על הכפתור ובחרו ב-SafeSMS.',
+        '$appName מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
+        'לחצו על הכפתור ובחרו ב-$appName.',
     setupButton: 'התחילו',
-    setupRefused: 'SafeSMS עדיין לא מגן עליכם. לחצו שוב ובחרו ב-SafeSMS.',
+    setupRefused: '$appName עדיין לא מגן עליכם. לחצו שוב ובחרו ב-$appName.',
     setupOpenSettings: 'פתיחת הגדרות הטלפון',
+    about: 'מידע על האפליקציה',
     search: 'חיפוש בשיחה',
     searchHint: 'מה לחפש?',
     searchNoResults: 'לא נמצאו הודעות',
@@ -196,13 +200,14 @@ class Strings {
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
     loading: 'جارٍ التحميل',
-    setupTitle: 'مرحبًا بك في SafeSMS',
+    setupTitle: 'مرحبًا بك في $appName',
     setupExplanation:
-        'يخفي SafeSMS رسائل الاحتيال قبل أن تصل إليك. '
-        'اضغط على الزر واختر SafeSMS.',
+        'يخفي $appName رسائل الاحتيال قبل أن تصل إليك. '
+        'اضغط على الزر واختر $appName.',
     setupButton: 'ابدأ',
-    setupRefused: 'SafeSMS لا يحميك بعد. اضغط مرة أخرى واختر SafeSMS.',
+    setupRefused: '$appName لا يحميك بعد. اضغط مرة أخرى واختر $appName.',
     setupOpenSettings: 'فتح إعدادات الهاتف',
+    about: 'حول التطبيق',
     search: 'البحث في المحادثة',
     searchHint: 'عمّ تبحث؟',
     searchNoResults: 'لم يتم العثور على رسائل',
@@ -341,6 +346,9 @@ class Strings {
 
   /// Opens Android's default-apps settings.
   final String setupOpenSettings;
+
+  /// Opens app information and software licenses.
+  final String about;
 
   /// Button in a conversation that searches its messages.
   final String search;
