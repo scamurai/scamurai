@@ -174,6 +174,32 @@ void main() {
     expect(find.text('pay http://bad.example'), findsNothing);
   });
 
+  testWidgets('a message hidden while the folder is open is in its group', (
+    tester,
+  ) async {
+    pins.pin = '1234';
+    await openFolder(tester);
+    hidden.messages = [
+      ...hidden.messages,
+      _sms('fresh unknown', 'unknown_sender', day: 7),
+      _sms('fresh scam', 'malicious', day: 7),
+    ];
+    await open(tester, he.unknownSenders);
+    expect(find.text('fresh unknown'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    hidden.messages = [
+      ...hidden.messages,
+      _sms('scam during the PIN', 'malicious', day: 8),
+    ];
+    await open(tester, he.blockedAsScam);
+    expect(find.text('fresh scam'), findsNothing);
+    await type(tester, '1234');
+    expect(find.text('fresh scam'), findsOneWidget);
+    expect(find.text('scam during the PIN'), findsOneWidget);
+  });
+
   testWidgets('says when a group is empty', (tester) async {
     hidden.messages = [];
     await openFolder(tester);

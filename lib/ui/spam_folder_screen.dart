@@ -11,7 +11,7 @@ import 'widgets.dart';
 
 /// The spam folder: every hidden message, in two groups. Unknown senders open
 /// at once; the messages blocked as scam open with the PIN.
-class SpamFolderScreen extends StatefulWidget {
+class SpamFolderScreen extends StatelessWidget {
   /// Creates the screen on [messages].
   const SpamFolderScreen({super.key, required this.messages});
 
@@ -24,12 +24,90 @@ class SpamFolderScreen extends StatefulWidget {
       HiddenMessagesScope.maybeOf(context) != null &&
       PinScope.maybeOf(context) != null;
 
+  Future<void> _open(BuildContext context, HiddenGroup group) async {
+    final strings = Strings.of(context);
+    final pinStore = PinScope.maybeOf(context);
+    final locked = group == HiddenGroup.blockedAsScam;
+    // Never show a possible scam because the PIN is missing.
+    if (locked && pinStore == null) return;
+    final title = locked ? strings.blockedAsScam : strings.unknownSenders;
+    // The list reads the messages itself when it opens, so a blocked message
+    // is read only after the PIN, and one that just arrived is there too.
+    final list = _HiddenListScreen(
+      title: title,
+      group: group,
+      messages: messages,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => locked
+            ? PinGate(store: pinStore!, title: title, child: list)
+            : list,
+      ),
+    );
+  }
+
   @override
-  State<SpamFolderScreen> createState() => _SpamFolderScreenState();
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return _TitledPage(
+      title: strings.spamFolder,
+      child: _HiddenLoader(
+        messages: messages,
+        builder: (context, all, reload) {
+          int count(HiddenGroup group) =>
+              all.where((sms) => HiddenGroup.of(sms.verdict) == group).length;
+          Future<void> open(HiddenGroup group) async {
+            await _open(context, group);
+            // A message may have been hidden in the meantime.
+            await reload();
+          }
+
+          return ListView(
+            children: [
+              _GroupRow(
+                icon: Icons.person_off,
+                title: strings.unknownSenders,
+                note: strings.unknownSendersNote,
+                count: count(HiddenGroup.unknownSenders),
+                onTap: () => open(HiddenGroup.unknownSenders),
+              ),
+              const Divider(height: 1),
+              _GroupRow(
+                icon: Icons.lock,
+                title: strings.blockedAsScam,
+                note: strings.blockedAsScamNote,
+                count: count(HiddenGroup.blockedAsScam),
+                onTap: () => open(HiddenGroup.blockedAsScam),
+              ),
+              const Divider(height: 1),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _SpamFolderScreenState extends State<SpamFolderScreen> {
-  List<BlockedSms>? _messages;
+/// Reads the hidden messages when it opens and shows them with [builder],
+/// or says that it failed and offers to try again.
+class _HiddenLoader extends StatefulWidget {
+  const _HiddenLoader({required this.messages, required this.builder});
+
+  final HiddenMessages messages;
+  final Widget Function(
+    BuildContext context,
+    List<BlockedSms> all,
+    Future<void> Function() reload,
+  )
+  builder;
+
+  @override
+  State<_HiddenLoader> createState() => _HiddenLoaderState();
+}
+
+class _HiddenLoaderState extends State<_HiddenLoader> {
+  List<BlockedSms>? _all;
   bool _failed = false;
 
   @override
@@ -39,15 +117,16 @@ class _SpamFolderScreenState extends State<SpamFolderScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     try {
-      final messages = await widget.messages.all();
+      final all = await widget.messages.all();
       if (!mounted) return;
       setState(() {
-        _messages = messages;
+        _all = all;
         _failed = false;
       });
     } on Object catch (e) {
-      debugPrint('SafeSMS: opening the spam folder failed: $e');
+      debugPrint('SafeSMS: reading the spam folder failed: $e');
       if (mounted) setState(() => _failed = true);
     }
   }
@@ -57,33 +136,10 @@ class _SpamFolderScreenState extends State<SpamFolderScreen> {
     _load();
   }
 
-  Future<void> _open(HiddenGroup group, List<BlockedSms> messages) async {
-    final strings = Strings.of(context);
-    final pinStore = PinScope.maybeOf(context);
-    final locked = group == HiddenGroup.blockedAsScam;
-    // Never show a possible scam because the PIN is missing.
-    if (locked && pinStore == null) return;
-    final title = locked ? strings.blockedAsScam : strings.unknownSenders;
-    final list = _HiddenListScreen(title: title, messages: messages);
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => locked
-            ? PinGate(store: pinStore!, title: title, child: list)
-            : list,
-      ),
-    );
-    // A message may have been hidden in the meantime.
-    if (mounted) await _load();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final strings = Strings.of(context);
-    return _TitledPage(title: strings.spamFolder, child: _body(strings));
-  }
-
-  Widget _body(Strings strings) {
     if (_failed) {
+      final strings = Strings.of(context);
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -96,34 +152,9 @@ class _SpamFolderScreenState extends State<SpamFolderScreen> {
         ],
       );
     }
-    final messages = _messages;
-    if (messages == null) return const LoadingIndicator();
-    List<BlockedSms> of(HiddenGroup group) => [
-      for (final sms in messages)
-        if (HiddenGroup.of(sms.verdict) == group) sms,
-    ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    final unknown = of(HiddenGroup.unknownSenders);
-    final blocked = of(HiddenGroup.blockedAsScam);
-    return ListView(
-      children: [
-        _GroupRow(
-          icon: Icons.person_off,
-          title: strings.unknownSenders,
-          note: strings.unknownSendersNote,
-          count: unknown.length,
-          onTap: () => _open(HiddenGroup.unknownSenders, unknown),
-        ),
-        const Divider(height: 1),
-        _GroupRow(
-          icon: Icons.lock,
-          title: strings.blockedAsScam,
-          note: strings.blockedAsScamNote,
-          count: blocked.length,
-          onTap: () => _open(HiddenGroup.blockedAsScam, blocked),
-        ),
-        const Divider(height: 1),
-      ],
-    );
+    final all = _all;
+    if (all == null) return const LoadingIndicator();
+    return widget.builder(context, all, _load);
   }
 }
 
@@ -203,27 +234,39 @@ class _TitledPage extends StatelessWidget {
 
 /// The messages of one group, newest first. Tapping one shows all of it.
 class _HiddenListScreen extends StatelessWidget {
-  const _HiddenListScreen({required this.title, required this.messages});
+  const _HiddenListScreen({
+    required this.title,
+    required this.group,
+    required this.messages,
+  });
 
   final String title;
-  final List<BlockedSms> messages;
+  final HiddenGroup group;
+  final HiddenMessages messages;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = Strings.of(context);
-    return _TitledPage(
-      title: title,
-      child: messages.isEmpty
-          ? EmptyState(
-              icon: Icons.inbox_outlined,
-              message: strings.noHiddenMessages,
-            )
-          : ListView.builder(
-              itemCount: messages.length,
-              itemBuilder: (context, index) => _HiddenRow(messages[index]),
-            ),
-    );
-  }
+  Widget build(BuildContext context) => _TitledPage(
+    title: title,
+    child: _HiddenLoader(
+      messages: messages,
+      builder: (context, all, _) {
+        final shown = [
+          for (final sms in all)
+            if (HiddenGroup.of(sms.verdict) == group) sms,
+        ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        if (shown.isEmpty) {
+          return EmptyState(
+            icon: Icons.inbox_outlined,
+            message: Strings.of(context).noHiddenMessages,
+          );
+        }
+        return ListView.builder(
+          itemCount: shown.length,
+          itemBuilder: (context, index) => _HiddenRow(shown[index]),
+        );
+      },
+    ),
+  );
 }
 
 class _HiddenRow extends StatelessWidget {
