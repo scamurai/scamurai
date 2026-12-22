@@ -1,10 +1,10 @@
-package com.safesms.app.debug
+package com.technion.scamurai.debug
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.safesms.app.receive.HiddenStoreCipher
-import com.safesms.app.receive.SmsBackgroundEngine
+import com.technion.scamurai.receive.HiddenStoreCipher
+import com.technion.scamurai.receive.SmsBackgroundEngine
 import java.io.File
 
 /**
@@ -13,7 +13,7 @@ import java.io.File
  * decrypted records to `cache/blocked_sms_dump.jsonl`; the tool reads that
  * file with `run-as` and deletes it. Release builds have no such door.
  *
- *     adb shell am broadcast -n com.safesms.app/.debug.DumpHiddenReceiver
+ *     adb shell am broadcast -n com.technion.scamurai/.debug.DumpHiddenReceiver
  */
 class DumpHiddenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

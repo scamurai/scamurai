@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI device test (T-1.2.1, issue #83): installs the debug build on a running
-# emulator, makes SafeSMS the default SMS app, sends the shared dataset with
+# emulator, makes Scamurai the default SMS app, sends the shared dataset with
 # the app closed, and fails if a blocked scam is still visible.
 #
 # Run from the repository root after `flutter build apk --debug`, with one
@@ -10,7 +10,7 @@ set -euo pipefail
 # shellcheck disable=SC2154  # rc is set inside the trap
 trap 'rc=$?; echo "ci_device_test.sh: line $LINENO failed (exit $rc): $BASH_COMMAND" >&2' ERR
 
-package=com.safesms.app
+package=com.technion.scamurai
 apk=build/app/outputs/flutter-apk/app-debug.apk
 
 echo "==> Waiting for the emulator to boot"
@@ -27,7 +27,7 @@ adb install -r -g "$apk"
 # Setup asks for the default SMS role through RoleManager; on an emulator the
 # shell can grant it directly.
 # Right after boot the role service often times out, so try a few times.
-echo "==> Making SafeSMS the default SMS app"
+echo "==> Making Scamurai the default SMS app"
 holders=""
 for attempt in 1 2 3 4 5; do
   adb shell cmd role add-role-holder android.app.role.SMS "$package" 0 || true
@@ -39,14 +39,14 @@ for attempt in 1 2 3 4 5; do
   sleep 10
 done
 if [[ "$holders" != *"$package"* ]]; then
-  echo "SafeSMS is not the default SMS app (holders: '$holders')" >&2
+  echo "Scamurai is not the default SMS app (holders: '$holders')" >&2
   exit 1
 fi
 
 # Start the app once so Android takes it out of the "stopped" state, in which
 # it would get no SMS broadcasts. `send --app-closed` then kills the process
 # without force-stopping it, like a phone closing an app in the background.
-echo "==> Opening SafeSMS once"
+echo "==> Opening Scamurai once"
 adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 10
 

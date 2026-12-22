@@ -1,4 +1,4 @@
-package com.safesms.app.receive
+package com.technion.scamurai.receive
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -6,8 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.safesms.app.MainActivity
-import com.safesms.app.R
+import com.technion.scamurai.MainActivity
+import com.technion.scamurai.R
 
 /**
  * Shows the "new message" notifications. Called only for safe messages.
@@ -23,7 +23,7 @@ object Notifier {
     private const val MAX_LINES = 5
 
     /** Intent extra: the sender whose conversation the tap should open. */
-    const val EXTRA_ADDRESS = "com.safesms.app.ADDRESS"
+    const val EXTRA_ADDRESS = "com.technion.scamurai.ADDRESS"
 
     /** Unseen messages per sender (by [key]), newest last. Main thread only. */
     private val unseen = HashMap<String, ArrayList<String>>()
