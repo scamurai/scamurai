@@ -122,11 +122,11 @@ void main() {
 
   group('search preview', () {
     // Without spaces the cut can fall anywhere, so try every position.
-    for (final emoji in ['🎉', '👍🏽', '👨‍👩‍👧‍👦', '🇮🇱', '❤️']) {
+    for (final emoji in ['🎉', '👍🏽', '👨‍👩‍👧‍👦', '🇮🇱', '❤️', '3️⃣']) {
       test('never starts in the middle of $emoji', () {
+        final text = '${emoji * 60}סוף';
         for (var shift = 0; shift < emoji.length; shift++) {
-          final text = '${'א' * shift}${emoji * 60}סוף';
-          final snippet = snippetAround(text, 'סוף');
+          final snippet = snippetAround(text, 'סוף', before: 40 + shift);
           expect(snippet, startsWith('…$emoji'), reason: 'shift $shift');
           expect(snippet, endsWith('סוף'));
         }
