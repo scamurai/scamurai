@@ -659,10 +659,14 @@ class _Letter extends StatelessWidget {
             children: [
               Expanded(
                 child: message.isIncoming
-                    ? SenderName(
-                        address: message.address,
-                        contactName: message.contactName,
-                        style: heading,
+                    // Keeps a phone number on the side where names start.
+                    ? Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SenderName(
+                          address: message.address,
+                          contactName: message.contactName,
+                          style: heading,
+                        ),
                       )
                     : Text(me, style: heading),
               ),
