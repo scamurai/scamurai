@@ -97,7 +97,7 @@ void main() {
       'לתשלום 120.50 ש.ח https://gov.il/a',
       'ד.נ. גליל עליון, https://gov.il/a',
       'התור נקבע.לפרטים https://gov.il/a',
-      'התור נקבע ל-24.12.נא לאשר ב-gov.il',
+      'התור נקבע ל-24.12.נא לאשר: https://gov.il/a',
       'لديك موعد.للتفاصيل https://gov.il/a',
       'запись в г.Хайфа https://gov.il/a',
       'לפרטים.https://gov.il/a',
