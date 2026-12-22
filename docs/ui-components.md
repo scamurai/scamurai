@@ -18,12 +18,9 @@ The new look arrives with #135. A screen built only from the parts below picks u
 ```dart
 TappableRow(
   onTap: () => _open(message),
-  child: Padding(
-    padding: const EdgeInsets.all(16),
-    child: SenderName(
-      address: message.address,
-      contactName: message.contactName,
-    ),
+  child: SenderName(
+    address: message.address,
+    contactName: message.contactName,
   ),
 )
 ```
