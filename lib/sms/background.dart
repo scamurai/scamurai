@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../filter/organisation_links.dart';
 import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
@@ -27,8 +28,13 @@ Future<void> runSmsBackground() async {
     rootBundle.loadString(RulesSmsFilter.blocklistAsset),
     rootBundle.loadString(BundledWhitelist.sendersAsset),
     rootBundle.loadString(BundledWhitelist.websitesAsset),
+    rootBundle.loadString(OrganisationLinks.namesAsset),
   ]);
-  final activeFilter = RulesSmsFilter.fromJson(assets[0], assets[1]);
+  final activeFilter = RulesSmsFilter.fromJson(
+    assets[0],
+    assets[1],
+    organisations: OrganisationLinks.fromJson(assets[4], assets[3]),
+  );
   final bundledWhitelist = BundledWhitelist.fromJson(assets[2], assets[3]);
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
@@ -81,7 +87,7 @@ Future<void> runSmsBackground() async {
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'cleanExisting') {
       return cleanExistingSms(
-        filter: activeFilter,
+        filter: activeFilter.withoutOrganisations,
         hiddenStore: hiddenStore,
         readInbox: repository.inbox,
         delete: repository.delete,

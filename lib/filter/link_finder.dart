@@ -51,9 +51,7 @@ List<Uri> findLinks(String text) {
 /// Words with a dot, like `ת.ז`, are not links: without `https://` or `www.`,
 /// a word counts only when it ends like a website address.
 bool hasUnreadableLink(String text) {
-  if (_linkStarts.allMatches(text).any((m) => findLinks(m[0]!).isEmpty)) {
-    return true;
-  }
+  if (hasUnreadableUrl(text)) return true;
   final readable = findLinkHosts(text);
   // Names inside a link that was read, like `/מסמך.pdf`, are not addresses.
   final rest = text.replaceAllMapped(
@@ -71,6 +69,11 @@ bool hasUnreadableLink(String text) {
     return _notAscii.hasMatch(address) && _latinEnding.hasMatch(ending);
   });
 }
+
+/// Like [hasUnreadableLink], but only for what is clearly meant as a link: it
+/// starts with a scheme such as `https://`, or with `www.`.
+bool hasUnreadableUrl(String text) =>
+    _linkStarts.allMatches(text).any((m) => findLinks(m[0]!).isEmpty);
 
 /// Whether [host] is a listed domain or a subdomain of one.
 ///

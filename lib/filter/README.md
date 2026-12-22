@@ -10,11 +10,13 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `sender_trust.dart` | `SenderTrust`: contact, trusted sender, personal whitelist or unknown; `SenderClassifier` decides which |
 | `protection_mode.dart` | `ProtectionMode`, strict or filter, and the store that remembers the choice |
 | `whitelist.dart` | `Whitelist`: the bundled trusted senders and websites plus the user's own, and the store that keeps the user's |
+| `organisation_links.dart` | `OrganisationLinks`: a message that names an organisation but links to a website that is not its own |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
 | `data/trusted_senders.json` | Sender names that come trusted, each with its source |
 | `data/trusted_websites.json` | Every entry of `server/src/trusted_domains.mjs`, plus reviewed additions, each with its source |
+| `data/organisation_names.json` | How messages name each owner in `trusted_websites.json`, and websites that are its own but are not on the trusted list |
 | `fake_sms_filter.dart` | Original `SCAM` fake, retained for existing App-team tests |
 
 ## Decisions
@@ -25,7 +27,11 @@ The engine and link finder use pure Dart, with no platform or network calls.
    case, repeated whitespace and invisible text-formatting characters. Each rule
    declares whether it also needs a link.
 4. A `malicious` match overrides `suspicious`, regardless of rule order.
-5. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
+5. A message that names an organisation from `trusted_websites.json` but links
+   to a website that is not its own is `suspicious`, never `malicious`. A link to
+   another trusted organisation does not count, because they write about each other.
+   Only for new messages: the setup cleanup leaves this check out.
+6. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
 
 All rules require links plus phrase combinations. They are a baseline,
 not a validated scam detector. They do not authenticate brands or detect every
@@ -55,6 +61,15 @@ say where it was seen. Names are compared whole: `israel_post` is trusted,
 `IsraelPost`, which a real scam used, is not. To add a website, follow the
 rules at the top of `server/src/trusted_domains.mjs`. Insurance companies and
 payment apps are left out for now by a product decision; users can add them.
+
+## Organisation names
+
+`OrganisationLinks` looks for whole names, also with an attached word such as
+"מ" or "ה". Use a name that means only that organisation: "לקוחות פרטנר" and not
+"פרטנר", "קופת חולים מאוחדת" and not "מאוחדת". Every owner in
+`trusted_websites.json` needs an entry; a test checks this. Put a website in
+`otherWebsites` when it belongs to the organisation but was not reviewed for the
+trusted list: it stops the mismatch and gives no trust.
 
 ## Rule format
 
@@ -140,7 +155,7 @@ parent such as `replit.app` would block unrelated sites.
 ## Integration
 
 `lib/sms/background.dart` loads both Flutter assets once, constructs
-`RulesSmsFilter.fromJson(rulesJson, blocklistJson)`, then signals that the
+`RulesSmsFilter.fromJson(rulesJson, blocklistJson, organisations: ...)`, then signals that the
 background engine is ready. The synchronous `SmsFilter` interface is unchanged.
 
 ## Run from the repository root

@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:safesms/filter/organisation_links.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/filter/whitelist.dart';
 
 /// Evaluates the offline filter. Device timing and leakage use device_test.dart.
 void main(List<String> args) {
@@ -21,6 +23,10 @@ void main(List<String> args) {
     final filter = RulesSmsFilter.fromJson(
       File(RulesSmsFilter.rulesAsset).readAsStringSync(),
       File(RulesSmsFilter.blocklistAsset).readAsStringSync(),
+      organisations: OrganisationLinks.fromJson(
+        File(OrganisationLinks.namesAsset).readAsStringSync(),
+        File(BundledWhitelist.websitesAsset).readAsStringSync(),
+      ),
     );
     final dataset = uci ? _readUci(path) : _readProjectDataset(path);
     final misses = <String>[];
