@@ -2,26 +2,69 @@
 
 What a new screen can use today from [`lib/ui/widgets.dart`](../lib/ui/widgets.dart) and [`lib/ui/theme.dart`](../lib/ui/theme.dart) (T-13.1, #133).
 
-The new look arrives with #135. A screen built only from the parts below picks up most of it without being rewritten.
+The list describes the Floating design (#135, #136), which is in `develop`. A screen built only from these parts gets the look, the text sizes and the screen-reader labels without extra work.
 
 ## Components in `widgets.dart`
 
+### The top of a screen
+
 | Component | Use it for | Main parameters | Used today in |
 |---|---|---|---|
-| `TappableRow` | A list row that opens something. A screen reader hears the whole row as one button. | `onTap`, `child` | Inbox, search results, compose |
-| `SenderName` | A contact name, or the number when there is no contact. Keeps phone numbers left-to-right. | `address`, `contactName`, `style` (optional) | Inbox, search results, conversation title |
-| `KnownContactLabel` | The green "Known contact" label with its icon. | `onDark: true` on the app bar | Inbox, conversation title |
+| `LargeTitleHeader` | The large title of a screen, with an optional back button and a control across from it. Tells a screen reader which screen opened. | `title`, `showBack`, `trailing` | Inbox, new message |
+| `SearchPill` | The button that opens a search: a magnifier and a word. | `label`, `onTap` | Inbox |
 | `SearchField` | A large search field with a close button beside it. | `controller`, `hint`, `closeLabel`, `onChanged`, `onClose`, `autofocus` | Inbox and conversation search |
-| `LoadingIndicator` | The spinning circle while something loads, announced to screen readers. | none | Inbox, conversation |
 | `kSearchPanelColor` | The background behind a `SearchField`. | colour constant | Inbox and conversation search |
 
+### Lists
+
+| Component | Use it for | Main parameters | Used today in |
+|---|---|---|---|
+| `PersonRow` | A row about one person: picture, name, something across from it such as the time, and lines under it. Read as one button. | `avatar`, `title`, `trailing`, `lines`, `onTap` | Inbox, new message |
+| `ContactAvatar` | The round picture: a letter on blue for a contact, a person on grey for anyone else, or an icon. | `contactName`, `size`, `icon` | Inbox, conversation, new message |
+| `SenderName` | A contact name, or the number when there is no contact. Keeps phone numbers left-to-right. | `address`, `contactName`, `style` | Inbox, search results, conversation |
+| `KnownContactLabel` | The blue "Known contact" label with its shield. | none | Inbox, conversation |
+| `SectionHeading` | A bold heading over a group of rows. | the text | Inbox search results |
+| `TappableRow` | Any other row that opens something. A screen reader hears the whole row as one button. | `onTap`, `child` | Inbox search results |
+
+### Buttons
+
+| Component | Use it for | Main parameters | Used today in |
+|---|---|---|---|
+| `FloatingPillButton` | The main action of a list, floating over it. | `icon`, `label`, `onPressed` | Inbox ("new message") |
+| `HeroButton` | The one big button of a first-run screen. | `label`, `onPressed` | Setup |
+| `GlassIconButton` | A round floating button: `GlassIconButton.icon(...)`, or `GlassIconButton.back()` for the back button. | `icon`, `label`, `onPressed` | Conversation |
+
+### Telling the user something
+
+| Component | Use it for | Main parameters | Used today in |
+|---|---|---|---|
+| `MessageBanner` | An error, or a short note, that must be noticed. A screen reader announces it. | `message`, `tone`: `BannerTone.error` or `BannerTone.info` | Setup |
+| `EmptyState` | A list with nothing in it: an icon and a sentence saying why. | `icon`, `message` | Inbox, new message |
+| `LoadingIndicator` | The spinning circle while something loads, announced to screen readers. | none | Inbox, conversation |
+
+### A conversation
+
+| Component | Use it for | Main parameters | Used today in |
+|---|---|---|---|
+| `MessageBubble` | One message, sent or received, with its time. | `message`, `onRetry`, `hasTail`, `highlight`, `isCurrentResult` | Conversation |
+| `ReplyBox` | The text field with "Send", which shows once something is typed. | `onSend` | Conversation |
+| `HeaderFade` | The white that messages scroll away under, behind a floating header. | `child` | Conversation |
+| `GlassPanel` | A rounded white panel floating on a soft shadow. | `radius`, `child` | Conversation |
+
+A row for a message in a new list, such as the spam folder:
+
 ```dart
-TappableRow(
-  onTap: () => _open(message),
-  child: SenderName(
+PersonRow(
+  avatar: ContactAvatar(contactName: message.contactName),
+  title: SenderName(
     address: message.address,
     contactName: message.contactName,
   ),
+  lines: [
+    if (message.contactName != null) const KnownContactLabel(),
+    Text(message.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+  ],
+  onTap: () => _open(message),
 )
 ```
 
@@ -34,7 +77,11 @@ Use the plain Flutter widget and do not set a colour, font or size on it.
 - **Structure:** `AppBar`, `Divider`
 - **Text:** `Theme.of(context).textTheme`: `titleMedium` for a row's title, `bodyMedium` for reading text, `bodySmall` for the smallest text allowed (20)
 
-Constants: `kMinTextSize` (20), `kBodyTextSize` (22), `kTextColor`, `kPrimaryColor`, `kTrustedColor`, `kIncomingBubbleColor`.
+Constants:
+
+- **Text sizes:** `kMinTextSize` (20), `kBodyTextSize` (22)
+- **Text colours:** `kTextColor`, `kQuietTextColor` for times and previews
+- **Meaning:** `kPrimaryColor` (blue, for what can be tapped), `kTrustedColor` (the same blue), `kErrorColor` (always with an icon or words)
 
 ## Not shared yet
 
@@ -42,12 +89,7 @@ These exist only inside one screen, or not at all. Do not copy them into a new s
 
 | Missing | Where it is now | Likely needed by |
 |---|---|---|
-| Section heading over a group of rows | Private in `inbox_screen.dart` | Spam folder (#64) |
-| Contact avatar | Private in `inbox_screen.dart`; built again in `compose_screen.dart` | Spam folder (#64) |
-| Message row (avatar, name, time, preview) | Private in `inbox_screen.dart` | Spam folder (#64) |
 | Trust labels other than "Known contact" | Does not exist | Trust label (#63) |
-| Large choice button | Does not exist | Mode choice (#122) |
-| Warning or error banner | Does not exist; the red is written directly in two screens | Brand and link mismatch (#125) |
-| Empty state | Plain centred text in each screen | Spam folder (#64) |
+| Large button for choosing one of two options | Not needed as a component: #122 uses a tall `FilledButton`, which the theme styles. `HeroButton` is for a single action and cannot mark the current choice | Mode choice (#122) |
 
-Need one of these, or something else? Comment on #135 with the screen it is for. Only Dev D changes `theme.dart` and `widgets.dart`.
+Need one of these, or something else? Comment on #137 with the screen it is for. Only Dev D changes `theme.dart` and `widgets.dart`.
