@@ -9,3 +9,16 @@ preview_urls = false
 name = "CHECK_RATE_LIMIT"
 namespace_id = "78001"
 simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "REPORT_RATE_LIMIT"
+namespace_id = "129001"
+simple = { limit = 10, period = 60 }
+
+[[durable_objects.bindings]]
+name = "REPORTS"
+class_name = "ReportStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReportStore"]
