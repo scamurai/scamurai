@@ -62,6 +62,7 @@ void main() {
       ar.setupButton,
       ar.setupRefused,
       ar.setupOpenSettings,
+      ar.about,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });
