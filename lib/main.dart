@@ -13,6 +13,7 @@ import 'setup/pin_store.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
 import 'sms/fake_message_repository.dart';
+import 'sms/hidden_messages.dart';
 import 'sms/message_repository.dart';
 import 'ui/app.dart';
 import 'ui/notification_taps.dart';
@@ -60,6 +61,7 @@ void main() {
           ? ProtectionModeStore(appFile(ProtectionModeStore.fileName))
           : null,
       pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
+      hiddenMessages: onPhone ? const BackgroundHiddenMessages() : null,
     ),
   );
 }

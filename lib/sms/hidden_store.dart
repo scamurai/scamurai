@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// A message the filter blocked. Never shown, never notified, never in the
-/// phone's SMS store.
+/// A message the filter blocked. Shown only in the spam folder, never
+/// notified, never in the phone's SMS store.
 class BlockedSms {
   /// Creates a blocked message record.
   const BlockedSms({
@@ -59,8 +59,8 @@ class BlockedSms {
 /// plain record from an older version, still read, and sealed by
 /// [sealPlainLines].
 ///
-/// The MVP has no screen for it; the leak test and a later recovery screen
-/// read it with [all].
+/// The spam folder reads it through `HiddenMessages`, and the leak test with
+/// [all].
 class HiddenStore {
   /// Creates the store on [file]. [cipher] is the channel whose `sealHidden`
   /// and `openHidden` methods encrypt and decrypt lines (the background
