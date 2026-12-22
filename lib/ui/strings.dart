@@ -304,7 +304,7 @@ class Strings {
     pinFailed: 'حدث خطأ. حاول مرة أخرى.',
     pinContinue: 'متابعة',
     // Spam folder.
-    spamFolder: 'الرسائل غير المرغوب فيها',
+    spamFolder: 'مجلد الرسائل المزعجة',
     spamFolderFailed: 'تعذّر فتح المجلد. حاول مرة أخرى.',
     unknownSenders: 'مرسلون غير معروفين',
     unknownSendersNote: 'رسائل ممن ليسوا في قائمتك',
