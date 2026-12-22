@@ -34,8 +34,10 @@ flutter run -t tool/design/main.dart
 
 Search and "new message" are drawn but do nothing; only the look is being chosen.
 
-`test/design/directions_test.dart` checks text size, contrast, tap size and labels in both languages. To save new screenshots, give it a folder of fonts named `<family>-<weight>.ttf` (Roboto, MaterialIcons, Noto Sans Hebrew, Noto Naskh Arabic, Noto Color Emoji):
+`test/design/directions_test.dart` checks text size, contrast, tap size and labels in both languages. It checks the inbox rows' colours one by one, because Flutter's own contrast check skips a row that is read as one label. It also opens a conversation longer than the screen and checks that nothing covers its oldest message. To save new screenshots, give it a folder of fonts named `<family>-<weight>.ttf` (Roboto, MaterialIcons, Noto Sans Hebrew, Noto Naskh Arabic, Noto Color Emoji):
 
 ```bash
 DESIGN_FONTS=<fonts> DESIGN_SHOTS=<output> flutter test test/design
 ```
+
+This saves one picture per screen. The pictures above are several of those joined side by side by hand.

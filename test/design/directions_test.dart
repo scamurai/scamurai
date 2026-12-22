@@ -8,9 +8,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/theme.dart';
+import 'package:safesms/ui/widgets.dart';
 
 import '../../tool/design/directions.dart';
 import '../../tool/design/main.dart';
@@ -76,6 +80,87 @@ Future<void> _checkScreen(WidgetTester tester, String name) async {
   debugDisableShadows = true;
 }
 
+/// The contrast ratio of two opaque colours, as WCAG defines it.
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+}
+
+/// Checks the colour of every text and icon in the inbox rows on the page.
+/// [textContrastGuideline] skips them: a screen reader hears a whole row as
+/// one label, and the guideline finds no single text with that label.
+void _checkRowContrast(Direction direction) {
+  final texts = find.descendant(
+    of: find.byType(TappableRow),
+    matching: find.byType(RichText),
+  );
+  var checked = 0;
+  for (final element in texts.evaluate()) {
+    // The picture's letter is decorative and sits on its own colour.
+    if (element.findAncestorWidgetOfExactType<ExcludeSemantics>() case final e?
+        when e.excluding) {
+      continue;
+    }
+    final span = (element.widget as RichText).text;
+    expect(
+      _contrast(span.style!.color!, direction.palette.page),
+      greaterThanOrEqualTo(4.5),
+      reason: '${direction.name}: "${span.toPlainText()}"',
+    );
+    checked++;
+  }
+  // Name, time and preview of each of the five conversations.
+  expect(checked, greaterThanOrEqualTo(15));
+}
+
+/// Opens a conversation longer than the screen in [direction], scrolls to
+/// its oldest message and checks that nothing covers any part of it.
+Future<void> _checkOldestMessage(
+  WidgetTester tester,
+  Direction direction,
+  String language,
+) async {
+  final sample = designSamples(language).first;
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: Locale(language),
+      supportedLocales: supportedLanguages,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: direction.theme(),
+      home: DesignConversation(
+        direction: direction,
+        messages: [
+          for (var i = 0; i < 30; i++)
+            Message(
+              id: 'long-$i',
+              address: sample.address,
+              body: 'message $i',
+              timestamp: sample.timestamp.add(Duration(minutes: i)),
+              isIncoming: i.isEven,
+              contactName: sample.contactName,
+            ),
+        ],
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  final oldest = find.text('message 0');
+  expect(oldest, findsNothing, reason: 'must be longer than the screen');
+  final list = find.byType(ListView);
+  for (var i = 0; i < 20; i++) {
+    await tester.drag(list, const Offset(0, 400));
+    await tester.pumpAndSettle();
+  }
+  expect(oldest, findsOneWidget);
+  for (final at in [Alignment.topCenter, Alignment.center]) {
+    expect(
+      oldest.hitTestable(at: at),
+      findsOneWidget,
+      reason: '${direction.name}: the oldest message is covered at $at',
+    );
+  }
+}
+
 void main() {
   setUpAll(() async {
     final fonts = _fonts;
@@ -104,11 +189,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         await _checkScreen(tester, '${direction.name}-$language-inbox');
+        _checkRowContrast(direction);
 
         await tester.tap(find.text(language == 'he' ? 'מיכל' : 'ميسون'));
         await tester.pumpAndSettle();
         await _checkScreen(tester, '${direction.name}-$language-conversation');
-        // Nothing floating covers a message, not even the oldest one.
+        // Nothing floating covers these few messages. The test below checks
+        // a conversation longer than the screen.
         for (final m in designSamples(language).take(4)) {
           expect(find.text(m.body).hitTestable(), findsOneWidget);
         }
@@ -141,6 +228,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         semantics.dispose();
+      });
+
+      testWidgets('${direction.name} in $language: nothing covers the oldest '
+          'message of a long conversation', (tester) async {
+        tester.view
+          ..physicalSize = const Size(412, 915)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _checkOldestMessage(tester, direction, language);
       });
     }
   }
