@@ -270,38 +270,21 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 
   /// The large title, with search across from it.
-  Widget _header(Strings strings) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              // A screen reader says this name when the screen opens.
-              namesRoute: true,
-              // One word, so with large text it shrinks instead of breaking.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  strings.inboxTitle,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.info_outline, color: kQuietTextColor),
-            tooltip: strings.about,
-            onPressed: () => AboutScreen.open(context),
-          ),
-          const SizedBox(width: 8),
-          SearchPill(label: strings.searchAll, onTap: _openSearch),
-        ],
-      ),
-    );
-  }
+  Widget _header(Strings strings) => LargeTitleHeader(
+    title: strings.inboxTitle,
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+          tooltip: strings.about,
+          onPressed: () => AboutScreen.open(context),
+        ),
+        const SizedBox(width: 8),
+        SearchPill(label: strings.searchAll, onTap: _openSearch),
+      ],
+    ),
+  );
 
   Future<void> _compose() async {
     await Navigator.of(context).push(
@@ -487,8 +470,7 @@ class _MessageHitTile extends StatelessWidget {
   }
 }
 
-/// One conversation in the list. The line under it starts at the text, so
-/// the pictures stand in a clean column.
+/// One conversation in the list: who, when, and the newest message.
 class _ConversationTile extends StatelessWidget {
   const _ConversationTile({required this.latest, required this.onTap});
 
@@ -501,68 +483,29 @@ class _ConversationTile extends StatelessWidget {
     final preview = latest.isIncoming
         ? latest.body
         : '${strings.youPrefix}${latest.body}';
-    return TappableRow(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: ContactAvatar(contactName: latest.contactName),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 16, 14),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: kHairlineColor)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: SenderName(
-                              address: latest.address,
-                              contactName: latest.contactName,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          formatMessageTime(
-                            latest.timestamp,
-                            yesterday: strings.yesterday,
-                          ),
-                          style: const TextStyle(
-                            fontSize: kMinTextSize,
-                            color: kQuietTextColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (latest.contactName != null) const KnownContactLabel(),
-                    const SizedBox(height: 2),
-                    Text(
-                      preview,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: kQuietTextColor),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    return PersonRow(
+      avatar: ContactAvatar(contactName: latest.contactName),
+      title: SenderName(
+        address: latest.address,
+        contactName: latest.contactName,
       ),
+      trailing: Text(
+        formatMessageTime(latest.timestamp, yesterday: strings.yesterday),
+        style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
+      ),
+      lines: [
+        if (latest.contactName != null) const KnownContactLabel(),
+        const SizedBox(height: 2),
+        Text(
+          preview,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: kQuietTextColor),
+        ),
+      ],
+      onTap: onTap,
     );
   }
 }
