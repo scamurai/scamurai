@@ -7,6 +7,7 @@ import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/spam_folder_screen.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/widgets.dart';
 
 /// Keeps the PIN in memory: widget tests cannot wait for real files.
 class _MemoryPinStore implements PinStore {
@@ -127,6 +128,11 @@ void main() {
     expect(find.text('never checked'), findsNothing);
     expectNoLinks(tester);
     expect(pins.pin, isNull);
+
+    await open(tester, 'see http://shop.example');
+    expect(find.byType(MessageBubble), findsOneWidget);
+    expect(find.text('could not be saved'), findsNothing);
+    expectNoLinks(tester);
   });
 
   testWidgets('blocked messages need the PIN, chosen the first time', (
@@ -144,6 +150,8 @@ void main() {
       expect(find.text(body), findsOneWidget);
     }
     expect(find.text('older unknown'), findsNothing);
+    expectNoLinks(tester);
+    await open(tester, 'pay http://bad.example');
     expectNoLinks(tester);
   });
 
@@ -186,17 +194,24 @@ void main() {
   });
 
   for (final locale in supportedLanguages) {
-    testWidgets('$locale: accessible, also with large text', (tester) async {
+    testWidgets('$locale: accessible on a small phone with large text', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await openFolder(tester, locale: locale);
       final strings = Strings.forLanguage(locale.languageCode);
-      for (var screen = 0; screen < 2; screen++) {
+      final next = [strings.unknownSenders, 'see http://shop.example', null];
+      for (final text in next) {
         expect(tester.takeException(), isNull);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
-        if (screen == 0) await open(tester, strings.unknownSenders);
+        if (text != null) await open(tester, text);
       }
     });
   }

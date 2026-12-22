@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../sms/hidden_messages.dart';
 import '../sms/hidden_store.dart';
+import '../sms/message_repository.dart';
 import 'format.dart';
 import 'pin_gate.dart';
 import 'strings.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 /// The spam folder: every hidden message, in two groups. Unknown senders open
@@ -77,25 +79,21 @@ class _SpamFolderScreenState extends State<SpamFolderScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.spamFolder)),
-      body: _body(strings),
-    );
+    return _TitledPage(title: strings.spamFolder, child: _body(strings));
   }
 
   Widget _body(Strings strings) {
     if (_failed) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Text(strings.spamFolderFailed, textAlign: TextAlign.center),
-              const SizedBox(height: 24),
-              FilledButton(onPressed: _retry, child: Text(strings.tryAgain)),
-            ],
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          MessageBanner(
+            message: strings.spamFolderFailed,
+            tone: BannerTone.error,
           ),
-        ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _retry, child: Text(strings.tryAgain)),
+        ],
       );
     }
     final messages = _messages;
@@ -154,7 +152,7 @@ class _GroupRow extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Row(
           children: [
-            Icon(icon),
+            Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -171,7 +169,11 @@ class _GroupRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right),
+            const Icon(
+              Icons.chevron_right,
+              size: kFieldIconSize,
+              color: kQuietTextColor,
+            ),
           ],
         ),
       ),
@@ -179,8 +181,27 @@ class _GroupRow extends StatelessWidget {
   }
 }
 
-/// The messages of one group, newest first. The texts are plain, so a link
-/// in them cannot be tapped.
+/// A screen of the folder: a large title with a back button over [child].
+class _TitledPage extends StatelessWidget {
+  const _TitledPage({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          LargeTitleHeader(title: title, showBack: true),
+          Expanded(child: child),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The messages of one group, newest first. Tapping one shows all of it.
 class _HiddenListScreen extends StatelessWidget {
   const _HiddenListScreen({required this.title, required this.messages});
 
@@ -190,60 +211,77 @@ class _HiddenListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: messages.isEmpty
-          ? Center(
-              child: Text(
-                strings.noHiddenMessages,
-                textAlign: TextAlign.center,
-              ),
+    return _TitledPage(
+      title: title,
+      child: messages.isEmpty
+          ? EmptyState(
+              icon: Icons.inbox_outlined,
+              message: strings.noHiddenMessages,
             )
-          : ListView.separated(
+          : ListView.builder(
               itemCount: messages.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, index) => _HiddenTile(messages[index]),
+              itemBuilder: (context, index) => _HiddenRow(messages[index]),
             ),
     );
   }
 }
 
-class _HiddenTile extends StatelessWidget {
-  const _HiddenTile(this.sms);
+class _HiddenRow extends StatelessWidget {
+  const _HiddenRow(this.sms);
 
   final BlockedSms sms;
 
   @override
-  Widget build(BuildContext context) {
-    final time = formatMessageTime(
-      sms.timestamp,
-      yesterday: Strings.of(context).yesterday,
-    );
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SenderName(address: sms.sender, contactName: null),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(time, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(sms.body),
-          ],
-        ),
+  Widget build(BuildContext context) => PersonRow(
+    avatar: const ContactAvatar(contactName: null),
+    title: SenderName(address: sms.sender, contactName: null),
+    trailing: Text(
+      formatMessageTime(
+        sms.timestamp,
+        yesterday: Strings.of(context).yesterday,
       ),
-    );
-  }
+      style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
+    ),
+    lines: [
+      const SizedBox(height: 2),
+      Text(
+        sms.body,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: kBodyTextSize, color: kQuietTextColor),
+      ),
+    ],
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => _HiddenMessageScreen(sms))),
+  );
+}
+
+/// One hidden message in full. The text is plain, so a link in it cannot be
+/// tapped, and there is no reply box.
+class _HiddenMessageScreen extends StatelessWidget {
+  const _HiddenMessageScreen(this.sms);
+
+  final BlockedSms sms;
+
+  @override
+  Widget build(BuildContext context) => _TitledPage(
+    // Isolated, so a "+" stays before the number in a right-to-left title.
+    title: isPhoneNumber(sms.sender) ? '\u2066${sms.sender}\u2069' : sms.sender,
+    child: ListView(
+      children: [
+        MessageBubble(
+          message: Message(
+            id: 'hidden',
+            address: sms.sender,
+            body: sms.body,
+            timestamp: sms.timestamp,
+            isIncoming: true,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Gives every screen the app's [HiddenMessages].
