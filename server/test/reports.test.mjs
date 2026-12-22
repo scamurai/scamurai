@@ -100,7 +100,7 @@ test('reports require an authenticated JSON POST with no query string', async (t
 test('the per-IP report limit prevents writes without throttling /check', async (t) => {
   const { post, keys, writes } = await setup(t, { allowed: false });
   assert.equal((await post(report)).status, 429);
-  assert.equal((await post({ url: 'https://bank.example' }, '/check')).status, 200);
+  assert.equal((await post({ hostname: 'bank.example' }, '/check')).status, 200);
   assert.deepEqual(keys, [ip]);
   assert.deepEqual(writes, []);
 });
