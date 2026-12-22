@@ -19,6 +19,11 @@ void main() {
           list.trustOf(sender, isContact: false);
       expect(trustOf('BituahLeumi'), SenderTrust.trustedSender);
       expect(trustOf('israel_post'), SenderTrust.trustedSender);
+      expect(trustOf('Leumi'), SenderTrust.trustedSender);
+      // The health fund writes its name both ways.
+      expect(trustOf('Leumit'), SenderTrust.trustedSender);
+      expect(trustOf('LEUMIT'), SenderTrust.trustedSender);
+      expect(trustOf('Leumi-Info'), SenderTrust.unknown);
       // The name a real scam in the dataset used.
       expect(trustOf('IsraelPost'), SenderTrust.unknown);
       expect(trustOf('+972501234567'), SenderTrust.unknown);

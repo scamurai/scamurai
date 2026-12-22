@@ -26,6 +26,13 @@ Future<void> _openConversation(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Writes a reply, so that "Send" shows and gets checked too.
+Future<void> _writeReply(WidgetTester tester) async {
+  await tester.enterText(find.byType(TextField), 'שלום');
+  await tester.pumpAndSettle();
+  expect(find.text(Strings.he.send), findsOneWidget);
+}
+
 /// Opens a conversation whose last sent message failed ("not sent" box).
 Future<FakeMessageRepository> _openFailedConversation(
   WidgetTester tester,
@@ -130,6 +137,7 @@ void main() {
 
     testWidgets('a conversation', (tester) async {
       await _openConversation(tester);
+      await _writeReply(tester);
       _expectNoSmallText(tester);
     });
 
@@ -175,6 +183,7 @@ void main() {
     testWidgets('a conversation', (tester) async {
       final handle = tester.ensureSemantics();
       await _openConversation(tester);
+      await _writeReply(tester);
       await _expectAccessible(tester);
       handle.dispose();
     });
@@ -227,6 +236,7 @@ void main() {
       await tester.tap(find.text('רחל'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'תודה רבה');
+      await tester.pump();
       await tester.tap(find.text(Strings.he.send));
       await tester.pumpAndSettle();
       final sent = (await repo.messages('+972500000003')).last;
@@ -277,7 +287,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('אל תשכחי לקחת את הכדורים'), findsOneWidget);
       expect(find.byType(ReplyBox), findsOneWidget);
-      expect(find.text(Strings.he.send), findsOneWidget);
     });
 
     testWidgets('start a new message (1 tap) and pick who gets it (2 taps)', (

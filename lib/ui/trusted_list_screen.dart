@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../filter/whitelist.dart';
 import 'format.dart';
 import 'strings.dart';
+import 'theme.dart';
 import 'trust_sender_bar.dart';
-import 'widgets.dart';
 import 'whitelist_scope.dart';
+import 'widgets.dart';
 
 /// The senders and websites the user trusts, with a field to add each kind
 /// and a button to remove each one.
@@ -18,38 +20,52 @@ class TrustedListScreen extends StatelessWidget {
     final controller = WhitelistScope.maybeOf(context);
     final personal = controller?.whitelist?.personal;
     return Scaffold(
-      appBar: AppBar(title: Text(strings.trustedList)),
-      body: controller == null || personal == null
-          ? const LoadingIndicator()
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(strings.trustExplanation),
-                const SizedBox(height: 24),
-                _TrustedSection(
-                  title: strings.trustedSenders,
-                  empty: strings.noTrustedSenders,
-                  hint: strings.addSenderHint,
-                  refused: strings.senderRefused,
-                  entries: personal.senders,
-                  onAdd: controller.addSender,
-                  onRemove: controller.removeSender,
-                ),
-                const SizedBox(height: 32),
-                _TrustedSection(
-                  title: strings.trustedWebsites,
-                  empty: strings.noTrustedWebsites,
-                  hint: strings.addWebsiteHint,
-                  refused: strings.websiteRefused,
-                  entries: personal.websites,
-                  onAdd: controller.addWebsite,
-                  onRemove: controller.removeWebsite,
-                  isAddress: true,
-                ),
-              ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            LargeTitleHeader(title: strings.trustedList, showBack: true),
+            Expanded(
+              child: controller == null || personal == null
+                  ? const LoadingIndicator()
+                  : _sections(strings, controller, personal),
             ),
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _sections(
+    Strings strings,
+    WhitelistController controller,
+    PersonalWhitelist personal,
+  ) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+    children: [
+      Text(strings.trustExplanation),
+      const SizedBox(height: 24),
+      _TrustedSection(
+        title: strings.trustedSenders,
+        empty: strings.noTrustedSenders,
+        hint: strings.addSenderHint,
+        refused: strings.senderRefused,
+        entries: personal.senders,
+        onAdd: controller.addSender,
+        onRemove: controller.removeSender,
+      ),
+      const SizedBox(height: 32),
+      _TrustedSection(
+        title: strings.trustedWebsites,
+        empty: strings.noTrustedWebsites,
+        hint: strings.addWebsiteHint,
+        refused: strings.websiteRefused,
+        entries: personal.websites,
+        onAdd: controller.addWebsite,
+        onRemove: controller.removeWebsite,
+        isAddress: true,
+      ),
+    ],
+  );
 }
 
 /// One kind of entry: its heading, the entries, and the field that adds one.
@@ -175,9 +191,9 @@ class _TrustedSectionState extends State<_TrustedSection> {
             hintMaxLines: 2,
             errorText: _error,
             errorMaxLines: 4,
-            errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
+            errorStyle: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: kErrorColor),
           ),
           onSubmitted: (_) => _add(),
         ),

@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
-import 'highlight.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trust_sender_bar.dart';
 import 'widgets.dart';
+
+export 'widgets.dart' show MessageBubble, ReplyBox;
 
 /// Every message with one address, oldest at the top, with a reply box.
 /// Updates live when a message with this address is stored.
@@ -379,52 +380,139 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  /// Below this height (of the space above the keyboard) the header drops
+  /// the picture, so that the message being answered stays readable. Grows
+  /// with the phone's text size, because the messages do too.
+  static const _fullHeaderMinHeight = 460.0;
+
   Widget _scaffold(BuildContext context, Strings strings) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    // While the user types, the space goes to the message being answered.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hasIncoming = _messages?.any((m) => m.isIncoming) ?? false;
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: _contactName != null ? 96 : 72,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SenderName(
-              address: widget.address,
-              contactName: _contactName,
-              style: Theme.of(context).appBarTheme.titleTextStyle,
-            ),
-            if (_contactName != null) const KnownContactLabel(onDark: true),
-          ],
-        ),
-        actions: [
-          if (!_searching)
-            IconButton(
-              icon: const Icon(Icons.search, size: 36),
-              tooltip: strings.search,
-              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-              onPressed: _messages == null ? null : _openSearch,
-            ),
-        ],
-      ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (_searching) _searchBar(strings),
-            Expanded(child: _messageList()),
-            if (!_searching) ...[
-              if (_messages?.any((m) => m.isIncoming) ?? false)
-                TrustSenderBar(
-                  address: widget.address,
-                  isContact: _contactName != null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                _searching ||
+                constraints.maxHeight < textScaler.scale(_fullHeaderMinHeight);
+            // Room above the oldest message, clear of the floating header.
+            final top = compact
+                ? 12.0
+                : 130 + textScaler.scale(_contactName != null ? 60 : 30);
+            return Column(
+              children: [
+                if (compact) _compactHeader(strings),
+                if (_searching) _searchBar(strings),
+                Expanded(
+                  // Keeps its place in the list when the header changes.
+                  key: const ValueKey('messages'),
+                  child: Stack(
+                    children: [
+                      _messageList(top: top),
+                      // The messages scroll away under the floating header.
+                      if (!compact)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: HeaderFade(child: _header(strings)),
+                        ),
+                    ],
+                  ),
                 ),
-              const Divider(height: 1),
-              ReplyBox(
-                onSend: (text) => widget.repository.send(widget.address, text),
-              ),
-            ],
-          ],
+                if (!_searching && !typing && hasIncoming)
+                  TrustSenderBar(
+                    address: widget.address,
+                    isContact: _contactName != null,
+                  ),
+                if (!_searching)
+                  ReplyBox(
+                    onSend: (text) =>
+                        widget.repository.send(widget.address, text),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+
+  /// Back and search in round buttons, and between them who the conversation
+  /// is with: their picture, with their name on a card across its bottom.
+  Widget _header(Strings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GlassIconButton.back(),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ContactAvatar(contactName: _contactName, size: 72),
+                // The name's card overlaps the picture, as one badge.
+                Transform.translate(
+                  offset: const Offset(0, -10),
+                  child: _nameCard(),
+                ),
+              ],
+            ),
+          ),
+          _searchButton(strings),
+        ],
+      ),
+    );
+  }
+
+  /// The header without the picture, for a short screen, an open keyboard
+  /// and searching. It never hides who the conversation is with.
+  Widget _compactHeader(Strings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      child: Row(
+        children: [
+          GlassIconButton.back(),
+          Expanded(child: Center(heightFactor: 1, child: _nameCard())),
+          if (!_searching) _searchButton(strings),
+        ],
+      ),
+    );
+  }
+
+  /// The name or number, and "Known contact" for a saved contact.
+  Widget _nameCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: GlassPanel(
+        radius: 24,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+          child: Semantics(
+            header: true,
+            // A screen reader says this when the conversation opens.
+            namesRoute: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SenderName(address: widget.address, contactName: _contactName),
+                if (_contactName != null) const KnownContactLabel(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchButton(Strings strings) => GlassIconButton.icon(
+    icon: Icons.search,
+    label: strings.search,
+    onPressed: _messages == null ? null : _openSearch,
+  );
 
   /// A large search field with a close button, and under it which result
   /// is shown and two big arrow buttons: up for older, down for newer.
@@ -501,7 +589,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  Widget _messageList() {
+  /// The messages, with [top] of room above the oldest one.
+  Widget _messageList({required double top}) {
     final messages = _messages;
     if (messages == null) {
       return const LoadingIndicator();
@@ -515,7 +604,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       child: ListView.builder(
         controller: _scroll,
         reverse: true,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.only(top: top, bottom: 8),
         itemCount: messages.length + extra,
         itemBuilder: (context, index) {
           if (index == messages.length) {
@@ -524,7 +613,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: LoadingIndicator(),
             );
           }
-          final message = messages[messages.length - 1 - index];
+          final at = messages.length - 1 - index;
+          final message = messages[at];
+          // Only the last message in a row from one side points.
+          final hasTail =
+              index == 0 || messages[at + 1].isIncoming != message.isIncoming;
           final isMatch = _searching && _matchIds.contains(message.id);
           return _Tracked(
             key: ValueKey(message.id),
@@ -533,6 +626,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             child: MessageBubble(
               message: message,
               onRetry: widget.repository.resend,
+              hasTail: hasTail,
               highlight: isMatch ? _query.trim() : null,
               isCurrentResult: isMatch && _matchIds[_current] == message.id,
             ),
@@ -586,273 +680,4 @@ class _TrackedState extends State<_Tracked> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// One message. Incoming messages sit on the reading-start side (right in
-/// Hebrew), sent messages on the other side, like other messaging apps.
-class MessageBubble extends StatelessWidget {
-  /// Creates a bubble for [message].
-  const MessageBubble({
-    super.key,
-    required this.message,
-    this.onRetry,
-    this.highlight,
-    this.isCurrentResult = false,
-  });
-
-  /// The message to show.
-  final Message message;
-
-  /// Sends a [Message.failed] message again; null hides the button.
-  final Future<void> Function(Message message)? onRetry;
-
-  /// Searched text to mark in yellow wherever it appears; null marks none.
-  final String? highlight;
-
-  /// True for the search result being shown: the bubble gets a thick frame.
-  final bool isCurrentResult;
-
-  @override
-  Widget build(BuildContext context) {
-    final incoming = message.isIncoming;
-    final strings = Strings.of(context);
-    final background = incoming ? kIncomingBubbleColor : kPrimaryColor;
-    final foreground = incoming ? kTextColor : Colors.white;
-    return Align(
-      alignment: incoming
-          ? AlignmentDirectional.centerStart
-          : AlignmentDirectional.centerEnd,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.85,
-        ),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(18),
-            border: isCurrentResult
-                ? Border.all(color: kSearchCurrentColor, width: 4)
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Plain text: selectable text opened a copy / share menu on a
-              // long press, which confused seniors and cost time to build.
-              // A screen reader hears the text and its time as one item,
-              // and "me:" before a message the user sent (sighted users
-              // tell the two sides apart by colour and position).
-              MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _body(
-                      semanticsLabel: incoming
-                          ? null
-                          : '${strings.youPrefix}${message.body}',
-                      style: TextStyle(
-                        fontSize: kBodyTextSize,
-                        height: 1.35,
-                        color: foreground,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _timeLabel(message.timestamp, strings),
-                      style: TextStyle(
-                        fontSize: kMinTextSize,
-                        color: foreground,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (message.failed) ...[
-                const SizedBox(height: 6),
-                _NotSent(message: message, onRetry: onRetry),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-extension on MessageBubble {
-  /// The message text, with every match of [highlight] in black on yellow.
-  Widget _body({String? semanticsLabel, required TextStyle style}) {
-    final marked = highlightSpan(message.body, highlight);
-    if (marked == null) {
-      return Text(message.body, semanticsLabel: semanticsLabel, style: style);
-    }
-    return Text.rich(marked, semanticsLabel: semanticsLabel, style: style);
-  }
-}
-
-/// White box under a sent message that did not go out: "not sent" in dark
-/// red (with an icon, so it does not rely on colour alone) and a large
-/// "send again" button that resends the same message.
-class _NotSent extends StatefulWidget {
-  const _NotSent({required this.message, required this.onRetry});
-
-  final Message message;
-  final Future<void> Function(Message message)? onRetry;
-
-  @override
-  State<_NotSent> createState() => _NotSentState();
-}
-
-class _NotSentState extends State<_NotSent> {
-  bool _busy = false;
-
-  Future<void> _retry() async {
-    final onRetry = widget.onRetry;
-    if (onRetry == null || _busy) return;
-    setState(() => _busy = true);
-    try {
-      await onRetry(widget.message);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              Strings.of(context).sendFailed,
-              style: const TextStyle(fontSize: kBodyTextSize),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const red = Color(0xFFB00020);
-    final strings = Strings.of(context);
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error, color: red, size: 24),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  strings.notSent,
-                  style: const TextStyle(
-                    fontSize: kMinTextSize,
-                    fontWeight: FontWeight.bold,
-                    color: red,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (widget.onRetry != null) ...[
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _busy ? null : _retry,
-              icon: const Icon(Icons.refresh, size: 28),
-              label: Text(strings.tryAgain),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// `HH:mm` for today, otherwise the day followed by `HH:mm`.
-String _timeLabel(DateTime time, Strings strings) {
-  final day = formatMessageTime(time, yesterday: strings.yesterday);
-  final clock = formatClock(time);
-  return day == clock ? clock : '$day $clock';
-}
-
-/// A large text field and send button. Clears itself after a successful send.
-class ReplyBox extends StatefulWidget {
-  /// Creates the reply box; [onSend] gets the trimmed text.
-  const ReplyBox({super.key, required this.onSend});
-
-  /// Sends the text. If it throws, the text stays in the box.
-  final Future<void> Function(String text) onSend;
-
-  @override
-  State<ReplyBox> createState() => _ReplyBoxState();
-}
-
-class _ReplyBoxState extends State<ReplyBox> {
-  final _controller = TextEditingController();
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await widget.onSend(text);
-      _controller.clear();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              Strings.of(context).sendFailed,
-              style: const TextStyle(fontSize: kBodyTextSize),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = Strings.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.newline,
-              style: const TextStyle(fontSize: kBodyTextSize),
-              decoration: InputDecoration(hintText: strings.replyHint),
-            ),
-          ),
-          const SizedBox(width: 10),
-          FilledButton.icon(
-            onPressed: _sending ? null : _send,
-            icon: const Icon(Icons.send, size: 28),
-            label: Text(strings.send),
-          ),
-        ],
-      ),
-    );
-  }
 }
