@@ -78,6 +78,12 @@ void main() {
       'gov.il ftp://other.example/x',
       'gov.il www.пример.рф',
       'gov.il ב-other.example',
+      'gov.il ב-other.exampleשלום',
+      'gov.il דוגמה.co.il',
+      'gov.il пример.РФ',
+      'gov.il उदाहरण.भारत',
+      'gov.il xn--e1afmkfd.xn--p1ai',
+      'https://gov.il/a\u200Eпример.рф',
     ]) {
       expect(list.trustsLinksIn(text), isFalse, reason: text);
     }
@@ -86,6 +92,16 @@ void main() {
       'היכנסו לgov.il/a.',
       'https://www.gov.il/he/דף תודה',
       'שלום. לפרטים: https://gov.il/a?b=1.5',
+      'נא להביא ת.ז לתור https://gov.il/a',
+      'נא להביא ת.ז. https://gov.il/a',
+      'לתשלום 120.50 ש.ח https://gov.il/a',
+      'ד.נ. גליל עליון, https://gov.il/a',
+      'התור נקבע.לפרטים https://gov.il/a',
+      'התור נקבע ל-24.12.נא לאשר ב-gov.il',
+      'لديك موعد.للتفاصيل https://gov.il/a',
+      'запись в г.Хайфа https://gov.il/a',
+      'לפרטים.https://gov.il/a',
+      'https://gov.il/מסמך.pdf',
     ]) {
       expect(list.trustsLinksIn(text), isTrue, reason: text);
     }
