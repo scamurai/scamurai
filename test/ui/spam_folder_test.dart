@@ -219,6 +219,32 @@ void main() {
     expect(find.text(he.unknownSenders), findsOneWidget);
   });
 
+  testWidgets('the inbox row opens the folder', (tester) async {
+    await tester.pumpWidget(
+      SafeSmsApp(
+        repository: FakeMessageRepository(),
+        pinStore: pins,
+        hiddenMessages: hidden,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(he.spamFolder));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpamFolderScreen), findsOneWidget);
+    expect(find.text(he.unknownSenders), findsOneWidget);
+    expect(find.text(he.blockedAsScam), findsOneWidget);
+  });
+
+  testWidgets('without a PIN store the inbox has no spam folder row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      SafeSmsApp(repository: FakeMessageRepository(), hiddenMessages: hidden),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(he.spamFolder), findsNothing);
+  });
+
   for (final locale in supportedLanguages) {
     testWidgets('$locale: accessible on a small phone with large text', (
       tester,

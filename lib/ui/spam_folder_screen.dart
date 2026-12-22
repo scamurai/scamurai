@@ -327,6 +327,50 @@ class _HiddenMessageScreen extends StatelessWidget {
   );
 }
 
+/// The row in the inbox that opens the spam folder. A row with words: a third
+/// round button does not fit on a small phone.
+class SpamFolderRow extends StatelessWidget {
+  /// Creates the row. Show it only when [SpamFolderScreen.isAvailable].
+  const SpamFolderRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => TappableRow(
+    onTap: () {
+      final messages = HiddenMessagesScope.maybeOf(context)!;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SpamFolderScreen(messages: messages),
+        ),
+      );
+    },
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.report_outlined,
+            size: kFieldIconSize,
+            color: kPrimaryColor,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              Strings.of(context).spamFolder,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          const Icon(
+            Icons.chevron_right,
+            size: kFieldIconSize,
+            color: kQuietTextColor,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Gives every screen the app's [HiddenMessages].
 class HiddenMessagesScope extends InheritedWidget {
   /// Provides [messages] to [child].

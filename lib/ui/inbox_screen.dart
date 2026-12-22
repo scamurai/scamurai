@@ -11,6 +11,7 @@ import 'format.dart';
 import 'highlight.dart';
 import 'notification_taps.dart';
 import 'settings_screen.dart';
+import 'spam_folder_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'whitelist_scope.dart';
@@ -255,6 +256,8 @@ class _InboxScreenState extends State<InboxScreen> {
               : Column(
                   children: [
                     _header(strings),
+                    if (SpamFolderScreen.isAvailable(context))
+                      const SpamFolderRow(),
                     Expanded(child: _body(strings)),
                   ],
                 ),
