@@ -6,7 +6,8 @@ import '../filter/whitelist.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
 
-/// Looks up the saved contact name for an address, or null.
+/// Looks up the saved contact name for an address, or null when nobody has
+/// it. Throws when the contacts cannot be read.
 typedef ContactLookup = Future<String?> Function(String address);
 
 /// Shows a "new message" notification for a message from [address];
@@ -80,10 +81,14 @@ class IncomingSmsHandler {
     Future<bool> Function()? claim,
   }) async {
     String? name;
+    var contactsRead = true;
     try {
       name = await lookupContact(sender);
-    } on Object {
-      name = null; // No contacts permission: treat as unknown.
+    } on Object catch (e) {
+      // For the filter the sender is unknown. Strict mode steps aside below:
+      // the sender may well be a contact.
+      contactsRead = false;
+      _log('reading the contacts failed: $e');
     }
 
     final sms = Sms(
@@ -108,7 +113,7 @@ class IncomingSmsHandler {
     String? hiddenAs;
     if (verdict != Verdict.safe) {
       hiddenAs = verdict.name;
-    } else if (await _isUnknownInStrictMode(sms)) {
+    } else if (contactsRead && await _isUnknownInStrictMode(sms)) {
       hiddenAs = unknownSenderVerdict;
       verdict = Verdict.suspicious;
     }

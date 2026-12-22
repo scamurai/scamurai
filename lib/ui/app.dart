@@ -96,6 +96,7 @@ class SafeSmsApp extends StatelessWidget {
         controller: whitelist,
         child: ModeScope(
           store: modeStore,
+          canReadContacts: role?.canReadContacts,
           child: PinScope(
             store: pinStore,
             child: HiddenMessagesScope(messages: hiddenMessages, child: child!),

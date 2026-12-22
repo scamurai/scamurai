@@ -63,11 +63,16 @@ class Strings {
     required this.removeTrustedOf,
     required this.removeQuestionOf,
     required this.removeConfirm,
+    // Trust labels.
+    required this.trustedSender,
+    required this.checkedMessage,
+    required this.unknownSender,
     // Protection mode.
     required this.modeSetting,
     required this.modeQuestion,
     required this.modeStrict,
     required this.modeStrictNote,
+    required this.modeStrictNoContacts,
     required this.modeFilter,
     required this.modeFilterNote,
     required this.modeFilterNumbers,
@@ -94,10 +99,6 @@ class Strings {
     required this.blockedAsScamNote,
     required this.hiddenCountOf,
     required this.noHiddenMessages,
-    // Trust labels.
-    required this.trustedSender,
-    required this.checkedMessage,
-    required this.unknownSender,
   });
 
   static const appName = 'SafeSMS';
@@ -165,11 +166,18 @@ class Strings {
     removeTrustedOf: 'הסרת {x}',
     removeQuestionOf: 'להפסיק לסמוך על {x}?',
     removeConfirm: 'כן, להסיר',
+    // Trust labels.
+    trustedSender: 'שולח מהימן',
+    checkedMessage: 'נבדק',
+    unknownSender: 'שולח לא מוכר',
     // Protection mode.
     modeSetting: 'אופן ההגנה',
     modeQuestion: 'ממי תרצו לקבל הודעות?',
     modeStrict: 'רק מאנשים שאני מכיר',
     modeStrictNote: 'הודעות מכל השאר יישמרו בתיקיית הספאם, בלי התראה.',
+    modeStrictNoContacts:
+        'בלי גישה לאנשי הקשר הבחירה הזאת לא תפעל. אפשר לתת גישה בהגדרות '
+        'הטלפון.',
     modeFilter: 'סננו בשבילי',
     modeFilterNote:
         'תקבלו הודעות מכולם, ואנחנו נסתיר הודעות חשודות. הסינון לא מדויק '
@@ -203,10 +211,6 @@ class Strings {
     blockedAsScamNote: 'הודעות שעלולות להיות מסוכנות. נפתח עם קוד.',
     hiddenCountOf: 'הודעות: {n}',
     noHiddenMessages: 'אין כאן הודעות',
-    // Trust labels.
-    trustedSender: 'שולח מהימן',
-    checkedMessage: 'נבדק',
-    unknownSender: 'שולח לא מוכר',
   );
 
   /// Arabic.
@@ -272,12 +276,19 @@ class Strings {
     removeTrustedOf: 'إزالة {x}',
     removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
     removeConfirm: 'نعم، إزالة',
+    // Trust labels.
+    trustedSender: 'مرسل موثوق',
+    checkedMessage: 'تم الفحص',
+    unknownSender: 'مرسل غير معروف',
     // Protection mode.
     modeSetting: 'طريقة الحماية',
     modeQuestion: 'ممن تريد استقبال الرسائل؟',
     modeStrict: 'فقط من أشخاص أعرفهم',
     modeStrictNote:
         'رسائل الآخرين ستُحفظ في مجلد الرسائل غير المرغوب فيها، بدون إشعار.',
+    modeStrictNoContacts:
+        'بدون الوصول إلى جهات الاتصال لن يعمل هذا الخيار. يمكنك السماح '
+        'بالوصول من إعدادات الهاتف.',
     modeFilter: 'أخفِ الرسائل المشبوهة',
     modeFilterNote:
         'ستستقبل الرسائل من الجميع، ونحن نخفي الرسائل المشبوهة. التصفية '
@@ -312,10 +323,6 @@ class Strings {
     blockedAsScamNote: 'رسائل قد تكون خطيرة. تُفتح برمز.',
     hiddenCountOf: 'الرسائل: {n}',
     noHiddenMessages: 'لا توجد رسائل هنا',
-    // Trust labels.
-    trustedSender: 'مرسل موثوق',
-    checkedMessage: 'تم الفحص',
-    unknownSender: 'مرسل غير معروف',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -499,6 +506,9 @@ class Strings {
 
   /// What strict mode does.
   final String modeStrictNote;
+
+  /// Warning under the strict choice when the app may not read the contacts.
+  final String modeStrictNoContacts;
 
   /// Button that chooses filter mode.
   final String modeFilter;

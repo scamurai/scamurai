@@ -45,6 +45,7 @@ void main() {
   Future<void> pumpApp(
     WidgetTester tester, {
     bool held = false,
+    FakeDefaultSmsRole? role,
     Locale locale = const Locale('he'),
   }) async {
     final whitelist = WhitelistController(_EmptyWhitelistStore());
@@ -53,7 +54,7 @@ void main() {
       SafeSmsApp(
         key: UniqueKey(),
         repository: FakeMessageRepository(),
-        role: FakeDefaultSmsRole(held: held),
+        role: role ?? FakeDefaultSmsRole(held: held),
         whitelist: whitelist,
         modeStore: store,
         locale: locale,
@@ -124,6 +125,31 @@ void main() {
     await tapChoice(tester, he.modeStrict);
     expect(store.mode, ProtectionMode.strict);
     expect(find.text(he.settings), findsOneWidget);
+  });
+
+  testWidgets('without access to the contacts strict mode warns, until it is '
+      'given', (tester) async {
+    final role = FakeDefaultSmsRole(held: true)..contactsAllowed = false;
+    await pumpApp(tester, role: role);
+    expect(find.text(he.modeStrictNoContacts), findsOneWidget);
+
+    // Back from the phone's settings.
+    role.contactsAllowed = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(he.modeStrictNoContacts), findsNothing);
+  });
+
+  testWidgets('with access to the contacts there is no warning', (
+    tester,
+  ) async {
+    await pumpApp(tester, held: true);
+    expect(find.text(he.modeStrictNoContacts), findsNothing);
   });
 
   test('the note is honest and does not mention AI', () {

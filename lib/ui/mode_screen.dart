@@ -32,11 +32,48 @@ class ModeScreen extends StatefulWidget {
   State<ModeScreen> createState() => _ModeScreenState();
 }
 
-class _ModeScreenState extends State<ModeScreen> {
+class _ModeScreenState extends State<ModeScreen> with WidgetsBindingObserver {
   bool _saving = false;
+
+  /// False when strict mode would not work. Read again when the user comes
+  /// back, maybe from the phone's settings.
+  bool _contactsAllowed = true;
 
   /// The choice that could not be saved, to say so under its button.
   ProtectionMode? _failed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _checkContacts();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkContacts();
+  }
+
+  Future<void> _checkContacts() async {
+    var allowed = true;
+    try {
+      allowed = await ModeScope.canReadContactsIn(context)?.call() ?? true;
+    } on Object catch (e) {
+      debugPrint('SafeSMS: asking about the contacts failed: $e');
+    }
+    if (mounted) setState(() => _contactsAllowed = allowed);
+  }
 
   Future<void> _choose(ProtectionMode mode) async {
     setState(() {
@@ -85,6 +122,10 @@ class _ModeScreenState extends State<ModeScreen> {
                   if (_failed == ProtectionMode.strict) _failure(strings),
                   const SizedBox(height: 12),
                   Text(strings.modeStrictNote),
+                  if (!_contactsAllowed) ...[
+                    const SizedBox(height: 12),
+                    MessageBanner(message: strings.modeStrictNoContacts),
+                  ],
                   const SizedBox(height: 32),
                   _choice(ProtectionMode.filter, strings.modeFilter),
                   if (_failed == ProtectionMode.filter) _failure(strings),
@@ -135,17 +176,30 @@ class _ModeScreenState extends State<ModeScreen> {
   }
 }
 
-/// Gives the settings the store of the protection mode.
+/// Gives the screens the store of the protection mode, and what strict mode
+/// needs to work.
 class ModeScope extends InheritedWidget {
   /// Provides [store] to [child].
-  const ModeScope({super.key, required this.store, required super.child});
+  const ModeScope({
+    super.key,
+    required this.store,
+    this.canReadContacts,
+    required super.child,
+  });
 
   /// The store, or null when the app runs without one (sample data).
   final ProtectionModeStore? store;
 
+  /// Whether the app may read the contacts; null when it is not known.
+  final Future<bool> Function()? canReadContacts;
+
   /// The store for [context], or null.
   static ProtectionModeStore? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ModeScope>()?.store;
+
+  /// [canReadContacts] for [context], or null.
+  static Future<bool> Function()? canReadContactsIn(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ModeScope>()?.canReadContacts;
 
   @override
   bool updateShouldNotify(ModeScope old) => old.store != store;
