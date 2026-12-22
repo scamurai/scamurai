@@ -76,10 +76,12 @@ def capture(adb, package, language, directory):
     if b"OK" not in result or b"KO" in result:
         raise RuntimeError(f"The emulator rejected the synthetic SMS: {result.decode().strip()}")
     _, row = wait_for(adb, package, inbox, message)
+    # Give Android's notification banner time to clear the inbox title.
+    time.sleep(8)
     screenshot(adb, directory / "02-inbox.png")
 
     tap(adb, row)
-    _, _, reply_box = wait_for(adb, package, message, send, "android.widget.EditText")
+    _, reply_box = wait_for(adb, package, message, "android.widget.EditText")
     screenshot(adb, directory / "03-reading.png")
 
     tap(adb, reply_box)
