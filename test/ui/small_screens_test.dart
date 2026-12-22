@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/setup/default_sms_role.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
@@ -270,6 +271,79 @@ void main() {
     final label = tester.getSemantics(title).getSemanticsData().label;
     expect(label, contains('מיכל'));
     expect(label, contains(Strings.he.knownContact));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.he.newMessage));
+    await tester.pumpAndSettle();
+    expect(namesRoute(find.text(Strings.he.newMessage)), isTrue);
     handle.dispose();
+  });
+
+  testWidgets('the round back button of "new message" answers near its edge', (
+    tester,
+  ) async {
+    _phone(tester, _normalPhone);
+    await tester.pumpWidget(SafeSmsApp(repository: FakeMessageRepository()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.he.newMessage));
+    await tester.pumpAndSettle();
+    final back = tester.getCenter(find.byType(BackButton));
+    await tester.tapAt(back - const Offset(29, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.inboxTitle), findsOneWidget);
+  });
+
+  testWidgets('setup after a refusal on a small phone: the banner stands off '
+      'the button, and the settings link is in view', (tester) async {
+    _phone(tester, _smallPhone);
+    await tester.pumpWidget(
+      SafeSmsApp(
+        repository: FakeMessageRepository(),
+        role: FakeDefaultSmsRole(grantOnRequest: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(HeroButton));
+    await tester.tap(find.byType(HeroButton));
+    await tester.pumpAndSettle();
+    final gap =
+        tester.getRect(find.byType(HeroButton)).top -
+        tester.getRect(find.byType(MessageBanner)).bottom;
+    expect(gap, greaterThanOrEqualTo(24));
+    expect(find.text(Strings.he.setupOpenSettings).hitTestable(), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('at text size 2.0 the inbox, "new message" with a typed number '
+      'and setup fit', (tester) async {
+    _phone(tester, _normalPhone, textScale: 2);
+    await tester.pumpWidget(SafeSmsApp(repository: FakeMessageRepository()));
+    await tester.pumpAndSettle();
+    expect(find.byType(LargeTitleHeader), findsOneWidget);
+    expect(find.byType(PersonRow), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text(Strings.he.newMessage));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '0501234567');
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(PersonRow, Strings.he.writeTo);
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.byIcon(Icons.dialpad)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      SafeSmsApp(
+        key: UniqueKey(),
+        repository: FakeMessageRepository(),
+        role: FakeDefaultSmsRole(grantOnRequest: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HeroButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

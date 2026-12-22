@@ -106,7 +106,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       },
       decoration: InputDecoration(
         labelText: strings.toNumber,
-        prefixIcon: const Icon(Icons.search, size: 30),
+        prefixIcon: const Icon(Icons.search, size: kFieldIconSize),
       ),
     );
   }
@@ -156,7 +156,7 @@ class _WriteToNumberTile extends StatelessWidget {
   Widget build(BuildContext context) => PersonRow(
     avatar: const ContactAvatar(
       contactName: null,
-      size: 52,
+      size: kSmallAvatarSize,
       icon: Icons.dialpad,
     ),
     title: Text(label, style: Theme.of(context).textTheme.titleMedium),
@@ -180,7 +180,7 @@ class _ContactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PersonRow(
-    avatar: ContactAvatar(contactName: contact.name, size: 52),
+    avatar: ContactAvatar(contactName: contact.name, size: kSmallAvatarSize),
     title: Text(
       contact.name,
       style: Theme.of(context).textTheme.titleMedium,

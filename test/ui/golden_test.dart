@@ -1,10 +1,15 @@
 // Golden screenshot tests of the four existing screens in the Floating
 // design (issue #136): inbox, conversation, new message and setup. A test
-// fails when a screen's layout, colours or components change.
+// fails when a screen's colours change, or when something large moves or
+// changes size. It does NOT notice one missing icon or a changed word: that
+// is less than the difference allowed between computers. So each test also
+// looks for the icons and texts that matter by name.
 //
 // After a deliberate change to the look, update the pictures with:
 //   flutter test --update-goldens test/ui/golden_test.dart
 // and check the new pictures in test/ui/goldens/ before committing them.
+// This can rewrite all five pictures, so commit only the pictures of the
+// screens you changed.
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -15,6 +20,7 @@ import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/widgets.dart';
 
 /// How far a colour channel may be off (out of 255) and still count as the
 /// same colour.
@@ -219,6 +225,18 @@ Future<void> _expectGolden(String name) => expectLater(
   matchesGoldenFile('goldens/$name.png'),
 );
 
+/// The "Known contact" label with its shield, on [count] places.
+void _expectKnownContact(Matcher count) {
+  expect(find.text(Strings.he.knownContact), count);
+  expect(
+    find.descendant(
+      of: find.byType(KnownContactLabel),
+      matching: find.byIcon(Icons.verified_user),
+    ),
+    count,
+  );
+}
+
 void main() {
   setUpAll(() {
     final local = goldenFileComparator as LocalFileComparator;
@@ -229,6 +247,10 @@ void main() {
 
   testWidgets('inbox', (tester) async {
     await _pumpApp(tester);
+    expect(find.text(Strings.he.inboxTitle), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
+    expect(find.text(Strings.he.newMessage), findsOneWidget);
+    _expectKnownContact(findsWidgets);
     await _expectGolden('inbox');
   });
 
@@ -236,6 +258,10 @@ void main() {
     await _pumpApp(tester);
     await tester.tap(find.text('מיכל'));
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsOneWidget);
+    expect(find.text('מיכל'), findsOneWidget);
+    _expectKnownContact(findsOneWidget);
     await _expectGolden('conversation');
   });
 
@@ -243,11 +269,21 @@ void main() {
     await _pumpApp(tester);
     await tester.tap(find.text(Strings.he.newMessage));
     await tester.pumpAndSettle();
+    expect(find.text(Strings.he.newMessage), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     await _expectGolden('compose');
+
+    // A typed number is offered with a dial pad for a picture.
+    await tester.enterText(find.byType(TextField), '0501234567');
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.writeTo), findsOneWidget);
+    expect(find.byIcon(Icons.dialpad), findsOneWidget);
   });
 
   testWidgets('setup', (tester) async {
     await _pumpApp(tester, role: FakeDefaultSmsRole(grantOnRequest: false));
+    expect(find.byIcon(Icons.shield), findsOneWidget);
+    expect(find.text(Strings.he.setupButton), findsOneWidget);
     await _expectGolden('setup');
   });
 
@@ -255,6 +291,9 @@ void main() {
     await _pumpApp(tester, role: FakeDefaultSmsRole(grantOnRequest: false));
     await tester.tap(find.text(Strings.he.setupButton));
     await tester.pumpAndSettle();
+    expect(find.text(Strings.he.setupRefused), findsOneWidget);
+    expect(find.byIcon(Icons.error), findsOneWidget);
+    expect(find.text(Strings.he.setupOpenSettings), findsOneWidget);
     await _expectGolden('setup_refused');
   });
 }
