@@ -7,19 +7,76 @@ const double kMinTextSize = 20;
 const double kBodyTextSize = 22;
 
 /// Near-black used for text on light backgrounds.
-const Color kTextColor = Color(0xFF111111);
+const Color kTextColor = Color(0xFF101014);
 
-/// Strong blue for buttons and sent messages (white text on it is AAA).
-const Color kPrimaryColor = Color(0xFF0B3D91);
+/// Quieter text, such as times and message previews: 6.6:1 on white.
+const Color kQuietTextColor = Color(0xFF5C5C64);
 
-/// Dark green for the "Known contact" label.
-const Color kTrustedColor = Color(0xFF0B6B2E);
+/// The app's blue: buttons, sent messages and links (white text on it is
+/// 6:1, AA).
+const Color kPrimaryColor = Color(0xFF0A5BD8);
+
+/// The "Known contact" label: the same blue as everything that is safe to
+/// tap, so the app has one colour to look for.
+const Color kTrustedColor = kPrimaryColor;
 
 /// Light grey background of incoming message bubbles.
-const Color kIncomingBubbleColor = Color(0xFFECECEC);
+const Color kIncomingBubbleColor = Color(0xFFE8E8ED);
 
-/// The SafeSMS theme: white background, near-black text, every text style at
-/// least [kMinTextSize], and large touch targets.
+/// The time under an incoming message, on [kIncomingBubbleColor]: 7:1.
+const Color kIncomingTimeColor = Color(0xFF4A4A52);
+
+/// Edge of the reply box: easy to find, 3.5:1 on white.
+const Color kReplyBorderColor = Color(0xFF8A8A93);
+
+/// Errors and "not sent": dark red, 7.3:1 on white and 6.4:1 on
+/// [kErrorBackgroundColor]. Always shown with an icon or words, never by
+/// colour alone.
+const Color kErrorColor = Color(0xFFB00020);
+
+/// Light red behind an error banner.
+const Color kErrorBackgroundColor = Color(0xFFFDECEE);
+
+/// Light blue behind an information banner.
+const Color kInfoBackgroundColor = Color(0xFFE7EFFC);
+
+/// Behind the headings that split search results into groups.
+const Color kSectionHeadingColor = Color(0xFFE3E8F2);
+
+/// Text typed into the large "to: name or number" field.
+const double kLargeInputTextSize = 26;
+
+/// The icon inside a text field, such as the magnifier.
+const double kFieldIconSize = 30;
+
+/// A contact's picture in the "new message" list, a little smaller than in
+/// the inbox.
+const double kSmallAvatarSize = 52;
+
+/// The picture at the top of a first-run screen.
+const double kHeroIconSize = 120;
+
+/// Height of the one big button on a first-run screen.
+const double kHeroButtonHeight = 88;
+
+/// Text size of the one big button on a first-run screen.
+const double kHeroButtonTextSize = 30;
+
+/// Thin lines between list rows and round the edge of floating panels.
+const Color kHairlineColor = Color(0xFFD5D6DE);
+
+/// The soft shadow under everything that floats over the list.
+const List<BoxShadow> kFloatShadow = [
+  BoxShadow(color: Color(0x1F1B2440), blurRadius: 20, offset: Offset(0, 6)),
+  BoxShadow(color: Color(0x141B2440), blurRadius: 3, offset: Offset(0, 1)),
+];
+
+/// Corner radius of buttons and the reply box: fully round at 64 high.
+const double kButtonRadius = 34;
+
+/// The SafeSMS theme, "Floating" (#134): a white page with a large title,
+/// near-black text, the blue of a familiar messaging app, every text style
+/// at least [kMinTextSize], and large touch targets.
 ThemeData buildSafeSmsTheme() {
   final base = ColorScheme.fromSeed(seedColor: kPrimaryColor);
   final scheme = base.copyWith(
@@ -34,7 +91,7 @@ ThemeData buildSafeSmsTheme() {
     displayMedium: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
     displaySmall: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
     headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-    headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+    headlineMedium: TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
     headlineSmall: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
     titleLarge: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
     titleMedium: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
@@ -52,27 +109,34 @@ ThemeData buildSafeSmsTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.white,
     textTheme: textTheme.apply(bodyColor: kTextColor, displayColor: kTextColor),
+    // No coloured bar: the title sits on the white page, as in the inbox.
     appBarTheme: const AppBarTheme(
-      backgroundColor: kPrimaryColor,
-      foregroundColor: Colors.white,
-      centerTitle: true,
+      backgroundColor: Colors.white,
+      foregroundColor: kTextColor,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
       toolbarHeight: 72,
       titleTextStyle: TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.bold,
-        color: Colors.white,
+        color: kTextColor,
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: Color(0xFF9E9E9E),
-      thickness: 1,
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back, size: 32),
     ),
+    dividerTheme: const DividerThemeData(color: kHairlineColor, thickness: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: kPrimaryColor,
         foregroundColor: Colors.white,
         minimumSize: const Size(64, 64),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
         textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kButtonRadius),
+        ),
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -80,13 +144,21 @@ ThemeData buildSafeSmsTheme() {
       foregroundColor: Colors.white,
       extendedTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
       extendedSizeConstraints: BoxConstraints(minHeight: 64),
+      shape: StadiumBorder(),
     ),
     inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+      ),
       // Darker than the default outline (4.46:1 on white, which
       // Accessibility Scanner flags): 7.4:1, easier to see for seniors.
       enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
         borderSide: BorderSide(color: Color(0xFF555555), width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+        borderSide: BorderSide(color: kPrimaryColor, width: 3),
       ),
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: TextStyle(fontSize: kBodyTextSize, color: Color(0xFF555555)),

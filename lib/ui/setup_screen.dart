@@ -4,6 +4,7 @@ import '../setup/default_sms_role.dart';
 import 'about_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// First-run screen: one sentence of explanation and one big button that
 /// makes SafeSMS the default SMS app. `HomeGate` finishes the setup.
@@ -24,6 +25,13 @@ class SetupScreen extends StatefulWidget {
 class _SetupScreenState extends State<SetupScreen> {
   bool _busy = false;
   bool _refused = false;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _start() async {
     setState(() => _busy = true);
@@ -46,6 +54,12 @@ class _SetupScreenState extends State<SetupScreen> {
         _busy = false;
         _refused = true;
       });
+      // On a small phone the settings link starts below the screen, where
+      // nobody would look for it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
     }
   }
 
@@ -56,6 +70,7 @@ class _SetupScreenState extends State<SetupScreen> {
         // Scrolls only if the text is enlarged beyond the screen height.
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
+            controller: _scroll,
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -76,7 +91,9 @@ class _SetupScreenState extends State<SetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Spacer(),
-        const Icon(Icons.shield, size: 120, color: kPrimaryColor),
+        const ExcludeSemantics(
+          child: Icon(Icons.shield, size: kHeroIconSize, color: kPrimaryColor),
+        ),
         const SizedBox(height: 24),
         Text(
           strings.setupTitle,
@@ -91,25 +108,14 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
         if (_refused) ...[
           const SizedBox(height: 16),
-          Text(
-            strings.setupRefused,
-            style: text.bodyLarge?.copyWith(
-              color: const Color(0xFFB00020),
-              fontWeight: FontWeight.bold,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          MessageBanner(message: strings.setupRefused, tone: BannerTone.error),
+          // Keeps the banner off the button when the screen is short.
+          const SizedBox(height: 24),
         ],
         const Spacer(),
-        SizedBox(
-          height: 88,
-          child: FilledButton(
-            onPressed: _busy ? null : _start,
-            child: Text(
-              strings.setupButton,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-            ),
-          ),
+        HeroButton(
+          label: strings.setupButton,
+          onPressed: _busy ? null : _start,
         ),
         if (_refused)
           TextButton(
@@ -118,7 +124,12 @@ class _SetupScreenState extends State<SetupScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 strings.setupOpenSettings,
-                style: const TextStyle(fontSize: kBodyTextSize),
+                style: const TextStyle(
+                  fontSize: kBodyTextSize,
+                  color: kPrimaryColor,
+                  decoration: TextDecoration.underline,
+                  decorationColor: kPrimaryColor,
+                ),
               ),
             ),
           ),
