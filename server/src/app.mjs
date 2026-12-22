@@ -7,14 +7,13 @@ const MAX_BODY_BYTES = 8 * 1024;
 /**
  * The HTTP API:
  *
- *   POST /check   {"url": "https://example.com/a"}
- *     200 {"verdict": "safe"|"malicious"|"unknown", "source": ..., "cacheSeconds": n}
- *     400 {"error": ...} when the url is missing or not an http(s) link
+ *   POST /check   {"hostname": "pay.example.com"}
+ *     200 {verdict, source, reason, cacheSeconds}
+ *     400 for anything other than a single hostname field
  *     401 when CLIENT_TOKEN is set and the X-Client-Token header differs
  *   GET  /health  200 {"ok": true}
  *
- * Only the URL is received; message text never reaches the server. The URL
- * and its host are never logged: either can contain personal data.
+ * Never log submitted URLs or hostnames.
  */
 export function createApp({ checker, clientToken = '', log = console.log }) {
   const tokenHash = clientToken ? hash(clientToken) : null;
@@ -37,7 +36,7 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
         res.setHeader('allow', 'POST');
         return send(405, { error: 'use POST' });
       }
-      if (search) return send(400, { error: 'send the URL in the body' });
+      if (search) return send(400, { error: 'send data in the body only' });
       if (tokenHash && !timingSafeEqual(tokenHash, hash(req.headers['x-client-token']))) {
         return send(401, { error: 'missing or wrong X-Client-Token' });
       }
@@ -53,12 +52,16 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
       const body = await readBody(req);
       let input;
       try {
+        // A hostname cannot contain a comma. Reject duplicate fields before
+        // JSON.parse silently discards earlier values of the same key.
+        if (body.includes(',')) throw new BadUrlError();
         const parsed = JSON.parse(body);
-        if (parsed === null || Object.keys(parsed).length !== 1 ||
-            !Object.hasOwn(parsed, 'url')) throw new BadUrlError();
-        input = parsed.url;
+        if (typeof parsed?.hostname !== 'string' || Object.keys(parsed).length !== 1) {
+          throw new BadUrlError();
+        }
+        input = parsed.hostname;
       } catch {
-        return send(400, { error: 'body must be JSON: {"url": "..."}' });
+        return send(400, { error: 'expected a hostname only' });
       }
 
       const decision = await checker.check(input);
@@ -71,7 +74,7 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
         }),
       );
     } catch (error) {
-      if (error instanceof BadUrlError) return send(400, { error: error.message });
+      if (error instanceof BadUrlError) return send(400, { error: 'expected a hostname only' });
       if (error instanceof BodyTooLargeError) return send(413, { error: 'body too large' });
       log(JSON.stringify({ error: 'internal error' }));
       send(500, { error: 'internal error' });

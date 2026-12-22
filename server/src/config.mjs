@@ -1,6 +1,7 @@
 import blockedDomains from '../../lib/filter/data/blocked_domains.json' with { type: 'json' };
 import { createApp } from './app.mjs';
-import { ReputationChecker, safeBrowsingLookup } from './reputation.mjs';
+import { ReputationChecker } from './reputation.mjs';
+import { rdapLookup, safeBrowsingLookup } from './providers.mjs';
 import { TRUSTED_DOMAINS, TRUSTED_HOSTS } from './trusted_domains.mjs';
 
 export function configuredApp(env) {
@@ -11,7 +12,9 @@ export function configuredApp(env) {
   }
   return createApp({
     checker: new ReputationChecker({
-      lookup: apiKey ? safeBrowsingLookup(apiKey, { timeoutMs }) : null,
+      timeoutMs,
+      lookup: apiKey ? safeBrowsingLookup(apiKey) : null,
+      registration: env.RDAP_ENABLED === 'true' ? rdapLookup() : null,
       blockedDomains,
       trustedDomains: TRUSTED_DOMAINS,
       trustedHosts: TRUSTED_HOSTS,

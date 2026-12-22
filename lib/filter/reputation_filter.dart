@@ -6,6 +6,26 @@ import 'dart:typed_data';
 import 'link_finder.dart';
 import 'sms_filter.dart';
 
+/// Shared hosts cannot vouch for the particular page or redirect in an SMS.
+/// A trust label must never mark these links as Checked, even when offline.
+bool isSharedLinkHost(String host) => isBlockedHost(host, const [
+  'bit.ly',
+  'did.li',
+  'tinyurl.com',
+  't.co',
+  'goo.gl',
+  'shorturl.at',
+  'cutt.ly',
+  'is.gd',
+  'sites.google.com',
+  'docs.google.com',
+  'forms.google.com',
+  'forms.gle',
+  'github.io',
+  'replit.app',
+  'wixsite.com',
+]);
+
 /// Refines a locally safe incoming SMS using the optional reputation service.
 /// Local blocks and saved contacts never need a request.
 class ReputationFilter {
@@ -44,46 +64,73 @@ class ReputationFilter {
   /// Closes the service when its owner no longer needs it.
   void close() => _client.close(force: true);
 
-  static const _maxLinks = 4;
+  static const _maxHosts = 4;
   static const _maxResponseBytes = 4096;
 
   /// An unknown, invalid or unreachable link makes the message suspicious.
   /// All requests share one budget regardless of the number of links.
   Future<Verdict> check(Sms sms, Verdict localVerdict) async {
     if (sms.isContact || localVerdict != Verdict.safe) return localVerdict;
-    final links = findLinks(sms.body);
+    final List<Uri> links;
+    try {
+      // The offline finder prefers explicit URLs. Ignore URL tails first so
+      // a bare link like host.example/?next=https://private.example cannot
+      // submit a hostname embedded in the query instead of the outer host.
+      final text = sms.body.replaceAllMapped(_linkTail, (m) => m[1]!);
+      links = findLinks(text);
+    } on FormatException {
+      return Verdict.suspicious;
+    }
     if (links.isEmpty) return localVerdict;
     final endpoint = _endpoint;
     if (endpoint == null) return Verdict.suspicious;
 
+    // The server only sees the hostname. Check every link's transport and
+    // shared-host status here, even when another link has the same host.
+    var canTrustAll = true;
+    final hosts = <String>{};
+    for (final link in links) {
+      if (link.userInfo.isNotEmpty ||
+          link.host.length > 253 ||
+          _localOrNumericSuffix.hasMatch(link.host) ||
+          link.port < 1 ||
+          link.port > 65535) {
+        canTrustAll = false;
+        continue;
+      }
+      if (link.scheme != 'https' ||
+          link.port != 443 ||
+          isSharedLinkHost(link.host)) {
+        canTrustAll = false;
+      }
+      // Still look up these hosts so a malicious verdict takes precedence.
+      hosts.add(link.host);
+    }
+
     final malicious = Completer<Verdict>();
-    final lookups = links.take(_maxLinks).map((link) async {
-      final result = await _lookup(endpoint, link);
+    final lookups = hosts.take(_maxHosts).map((host) async {
+      final result = await _lookup(endpoint, host);
       if (result == Verdict.malicious && !malicious.isCompleted) {
         malicious.complete(Verdict.malicious);
       }
       return result;
     });
-    final all = Future.wait(lookups).then(
-      (results) =>
-          links.length <= _maxLinks &&
+    final all = Future.wait(lookups).then((results) {
+      // The last response can complete both futures in the same turn.
+      if (malicious.isCompleted) return Verdict.malicious;
+      return canTrustAll &&
+              hosts.length <= _maxHosts &&
               results.every((result) => result == Verdict.safe)
           ? Verdict.safe
-          : Verdict.suspicious,
-    );
+          : Verdict.suspicious;
+    });
     return Future.any([
       malicious.future,
       all,
     ]).timeout(_timeout, onTimeout: () => Verdict.suspicious);
   }
 
-  Future<Verdict?> _lookup(Uri endpoint, Uri link) async {
-    if (link.authority.contains('@') ||
-        InternetAddress.tryParse(link.host) != null ||
-        link.toString().length > 2048 ||
-        _localSuffix.hasMatch(link.host)) {
-      return null;
-    }
+  Future<Verdict?> _lookup(Uri endpoint, String hostname) async {
     HttpClientRequest? pendingRequest;
     StreamIterator<List<int>>? bodyStream;
     var timedOut = false;
@@ -98,7 +145,7 @@ class ReputationFilter {
         pendingRequest = request;
         request.followRedirects = false;
         request.headers.contentType = ContentType.json;
-        request.write(jsonEncode({'url': link.toString()}));
+        request.write(jsonEncode({'hostname': hostname}));
 
         final response = await request.close();
         final chunks = StreamIterator(response);
@@ -142,4 +189,14 @@ class ReputationFilter {
   }
 }
 
-final _localSuffix = RegExp(r'\.(localhost|local|internal|lan|home|onion)$');
+// Commas, parentheses and even another URL can belong to one path or query.
+// Drop the whole tail before the offline finder can treat it as a second host.
+final _linkTail = RegExp(
+  r'(https?://[^\s/?#]*|\.(?:[a-z]{2,63}|[0-9]{1,3})\.?(?::\d+)?)[/?#]\S*',
+  caseSensitive: false,
+);
+
+// findLinks accepts ASCII domains and dotted IPv4 literals.
+final _localOrNumericSuffix = RegExp(
+  r'\.(localhost|local|internal|lan|home|onion|\d+)$',
+);
