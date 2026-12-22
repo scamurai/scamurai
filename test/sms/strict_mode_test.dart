@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
 import 'package:safesms/filter/protection_mode.dart';
@@ -19,6 +20,7 @@ void main() {
   late List<String> notified;
   late ProtectionMode? mode;
   late bool contactsAllowed;
+  late bool lookupFails;
   late bool whitelistFails;
   late IncomingSmsHandler handler;
 
@@ -29,13 +31,16 @@ void main() {
     notified = [];
     mode = ProtectionMode.strict;
     contactsAllowed = true;
+    lookupFails = false;
     whitelistFails = false;
     handler = IncomingSmsHandler(
       filter: const FakeSmsFilter(),
       repository: repo,
       hiddenStore: hidden,
-      lookupContact: (address) async =>
-          contactsAllowed && address == contact ? 'מיכל' : null,
+      lookupContact: (address) async {
+        if (lookupFails) throw PlatformException(code: 'IllegalState');
+        return contactsAllowed && address == contact ? 'מיכל' : null;
+      },
       notify: (address, _, _) async => notified.add(address),
       readMode: () async => mode,
       canReadContacts: () async => contactsAllowed,
@@ -108,6 +113,18 @@ void main() {
     contactsAllowed = false;
     expect(await receive(contact), Verdict.safe);
     expect(await hiddenVerdicts(), isEmpty);
+  });
+
+  test('a failed contact lookup hides nobody as unknown', () async {
+    lookupFails = true;
+    expect(await receive(contact), Verdict.safe);
+    expect(notified, [contact]);
+    expect(await receive(stranger, body: 'SCAM'), isNot(Verdict.safe));
+    expect(await hiddenVerdicts(), isNot(contains(unknownSenderVerdict)));
+
+    // The next message is checked as usual again.
+    lookupFails = false;
+    expect(await receive(stranger), Verdict.suspicious);
   });
 
   test('an unreadable whitelist hides strangers, not contacts', () async {

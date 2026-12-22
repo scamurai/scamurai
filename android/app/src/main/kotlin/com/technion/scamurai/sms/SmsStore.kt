@@ -262,8 +262,20 @@ class SmsStore(private val context: Context) {
     fun delete(id: String): Int =
         resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
 
-    /** Saved contact name for [address], or null. Needs READ_CONTACTS. */
-    fun contactName(address: String): String? {
+    /** Saved contact name for [address], or null, also without contacts. */
+    fun contactName(address: String): String? =
+        try {
+            lookupContact(address)
+        } catch (e: IllegalStateException) {
+            null
+        }
+
+    /**
+     * Saved contact name for [address], or null when no contact has it.
+     * Throws when the contacts cannot be read, so that strict mode does not
+     * take a contact for a stranger.
+     */
+    fun lookupContact(address: String): String? {
         val now = SystemClock.elapsedRealtime()
         // Watch first and read the version before the contacts: a change that
         // lands while they are being read then empties the cache again on
@@ -279,7 +291,8 @@ class SmsStore(private val context: Context) {
         }
         val name = contactCache[address] ?: run {
             val book = phoneBook ?: loadPhoneBook()?.also { phoneBook = it }
-                ?: return null // No contacts permission yet: ask again next time.
+                // Not kept: ask again next time.
+                ?: throw IllegalStateException("The contacts could not be read")
             (book.nameFor(address) ?: NO_CONTACT).also { contactCache[address] = it }
         }
         return if (name === NO_CONTACT) null else name
@@ -288,7 +301,8 @@ class SmsStore(private val context: Context) {
     /**
      * Every saved phone number with its contact's name, read in one query.
      * Asking the contacts provider about each sender took about 6 ms per
-     * sender, seconds for a full inbox. Null without READ_CONTACTS.
+     * sender, seconds for a full inbox. Null when the contacts cannot be
+     * read, for example without READ_CONTACTS.
      */
     private fun loadPhoneBook(): PhoneBook? =
         try {
@@ -308,8 +322,8 @@ class SmsStore(private val context: Context) {
                     val name = c.getString(1) ?: continue
                     bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
                 }
+                PhoneBook(bySuffix)
             }
-            PhoneBook(bySuffix)
         } catch (e: SecurityException) {
             null
         } catch (e: IllegalArgumentException) {

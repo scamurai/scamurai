@@ -74,7 +74,7 @@ Future<void> runSmsBackground() async {
     canReadContacts: canReadContacts,
     repository: repository,
     hiddenStore: hiddenStore,
-    lookupContact: repository.contactName,
+    lookupContact: repository.lookupContact,
     notify: notify,
   );
 
