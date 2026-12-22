@@ -24,7 +24,7 @@ jobs:
       - name: Test
         run: flutter test
 
-  # Link-reputation server (server/, issue #78): Node only, no dependencies.
+  # Hostname reputation service.
   server:
     runs-on: ubuntu-latest
     defaults:
@@ -35,6 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts
       - name: Test
         run: npm test
       - name: Build the Docker image

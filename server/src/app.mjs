@@ -8,9 +8,9 @@ const MAX_BODY_BYTES = 8 * 1024;
 /**
  * The HTTP API:
  *
- *   POST /check   {"url": "https://example.com/a"}
- *     200 {"verdict": "safe"|"malicious"|"unknown", "source": ..., "cacheSeconds": n}
- *     400 {"error": ...} when the url is missing or not an http(s) link
+ *   POST /check   {"hostname": "pay.example.com"}
+ *     200 {verdict, source, reason, cacheSeconds}
+ *     400 for anything other than a single hostname field
  *     401 when CLIENT_TOKEN is set and the X-Client-Token header differs
  *   POST /report  {"hostname": "example.com"} (Worker only)
  *     200 {"ok": true} after storage, 429 when rate limited
@@ -68,12 +68,16 @@ export function createApp({ checker, reports, clientToken = '', log = console.lo
 
       let input;
       try {
+        // A hostname cannot contain a comma. Reject duplicate fields before
+        // JSON.parse silently discards earlier values of the same key.
+        if (body.includes(',')) throw new BadUrlError();
         const parsed = JSON.parse(body);
-        if (parsed === null || Object.keys(parsed).length !== 1 ||
-            !Object.hasOwn(parsed, 'url')) throw new BadUrlError();
-        input = parsed.url;
+        if (typeof parsed?.hostname !== 'string' || Object.keys(parsed).length !== 1) {
+          throw new BadUrlError();
+        }
+        input = parsed.hostname;
       } catch {
-        return send(400, { error: 'body must be JSON: {"url": "..."}' });
+        return send(400, { error: 'expected a hostname only' });
       }
 
       const decision = await checker.check(input);
@@ -86,7 +90,7 @@ export function createApp({ checker, reports, clientToken = '', log = console.lo
         }),
       );
     } catch (error) {
-      if (error instanceof BadUrlError) return send(400, { error: error.message });
+      if (error instanceof BadUrlError) return send(400, { error: 'expected a hostname only' });
       if (error instanceof BodyTooLargeError) return send(413, { error: 'body too large' });
       log(JSON.stringify({ error: 'internal error' }));
       send(500, { error: 'internal error' });

@@ -178,9 +178,9 @@ emulator/real-phone evidence of no leaks and >=95% decisions within 1 second.
 
 ## Optional incoming link reputation
 
-[#79](https://github.com/scamurai/scamurai/issues/79) uses the
-[#78 API contract](https://github.com/scamurai/scamurai/pull/108) for live
-incoming SMS. To enable it, build Android with the team's HTTPS service URL:
+The [hostname check](https://github.com/scamurai/scamurai/issues/130)
+uses the team's HTTPS service for incoming SMS. To enable it, build Android
+with the service URL:
 
 ```sh
 flutter build apk --debug --dart-define=REPUTATION_ENDPOINT=https://<worker>.<team-subdomain>.workers.dev
@@ -188,11 +188,21 @@ flutter build apk --debug --dart-define=REPUTATION_ENDPOINT=https://<worker>.<te
 
 With no endpoint configured, builds retain the offline rules. With a service
 configured, existing local blocks and saved-contact decisions take precedence.
-For other messages with links, at most four distinct URLs go to the service,
-concurrently within one 650 ms budget. Only URL strings are sent. Fragments,
-credentials, IP literals and local-network URLs stay on the phone. The
-filter keeps links with unknown reputation, unavailable lookups or excess
-links in the hidden store as suspicious. A malicious result takes precedence.
+For other messages with links, the phone checks up to four distinct hostnames
+concurrently within one 650 ms budget. Each `POST /check` carries only a
+hostname, e.g. `{"hostname":"pay.example.com"}`. Paths, queries, fragments,
+credentials, IP addresses and local-network names stay on the phone.
+If punctuation in a path, query or fragment could introduce a second link,
+the phone keeps that text private and treats the message as suspicious.
+For example, `https://www.gov.il/info,https://club.example/visit` sends
+only `www.gov.il`, and trust in the first host cannot clear the message.
+
+The phone checks each link's scheme and port before trusting a host. Only
+HTTPS on the standard port can pass. Shared platforms and short links can
+point to content anyone controls. Use `isSharedLinkHost` for the trust label
+so those links never qualify as Checked. The filter holds these messages as
+suspicious along with unknown, unavailable or excess hosts. A malicious
+result takes precedence.
 Legitimate links with unknown reputation can also be held by this policy.
 Setup cleanup of historical messages still uses the existing offline filter.
 

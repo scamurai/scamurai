@@ -1,7 +1,7 @@
 {
   "name": "scamurai-link-reputation",
   "private": true,
-  "description": "Link-reputation API for Scamurai (T-2.4.1, issue #78): URL in, safe / malicious / unknown out.",
+  "description": "Hostname-only reputation checks for Scamurai (#130).",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,5 +10,8 @@
     "start": "node src/server.mjs",
     "test": "node --test",
     "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "tldts": "7.6.10"
   }
 }

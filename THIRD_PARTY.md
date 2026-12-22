@@ -29,6 +29,13 @@ The non-Latin website endings in `lib/filter/link_finder.dart` come from IANA's 
 - **Material Icons**, copyright 2019 Google LLC. The font is from [Flutter 3.44.0’s pinned fonts archive](https://storage.googleapis.com/flutter_infra_release/flutter/fonts/3012db47f3130e62f7cc0beabff968a33cbec8d8/fonts.zip), whose `MaterialIcons_LICENSE.txt` specifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Flutter subsets the font in the release APK. The submission package carries the upstream font license.
 - **Flutter launcher artwork and Android template**. The stock launcher PNGs in `android/app/src/main/res/mipmap-*/` match the Flutter Android template and retain the [Flutter template notice](docs/licenses/flutter-template.txt). The Flutter name and logo are subject to [Google’s Flutter brand guidelines](https://docs.flutter.dev/brand).
 
+## Hostname reputation server
+
+[`tldts` and `tldts-core`](https://github.com/remusao/tldts) 7.6.10 determine
+the registrable domain for registration checks. Both are MIT-licensed,
+copyright © 2017 Thomas Parisot and 2018 Rémi Berson. The packages include
+their license notices. Versions are pinned in [server/package-lock.json](server/package-lock.json).
+
 ## Build and CI tools
 
 | Tool | License |
