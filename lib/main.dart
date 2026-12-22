@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'contacts/contacts_repository.dart';
+import 'filter/whitelist.dart';
+import 'setup/app_files.dart';
 import 'setup/default_sms_role.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
@@ -13,6 +15,7 @@ import 'sms/message_repository.dart';
 import 'ui/app.dart';
 import 'ui/notification_taps.dart';
 import 'ui/strings.dart';
+import 'ui/whitelist_scope.dart';
 
 export 'ui/app.dart' show SafeSmsApp;
 
@@ -37,12 +40,23 @@ void main() {
   final MessageRepository repository = onPhone
       ? AndroidMessageRepository()
       : FakeMessageRepository();
+  final whitelist = onPhone
+      ? WhitelistController(
+          PersonalWhitelistStore(
+            File(
+              '${appFilesDirectory().path}/${PersonalWhitelistStore.fileName}',
+            ),
+          ),
+        )
+      : null;
+  whitelist?.load();
   runApp(
     SafeSmsApp(
       repository: repository,
       contacts: onPhone ? const AndroidContactsRepository() : null,
       role: onPhone ? const AndroidDefaultSmsRole() : null,
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
+      whitelist: whitelist,
     ),
   );
 }
