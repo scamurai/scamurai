@@ -512,7 +512,8 @@ class _ConversationTile extends StatelessWidget {
         style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
       ),
       lines: [
-        if (latest.contactName != null) const KnownContactLabel(),
+        if (latest.contactName != null)
+          const TrustLabel(TrustLevel.knownContact),
         const SizedBox(height: 2),
         Text(
           preview,

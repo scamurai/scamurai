@@ -45,6 +45,21 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('a contact lookup that fails is not the same as no contact', () async {
+    final repository = AndroidMessageRepository();
+    expect(await repository.lookupContact('+972500000001'), isNull);
+
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'IllegalStateException');
+    });
+    await expectLater(
+      repository.lookupContact('+972500000001'),
+      throwsA(isA<PlatformException>()),
+    );
+    // The screens only show a name, so they show the number instead.
+    expect(await repository.contactName('+972500000001'), isNull);
+  });
+
   test('reads conversations into Messages', () async {
     final list = await AndroidMessageRepository().conversations();
     expect(list, hasLength(1));

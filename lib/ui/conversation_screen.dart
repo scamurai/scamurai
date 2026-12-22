@@ -499,7 +499,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SenderName(address: widget.address, contactName: _contactName),
-                if (_contactName != null) const KnownContactLabel(),
+                if (_contactName != null)
+                  const TrustLabel(TrustLevel.knownContact),
               ],
             ),
           ),

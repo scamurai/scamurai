@@ -63,11 +63,16 @@ class Strings {
     required this.removeTrustedOf,
     required this.removeQuestionOf,
     required this.removeConfirm,
+    // Trust labels.
+    required this.trustedSender,
+    required this.checkedMessage,
+    required this.unknownSender,
     // Protection mode.
     required this.modeSetting,
     required this.modeQuestion,
     required this.modeStrict,
     required this.modeStrictNote,
+    required this.modeStrictNoContacts,
     required this.modeFilter,
     required this.modeFilterNote,
     required this.modeFilterNumbers,
@@ -87,7 +92,7 @@ class Strings {
     required this.pinContinue,
   });
 
-  static const appName = 'Scamurai';
+  static const appName = 'SafeSMS';
 
   /// Hebrew, the default.
   static const he = Strings._(
@@ -152,11 +157,18 @@ class Strings {
     removeTrustedOf: 'הסרת {x}',
     removeQuestionOf: 'להפסיק לסמוך על {x}?',
     removeConfirm: 'כן, להסיר',
+    // Trust labels.
+    trustedSender: 'שולח מהימן',
+    checkedMessage: 'נבדק',
+    unknownSender: 'שולח לא מוכר',
     // Protection mode.
     modeSetting: 'אופן ההגנה',
     modeQuestion: 'ממי תרצו לקבל הודעות?',
     modeStrict: 'רק מאנשים שאני מכיר',
     modeStrictNote: 'הודעות מכל השאר יישמרו בתיקיית הספאם, בלי התראה.',
+    modeStrictNoContacts:
+        'בלי גישה לאנשי הקשר הבחירה הזאת לא תפעל. אפשר לתת גישה בהגדרות '
+        'הטלפון.',
     modeFilter: 'סננו בשבילי',
     modeFilterNote:
         'תקבלו הודעות מכולם, ואנחנו נסתיר הודעות חשודות. הסינון לא מדויק '
@@ -246,12 +258,19 @@ class Strings {
     removeTrustedOf: 'إزالة {x}',
     removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
     removeConfirm: 'نعم، إزالة',
+    // Trust labels.
+    trustedSender: 'مرسل موثوق',
+    checkedMessage: 'تم الفحص',
+    unknownSender: 'مرسل غير معروف',
     // Protection mode.
     modeSetting: 'طريقة الحماية',
     modeQuestion: 'ممن تريد استقبال الرسائل؟',
     modeStrict: 'فقط من أشخاص أعرفهم',
     modeStrictNote:
         'رسائل الآخرين ستُحفظ في مجلد الرسائل غير المرغوب فيها، بدون إشعار.',
+    modeStrictNoContacts:
+        'بدون الوصول إلى جهات الاتصال لن يعمل هذا الخيار. يمكنك السماح '
+        'بالوصول من إعدادات الهاتف.',
     modeFilter: 'أخفِ الرسائل المشبوهة',
     modeFilterNote:
         'ستستقبل الرسائل من الجميع، ونحن نخفي الرسائل المشبوهة. التصفية '
@@ -293,7 +312,7 @@ class Strings {
   /// Shown when there are no conversations.
   final String inboxEmpty;
 
-  /// The MVP's only trust label.
+  /// Trust label of a sender saved in the contacts.
   final String knownContact;
 
   /// Prefix before the preview of a message the user sent.
@@ -461,6 +480,9 @@ class Strings {
   /// What strict mode does.
   final String modeStrictNote;
 
+  /// Warning under the strict choice when the app may not read the contacts.
+  final String modeStrictNoContacts;
+
   /// Button that chooses filter mode.
   final String modeFilter;
 
@@ -520,4 +542,13 @@ class Strings {
   /// "Stop trusting [entry]?"
   String removeQuestion(String entry) =>
       removeQuestionOf.replaceAll('{x}', entry);
+
+  /// Trust label of a sender on a list of trusted senders.
+  final String trustedSender;
+
+  /// Trust label of a message that passed the checks.
+  final String checkedMessage;
+
+  /// Trust label of a sender nothing is known about.
+  final String unknownSender;
 }

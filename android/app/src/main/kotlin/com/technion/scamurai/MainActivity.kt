@@ -75,6 +75,10 @@ class MainActivity : FlutterActivity() {
                 "isDefaultSmsApp" -> result.success(isDefaultSmsApp())
                 "requestDefaultSmsRole" -> requestRole(result)
                 "requestPermissions" -> requestOtherPermissions(result)
+                "canReadContacts" -> result.success(
+                    checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                        PackageManager.PERMISSION_GRANTED,
+                )
                 "openDefaultAppsSettings" -> {
                     startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
                     result.success(null)
