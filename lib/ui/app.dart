@@ -7,6 +7,7 @@ import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
 import 'notification_taps.dart';
+import 'strings.dart';
 import 'theme.dart';
 import 'whitelist_scope.dart';
 
@@ -65,7 +66,7 @@ class SafeSmsApp extends StatelessWidget {
     final contacts = this.contacts ?? FakeContactsRepository();
     final taps = notificationTaps;
     return MaterialApp(
-      title: 'SafeSMS',
+      title: Strings.appName,
       debugShowCheckedModeBanner: false,
       theme: buildSafeSmsTheme(),
       locale: locale,

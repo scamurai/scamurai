@@ -1,4 +1,4 @@
-package com.safesms.app.contacts
+package com.technion.scamurai.contacts
 
 import android.content.ContentResolver
 import android.content.Context
