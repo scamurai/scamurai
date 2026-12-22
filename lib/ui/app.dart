@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../contacts/contacts_repository.dart';
+import '../filter/protection_mode.dart';
 import '../setup/default_sms_role.dart';
+import '../setup/pin_store.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
+import 'mode_screen.dart';
 import 'notification_taps.dart';
+import 'pin_gate.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'whitelist_scope.dart';
@@ -39,6 +43,8 @@ class SafeSmsApp extends StatelessWidget {
     this.role,
     this.notificationTaps,
     this.whitelist,
+    this.modeStore,
+    this.pinStore,
     this.locale,
   });
 
@@ -57,6 +63,12 @@ class SafeSmsApp extends StatelessWidget {
   /// The trusted senders and websites; null hides their buttons.
   final WhitelistController? whitelist;
 
+  /// Keeps the protection mode; null means the user is not asked for one.
+  final ProtectionModeStore? modeStore;
+
+  /// Keeps the PIN; null opens the settings without one (tests).
+  final PinStore? pinStore;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -74,8 +86,14 @@ class SafeSmsApp extends StatelessWidget {
       localeListResolutionCallback: (locales, supported) => pickLocale(locales),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Around the navigator, so every screen finds it.
-      builder: (context, child) =>
-          WhitelistScope(controller: whitelist, child: child!),
+      builder: (context, child) => WhitelistScope(
+        controller: whitelist,
+        child: ModeScope(
+          store: modeStore,
+          canReadContacts: role?.canReadContacts,
+          child: PinScope(store: pinStore, child: child!),
+        ),
+      ),
       home: role == null
           ? InboxScreen(
               repository: repository,
@@ -87,6 +105,7 @@ class SafeSmsApp extends StatelessWidget {
               repository: repository,
               contacts: contacts,
               notificationTaps: taps,
+              modeStore: modeStore,
             ),
     );
   }

@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'contacts/contacts_repository.dart';
+import 'filter/protection_mode.dart';
 import 'filter/whitelist.dart';
 import 'setup/app_files.dart';
 import 'setup/default_sms_role.dart';
+import 'setup/pin_store.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
 import 'sms/fake_message_repository.dart';
@@ -40,13 +42,10 @@ void main() {
   final MessageRepository repository = onPhone
       ? AndroidMessageRepository()
       : FakeMessageRepository();
+  File appFile(String name) => File('${appFilesDirectory().path}/$name');
   final whitelist = onPhone
       ? WhitelistController(
-          PersonalWhitelistStore(
-            File(
-              '${appFilesDirectory().path}/${PersonalWhitelistStore.fileName}',
-            ),
-          ),
+          PersonalWhitelistStore(appFile(PersonalWhitelistStore.fileName)),
         )
       : null;
   whitelist?.load();
@@ -57,6 +56,10 @@ void main() {
       role: onPhone ? const AndroidDefaultSmsRole() : null,
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
       whitelist: whitelist,
+      modeStore: onPhone
+          ? ProtectionModeStore(appFile(ProtectionModeStore.fileName))
+          : null,
+      pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
     ),
   );
 }

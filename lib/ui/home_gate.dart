@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
+import '../filter/protection_mode.dart';
 import '../setup/default_sms_role.dart';
 import '../sms/message_repository.dart';
 import 'inbox_screen.dart';
+import 'mode_screen.dart';
 import 'notification_taps.dart';
 import 'setup_screen.dart';
 
@@ -13,7 +15,8 @@ import 'setup_screen.dart';
 ///
 /// When SafeSMS becomes the default app (through the button or the phone's
 /// settings) it asks for contacts and notifications, then removes the scams
-/// already on the phone, and only then shows the inbox.
+/// already on the phone. The user then chooses a protection mode, once, and
+/// only then sees the inbox.
 class HomeGate extends StatefulWidget {
   /// Creates the gate.
   const HomeGate({
@@ -22,6 +25,7 @@ class HomeGate extends StatefulWidget {
     required this.repository,
     required this.contacts,
     this.notificationTaps,
+    this.modeStore,
   });
 
   /// Whether SafeSMS is the default SMS app.
@@ -36,6 +40,9 @@ class HomeGate extends StatefulWidget {
   /// Passed on to the inbox.
   final NotificationTaps? notificationTaps;
 
+  /// Keeps the protection mode; null skips the choice (tests).
+  final ProtectionModeStore? modeStore;
+
   @override
   State<HomeGate> createState() => _HomeGateState();
 }
@@ -43,6 +50,9 @@ class HomeGate extends StatefulWidget {
 class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
   bool? _held;
   bool _finishing = false;
+
+  /// Whether the user still has to choose a mode; null until it is read.
+  bool? _asksMode;
 
   /// Changes when a cleanup removed messages, so the inbox reads them again.
   int _cleanups = 0;
@@ -52,6 +62,7 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _check();
+    _readMode();
   }
 
   @override
@@ -63,6 +74,12 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _readMode() async {
+    final store = widget.modeStore;
+    final asks = store != null && await store.read() == null;
+    if (mounted) setState(() => _asksMode = asks);
   }
 
   Future<void> _check() async {
@@ -104,6 +121,13 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return switch (_held) {
+      true when _asksMode ?? false => ModeScreen(
+        store: widget.modeStore!,
+        onChosen: (_) => setState(() => _asksMode = false),
+      ),
+      true when _asksMode == null => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
       false => SetupScreen(role: widget.role, onDone: _finishSetup),
       true => InboxScreen(

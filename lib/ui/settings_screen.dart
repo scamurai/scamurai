@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../filter/protection_mode.dart';
 import 'about_screen.dart';
+import 'mode_screen.dart';
+import 'pin_gate.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trusted_list_screen.dart';
 import 'widgets.dart';
 
-/// The app's settings: one large row for each.
+/// The app's settings: one large row for each. Opens with the PIN.
 class SettingsScreen extends StatelessWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
@@ -19,7 +22,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return Scaffold(
+    final modeStore = ModeScope.maybeOf(context);
+    final pinStore = PinScope.maybeOf(context);
+    final settings = Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -27,6 +32,14 @@ class SettingsScreen extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  if (modeStore != null) ...[
+                    _SettingRow(
+                      icon: Icons.shield,
+                      label: strings.modeSetting,
+                      onTap: () => _changeMode(context, modeStore),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   _SettingRow(
                     icon: Icons.verified_user,
                     label: strings.trustedList,
@@ -47,6 +60,26 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+    if (pinStore == null) return settings;
+    return PinGate(store: pinStore, title: strings.settings, child: settings);
+  }
+
+  Future<void> _changeMode(
+    BuildContext context,
+    ProtectionModeStore store,
+  ) async {
+    final navigator = Navigator.of(context);
+    final current = await store.read();
+    if (!navigator.mounted) return;
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (context) => ModeScreen(
+          store: store,
+          current: current,
+          onChosen: (_) => Navigator.of(context).pop(),
         ),
       ),
     );
