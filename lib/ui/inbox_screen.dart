@@ -275,24 +275,32 @@ class _InboxScreenState extends State<InboxScreen> {
   /// inside settings: a third button does not fit on a small phone.
   Widget _header(Strings strings) => LargeTitleHeader(
     title: strings.inboxTitle,
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (WhitelistScope.maybeOf(context) != null)
-          GlassIconButton.icon(
-            icon: Icons.settings,
-            label: strings.settings,
-            onPressed: () => SettingsScreen.open(context),
-          )
-        else
-          IconButton(
-            icon: const Icon(Icons.info_outline, color: kQuietTextColor),
-            tooltip: strings.about,
-            onPressed: () => AboutScreen.open(context),
+    trailing: ConstrainedBox(
+      // With large text the word "search" is cut before the title is lost.
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 2 / 3,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (WhitelistScope.maybeOf(context) != null)
+            GlassIconButton.icon(
+              icon: Icons.settings,
+              label: strings.settings,
+              onPressed: () => SettingsScreen.open(context),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+              tooltip: strings.about,
+              onPressed: () => AboutScreen.open(context),
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: SearchPill(label: strings.searchAll, onTap: _openSearch),
           ),
-        const SizedBox(width: 8),
-        SearchPill(label: strings.searchAll, onTap: _openSearch),
-      ],
+        ],
+      ),
     ),
   );
 
