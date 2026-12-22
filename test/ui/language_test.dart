@@ -112,6 +112,9 @@ void main() {
       ar.blockedAsScamNote,
       ar.hiddenCountOf,
       ar.noHiddenMessages,
+      ar.trustedSender,
+      ar.checkedMessage,
+      ar.unknownSender,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });

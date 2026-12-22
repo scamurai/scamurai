@@ -230,7 +230,7 @@ void _expectKnownContact(Matcher count) {
   expect(find.text(Strings.he.knownContact), count);
   expect(
     find.descendant(
-      of: find.byType(KnownContactLabel),
+      of: find.byType(TrustLabel),
       matching: find.byIcon(Icons.verified_user),
     ),
     count,

@@ -94,6 +94,10 @@ class Strings {
     required this.blockedAsScamNote,
     required this.hiddenCountOf,
     required this.noHiddenMessages,
+    // Trust labels.
+    required this.trustedSender,
+    required this.checkedMessage,
+    required this.unknownSender,
   });
 
   static const appName = 'SafeSMS';
@@ -190,6 +194,7 @@ class Strings {
     pinLocked: 'יותר מדי ניסיונות. חכו דקה ונסו שוב.',
     pinFailed: 'משהו השתבש. נסו שוב.',
     pinContinue: 'המשך',
+    // Spam folder.
     spamFolder: 'תיקיית ספאם',
     spamFolderFailed: 'לא הצלחנו לפתוח את התיקייה. נסו שוב.',
     unknownSenders: 'שולחים לא מוכרים',
@@ -198,6 +203,10 @@ class Strings {
     blockedAsScamNote: 'הודעות שעלולות להיות מסוכנות. נפתח עם קוד.',
     hiddenCountOf: 'הודעות: {n}',
     noHiddenMessages: 'אין כאן הודעות',
+    // Trust labels.
+    trustedSender: 'שולח מהימן',
+    checkedMessage: 'נבדק',
+    unknownSender: 'שולח לא מוכר',
   );
 
   /// Arabic.
@@ -294,7 +303,8 @@ class Strings {
     pinLocked: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
     pinFailed: 'حدث خطأ. حاول مرة أخرى.',
     pinContinue: 'متابعة',
-    spamFolder: 'مجلد الرسائل المزعجة',
+    // Spam folder.
+    spamFolder: 'الرسائل غير المرغوب فيها',
     spamFolderFailed: 'تعذّر فتح المجلد. حاول مرة أخرى.',
     unknownSenders: 'مرسلون غير معروفين',
     unknownSendersNote: 'رسائل ممن ليسوا في قائمتك',
@@ -302,6 +312,10 @@ class Strings {
     blockedAsScamNote: 'رسائل قد تكون خطيرة. تُفتح برمز.',
     hiddenCountOf: 'الرسائل: {n}',
     noHiddenMessages: 'لا توجد رسائل هنا',
+    // Trust labels.
+    trustedSender: 'مرسل موثوق',
+    checkedMessage: 'تم الفحص',
+    unknownSender: 'مرسل غير معروف',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -318,7 +332,7 @@ class Strings {
   /// Shown when there are no conversations.
   final String inboxEmpty;
 
-  /// The MVP's only trust label.
+  /// Trust label of a sender saved in the contacts.
   final String knownContact;
 
   /// Prefix before the preview of a message the user sent.
@@ -572,4 +586,13 @@ class Strings {
   /// "Stop trusting [entry]?"
   String removeQuestion(String entry) =>
       removeQuestionOf.replaceAll('{x}', entry);
+
+  /// Trust label of a sender on a list of trusted senders.
+  final String trustedSender;
+
+  /// Trust label of a message that passed the checks.
+  final String checkedMessage;
+
+  /// Trust label of a sender nothing is known about.
+  final String unknownSender;
 }
