@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
@@ -81,29 +79,30 @@ class KnownContactLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.verified_user, color: kTrustedColor, size: 22),
-        const SizedBox(width: 5),
-        Flexible(
-          child: Text(
+    // With the phone's largest text the label may not fit: it then gets a
+    // little smaller, so that no word of it is ever cut off.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.verified_user, color: kTrustedColor, size: 22),
+          const SizedBox(width: 5),
+          Text(
             Strings.of(context).knownContact,
-            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: kMinTextSize,
               fontWeight: FontWeight.bold,
               color: kTrustedColor,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// Frosted glass that floats over a list: what scrolls behind it shows
-/// through, blurred.
+/// A rounded white panel that floats over a list on a soft shadow.
 class GlassPanel extends StatelessWidget {
   /// Creates the panel with corners of [radius] around [child].
   const GlassPanel({super.key, required this.radius, required this.child});
@@ -121,30 +120,29 @@ class GlassPanel extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: shape, boxShadow: kFloatShadow),
       child: ClipRRect(
         borderRadius: shape,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              // Mostly white, so text on the glass keeps its contrast.
-              color: Colors.white.withValues(alpha: 0.86),
-              borderRadius: shape,
-              border: Border.all(color: kHairlineColor),
-            ),
-            child: Material(type: MaterialType.transparency, child: child),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: shape,
+            border: Border.all(color: kHairlineColor),
           ),
+          child: Material(type: MaterialType.transparency, child: child),
         ),
       ),
     );
   }
 }
 
-/// A round glass button holding [child], an icon button such as
-/// [BackButton] or [GlassIconButton.icon].
+/// A round floating button that answers a tap anywhere in its circle.
 class GlassIconButton extends StatelessWidget {
-  /// Wraps [child] in round glass.
-  const GlassIconButton({super.key, required this.child});
+  /// The back button of a screen.
+  GlassIconButton.back({super.key})
+    : child = BackButton(
+        color: kTextColor,
+        style: IconButton.styleFrom(fixedSize: const Size.square(64)),
+      );
 
-  /// A round glass button showing [icon], read and shown as [label].
+  /// A round floating button showing [icon], read and shown as [label].
   GlassIconButton.icon({
     super.key,
     required IconData icon,
@@ -167,7 +165,7 @@ class GlassIconButton extends StatelessWidget {
   );
 }
 
-/// The search button of a list: a magnifier and [label] on glass.
+/// The search button of a list: a magnifier and [label] on a panel.
 class SearchPill extends StatelessWidget {
   /// Creates the button.
   const SearchPill({super.key, required this.label, required this.onTap});
@@ -303,7 +301,9 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    // Scrolls when the keyboard or a small phone leaves too little room.
+    child: SingleChildScrollView(
+      primary: false,
       padding: const EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -479,17 +479,27 @@ class SenderName extends StatelessWidget {
     if (name != null) {
       return Text(name, style: textStyle, overflow: TextOverflow.ellipsis);
     }
-    return Text(
-      address,
-      style: textStyle,
-      overflow: TextOverflow.ellipsis,
-      textDirection: isPhoneNumber(address) ? TextDirection.ltr : null,
+    if (!isPhoneNumber(address)) {
+      return Text(address, style: textStyle, overflow: TextOverflow.ellipsis);
+    }
+    // Every digit counts, so a number that does not fit gets a little
+    // smaller instead of losing its end.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        address,
+        style: textStyle,
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+      ),
     );
   }
 }
 
 /// White that fades out at the bottom, so messages scroll away under the
-/// floating header instead of being cut off.
+/// floating header instead of being cut off. Touches go through the white to
+/// the messages under it; only [child] takes them.
 class HeaderFade extends StatelessWidget {
   /// Puts [child] on white that fades out at its bottom.
   const HeaderFade({super.key, required this.child});
@@ -498,16 +508,24 @@ class HeaderFade extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
-        stops: [0, 0.72, 1],
+  Widget build(BuildContext context) => Stack(
+    children: [
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+                stops: [0, 0.72, 1],
+              ),
+            ),
+          ),
+        ),
       ),
-    ),
-    child: child,
+      child,
+    ],
   );
 }
 
@@ -638,6 +656,9 @@ class _BubblePainter extends CustomPainter {
       const Radius.circular(24),
     );
     canvas.drawRRect(shape, paint);
+    final onRight = tailOnRight;
+    if (onRight != null) _paintTail(canvas, size, paint, onRight: onRight);
+    // Last, so that the tail leaves no gap in it.
     final frame = this.frame;
     if (frame != null) {
       canvas.drawRRect(
@@ -648,8 +669,15 @@ class _BubblePainter extends CustomPainter {
           ..strokeWidth = 4,
       );
     }
-    final onRight = tailOnRight;
-    if (onRight == null) return;
+  }
+
+  void _paintTail(
+    Canvas canvas,
+    Size size,
+    Paint paint, {
+    required bool onRight,
+  }) {
+    canvas.save();
     if (!onRight) {
       canvas
         ..translate(size.width, 0)
@@ -664,6 +692,7 @@ class _BubblePainter extends CustomPainter {
         ..close(),
       paint,
     );
+    canvas.restore();
   }
 
   @override

@@ -29,8 +29,9 @@ const Color kIncomingTimeColor = Color(0xFF4A4A52);
 /// Edge of the reply box: easy to find, 3.5:1 on white.
 const Color kReplyBorderColor = Color(0xFF8A8A93);
 
-/// Errors and "not sent": dark red, 6.4:1 on white. Always shown with an
-/// icon or words, never by colour alone.
+/// Errors and "not sent": dark red, 7.3:1 on white and 6.4:1 on
+/// [kErrorBackgroundColor]. Always shown with an icon or words, never by
+/// colour alone.
 const Color kErrorColor = Color(0xFFB00020);
 
 /// Light red behind an error banner.
@@ -42,7 +43,7 @@ const Color kInfoBackgroundColor = Color(0xFFE7EFFC);
 /// Behind the headings that split search results into groups.
 const Color kSectionHeadingColor = Color(0xFFE3E8F2);
 
-/// Thin lines between list rows and round the edge of floating glass.
+/// Thin lines between list rows and round the edge of floating panels.
 const Color kHairlineColor = Color(0xFFD5D6DE);
 
 /// The soft shadow under everything that floats over the list.

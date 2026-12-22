@@ -277,6 +277,8 @@ class _InboxScreenState extends State<InboxScreen> {
           Expanded(
             child: Semantics(
               header: true,
+              // A screen reader says this name when the screen opens.
+              namesRoute: true,
               child: Text(
                 strings.inboxTitle,
                 style: Theme.of(context).textTheme.headlineMedium,

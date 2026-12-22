@@ -379,48 +379,67 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  /// Below this height (of the space above the keyboard) the header drops
+  /// the picture, so that the message being answered stays readable. Grows
+  /// with the phone's text size, because the messages do too.
+  static const _fullHeaderMinHeight = 460.0;
+
   Widget _scaffold(BuildContext context, Strings strings) {
+    final textScaler = MediaQuery.textScalerOf(context);
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            if (_searching) ...[
-              _searchBar(strings),
-              Expanded(child: _messageList(top: 12)),
-            ] else ...[
-              // The messages scroll away under the floating header.
-              Expanded(
-                child: Stack(
-                  children: [
-                    _messageList(top: _contactName != null ? 190 : 160),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: HeaderFade(child: _header(strings)),
-                    ),
-                  ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                _searching ||
+                constraints.maxHeight < textScaler.scale(_fullHeaderMinHeight);
+            // Room above the oldest message, clear of the floating header.
+            final top = compact
+                ? 12.0
+                : 130 + textScaler.scale(_contactName != null ? 60 : 30);
+            return Column(
+              children: [
+                if (compact) _compactHeader(strings),
+                if (_searching) _searchBar(strings),
+                Expanded(
+                  // Keeps its place in the list when the header changes.
+                  key: const ValueKey('messages'),
+                  child: Stack(
+                    children: [
+                      _messageList(top: top),
+                      // The messages scroll away under the floating header.
+                      if (!compact)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: HeaderFade(child: _header(strings)),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              ReplyBox(
-                onSend: (text) => widget.repository.send(widget.address, text),
-              ),
-            ],
-          ],
+                if (!_searching)
+                  ReplyBox(
+                    onSend: (text) =>
+                        widget.repository.send(widget.address, text),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  /// Back and search in round glass, and between them who the conversation
-  /// is with: their picture, with their name on glass across its bottom.
+  /// Back and search in round buttons, and between them who the conversation
+  /// is with: their picture, with their name on a card across its bottom.
   Widget _header(Strings strings) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const GlassIconButton(child: BackButton(color: kTextColor)),
+          GlassIconButton.back(),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -429,38 +448,62 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 // The name's card overlaps the picture, as one badge.
                 Transform.translate(
                   offset: const Offset(0, -10),
-                  child: GlassPanel(
-                    radius: 24,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
-                      child: Semantics(
-                        header: true,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SenderName(
-                              address: widget.address,
-                              contactName: _contactName,
-                            ),
-                            if (_contactName != null) const KnownContactLabel(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: _nameCard(),
                 ),
               ],
             ),
           ),
-          GlassIconButton.icon(
-            icon: Icons.search,
-            label: strings.search,
-            onPressed: _messages == null ? null : _openSearch,
-          ),
+          _searchButton(strings),
         ],
       ),
     );
   }
+
+  /// The header without the picture, for a short screen, an open keyboard
+  /// and searching. It never hides who the conversation is with.
+  Widget _compactHeader(Strings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      child: Row(
+        children: [
+          GlassIconButton.back(),
+          Expanded(child: Center(heightFactor: 1, child: _nameCard())),
+          if (!_searching) _searchButton(strings),
+        ],
+      ),
+    );
+  }
+
+  /// The name or number, and "Known contact" for a saved contact.
+  Widget _nameCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: GlassPanel(
+        radius: 24,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+          child: Semantics(
+            header: true,
+            // A screen reader says this when the conversation opens.
+            namesRoute: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SenderName(address: widget.address, contactName: _contactName),
+                if (_contactName != null) const KnownContactLabel(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchButton(Strings strings) => GlassIconButton.icon(
+    icon: Icons.search,
+    label: strings.search,
+    onPressed: _messages == null ? null : _openSearch,
+  );
 
   /// A large search field with a close button, and under it which result
   /// is shown and two big arrow buttons: up for older, down for newer.
