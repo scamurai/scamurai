@@ -67,7 +67,7 @@ void main() {
     await _pumpConversation(tester);
     await _openSearch(tester);
     // The reply box makes room for the search bar.
-    expect(find.text(Strings.he.send), findsNothing);
+    expect(find.byType(ReplyBox), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'תרופה');
     await tester.pumpAndSettle();
@@ -125,12 +125,12 @@ void main() {
     await _openSearch(tester);
     await tester.tap(find.byTooltip(Strings.he.closeSearch));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.he.send), findsOneWidget);
+    expect(find.byType(ReplyBox), findsOneWidget);
 
     await _openSearch(tester);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text(Strings.he.send), findsOneWidget);
+    expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.byType(ConversationScreen), findsOneWidget);
   });
 

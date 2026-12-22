@@ -20,6 +20,23 @@ void main() {
     expect(find.text(Strings.he.inboxTitle), findsNothing);
   });
 
+  testWidgets('licenses are accessible before taking the SMS role', (
+    tester,
+  ) async {
+    final role = FakeDefaultSmsRole();
+    await pump(tester, role);
+    await tester.tap(find.text(Strings.he.about));
+    await tester.pumpAndSettle();
+
+    expect(find.text(Strings.appName), findsOneWidget);
+    final about = tester.element(find.text(Strings.he.about));
+    final licenses = MaterialLocalizations.of(about).viewLicensesButtonLabel;
+    await tester.tap(find.text(licenses));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(role.requests, 0);
+  });
+
   testWidgets('accepting the role opens the inbox', (tester) async {
     final role = FakeDefaultSmsRole();
     await pump(tester, role);
