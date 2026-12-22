@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'link_finder.dart';
+import 'organisation_links.dart';
 import 'sms_filter.dart';
 
 /// Offline Sprint 0 filter. Parse bundled JSON once before receiving messages;
 /// [decide] then needs no file access, Flutter APIs, or network calls.
 class RulesSmsFilter implements SmsFilter {
-  RulesSmsFilter._(this._rules, this._blockedDomains);
+  RulesSmsFilter._(this._rules, this._blockedDomains, this._organisations);
 
   /// Bundled rule definitions, shared by the app and the evaluation command.
   static const rulesAsset = 'lib/filter/data/rules.json';
@@ -14,9 +15,15 @@ class RulesSmsFilter implements SmsFilter {
   /// Reviewed scam hosts and the reserved demo host for offline checks.
   static const blocklistAsset = 'lib/filter/data/blocked_domains.json';
 
-  /// Builds a filter from the two bundled JSON arrays.
+  /// Builds a filter from the two bundled JSON arrays. With [organisations],
+  /// a link that does not belong to the organisation a message names is
+  /// suspicious.
   /// Invalid definitions throw [FormatException] during startup.
-  factory RulesSmsFilter.fromJson(String rulesJson, String blocklistJson) {
+  factory RulesSmsFilter.fromJson(
+    String rulesJson,
+    String blocklistJson, {
+    OrganisationLinks? organisations,
+  }) {
     final definitions = jsonDecode(rulesJson);
     final domains = jsonDecode(blocklistJson);
     if (definitions is! List || domains is! List) {
@@ -40,11 +47,12 @@ class RulesSmsFilter implements SmsFilter {
       }
       blockedDomains.add(domain.toLowerCase());
     }
-    return RulesSmsFilter._(rules, blockedDomains);
+    return RulesSmsFilter._(rules, blockedDomains, organisations);
   }
 
   final List<_Rule> _rules;
   final Set<String> _blockedDomains;
+  final OrganisationLinks? _organisations;
 
   @override
   Verdict decide(Sms sms) {
@@ -64,6 +72,10 @@ class RulesSmsFilter implements SmsFilter {
         if (rule.verdict == Verdict.malicious) return Verdict.malicious;
         verdict = Verdict.suspicious;
       }
+    }
+    if (verdict == Verdict.safe &&
+        (_organisations?.hasMismatch(sms.body) ?? false)) {
+      return Verdict.suspicious;
     }
     return verdict;
   }
