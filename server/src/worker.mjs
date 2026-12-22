@@ -1,6 +1,13 @@
 import { httpServerHandler } from 'cloudflare:node';
-import { env } from 'cloudflare:workers';
+import { DurableObject, env } from 'cloudflare:workers';
 import { configuredApp } from './config.mjs';
+import { recordReport } from './reports.mjs';
+
+export class ReportStore extends DurableObject {
+  record(hostname) {
+    recordReport(this.ctx.storage.kv, hostname);
+  }
+}
 
 const handler = httpServerHandler(configuredApp(env));
 

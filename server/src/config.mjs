@@ -16,6 +16,15 @@ export function configuredApp(env) {
       trustedDomains: TRUSTED_DOMAINS,
       trustedHosts: TRUSTED_HOSTS,
     }),
+    reports: env.REPORTS && env.REPORT_RATE_LIMIT ? {
+      async allow(key) {
+        const result = await env.REPORT_RATE_LIMIT.limit({ key });
+        return result.success;
+      },
+      record(hostname) {
+        return env.REPORTS.getByName('reports').record(hostname);
+      },
+    } : null,
     clientToken: env.CLIENT_TOKEN ?? '',
   });
 }
