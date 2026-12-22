@@ -257,7 +257,10 @@ class _InboxScreenState extends State<InboxScreen> {
                 IconButton(
                   icon: const Icon(Icons.settings, size: 36),
                   tooltip: strings.settings,
-                  constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+                  constraints: const BoxConstraints(
+                    minWidth: 64,
+                    minHeight: 64,
+                  ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SettingsScreen(),
