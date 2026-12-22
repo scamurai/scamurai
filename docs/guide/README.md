@@ -1,4 +1,4 @@
-# Scamurai large-print guide
+# SafeSMS large-print guide
 
 - [Hebrew](he.html)
 - [Arabic](ar.html)
@@ -7,7 +7,7 @@ In your local checkout, open either HTML file in a browser to read it, print it 
 
 ## Capture the screenshots
 
-Use Python 3 and Android SDK Platform-Tools (`adb` on `PATH`). Install a normal Scamurai debug build on a fresh Android 14 or later emulator with SMS support. Use a separate fresh emulator or restore a clean snapshot for each language. Start with an empty SMS inbox and with Scamurai still waiting to become the default SMS app. The script grants that role on the test emulator and inserts one synthetic incoming text. It leaves the reply as a draft.
+Use Python 3 and Android SDK Platform-Tools (`adb` on `PATH`). Install a normal SafeSMS debug build on a fresh Android 14 or later emulator with SMS support. Use a separate fresh emulator or restore a clean snapshot for each language. Start with an empty SMS inbox and with SafeSMS still waiting to become the default SMS app. The script grants that role on the test emulator and inserts one synthetic incoming text. It leaves the reply as a draft.
 
 Run these commands from the repository root. Use the emulator serials reported by `adb devices -l`.
 

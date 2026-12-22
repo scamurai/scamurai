@@ -56,7 +56,7 @@ def screenshot(adb, destination):
 def capture(adb, package, language, directory):
     start, empty, inbox, send, message = SCREENS[language]
     if package in adb("shell", "cmd", "role", "get-role-holders", SMS_ROLE).decode().splitlines():
-        raise RuntimeError("Start with Scamurai installed but not yet the default SMS app.")
+        raise RuntimeError("Start with SafeSMS installed but not yet the default SMS app.")
 
     def launch():
         adb("shell", "am", "force-stop", package)
@@ -110,7 +110,7 @@ def main():
         if args.package:
             packages &= {args.package}
         if len(packages) != 1:
-            raise RuntimeError("Install Scamurai or use --package to choose the installed app to capture.")
+            raise RuntimeError("Install SafeSMS or use --package to choose the installed app to capture.")
 
         args.output.mkdir(parents=True, exist_ok=True)
         destination = args.output / args.language
