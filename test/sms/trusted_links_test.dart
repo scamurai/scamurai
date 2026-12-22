@@ -53,6 +53,15 @@ void main() {
     expect(await handle('https://www.btl.gov.il/'), Verdict.safe);
   });
 
+  test('ordinary words with a dot do not hide a trusted website', () async {
+    for (final text in [
+      'נא להביא ת.ז לתור https://clinic.example/a',
+      'התור נקבע.לפרטים https://clinic.example/a',
+    ]) {
+      expect(await handle(text), Verdict.safe, reason: text);
+    }
+  });
+
   test('one other link keeps the message hidden', () async {
     expect(
       await handle('https://clinic.example https://other.example'),
