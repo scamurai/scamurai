@@ -65,7 +65,7 @@ class Strings {
     required this.removeConfirm,
   });
 
-  static const appName = 'Scamurai';
+  static const appName = 'SafeSMS';
 
   /// Hebrew, the default.
   static const he = Strings._(
