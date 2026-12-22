@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/organisation_links.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
@@ -8,6 +9,7 @@ import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/filter/whitelist.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   String read(String path) => File(path).readAsStringSync();
   final namesJson = read(OrganisationLinks.namesAsset);
   final websitesJson = read(BundledWhitelist.websitesAsset);
@@ -101,6 +103,14 @@ void main() {
       if (links.hasMismatch(message.body)) flagged.add(row['id'] as String);
     }
     expect(flagged, ['scam-01', 'scam-06', 'scam-14', 'scam-16']);
+  });
+
+  test('the names load from the app itself', () async {
+    final bundled = OrganisationLinks.fromJson(
+      await rootBundle.loadString(OrganisationLinks.namesAsset),
+      await rootBundle.loadString(BundledWhitelist.websitesAsset),
+    );
+    expect(bundled.hasMismatch('בנק לאומי https://other.example/a'), isTrue);
   });
 
   test('every organisation of the trusted websites has a name', () {
