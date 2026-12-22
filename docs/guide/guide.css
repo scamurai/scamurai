@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, sans-serif;
+  font-size: 20pt;
+  line-height: 1.55;
+  color: #182230;
+  background: white;
+}
+
+body {
+  max-width: 52ch;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+h1,
+h2 {
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin-block: 1.35em 0.35em;
+}
+
+p,
+ol {
+  margin-block: 0.5em;
+}
+
+ol {
+  padding-inline-start: 1.6em;
+}
+
+li + li {
+  margin-block-start: 0.4em;
+}
+
+img:not([hidden]) {
+  display: block;
+  width: min(100%, 13rem);
+  height: auto;
+  margin-block: 0.8rem;
+  border: 1px solid #697181;
+}
+
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+@media print {
+  body {
+    max-width: none;
+    padding: 0;
+  }
+
+  h1,
+  h2 {
+    break-after: avoid;
+  }
+
+  img:not([hidden]) {
+    width: auto;
+    max-width: 100%;
+    max-height: 90mm;
+    break-inside: avoid;
+  }
+}
