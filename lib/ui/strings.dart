@@ -63,6 +63,10 @@ class Strings {
     required this.removeTrustedOf,
     required this.removeQuestionOf,
     required this.removeConfirm,
+    // Trust labels.
+    required this.trustedSender,
+    required this.checkedMessage,
+    required this.unknownSender,
   });
 
   static const appName = 'SafeSMS';
@@ -130,6 +134,10 @@ class Strings {
     removeTrustedOf: 'הסרת {x}',
     removeQuestionOf: 'להפסיק לסמוך על {x}?',
     removeConfirm: 'כן, להסיר',
+    // Trust labels.
+    trustedSender: 'שולח מהימן',
+    checkedMessage: 'נבדק',
+    unknownSender: 'שולח לא מוכר',
   );
 
   /// Arabic.
@@ -195,6 +203,10 @@ class Strings {
     removeTrustedOf: 'إزالة {x}',
     removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
     removeConfirm: 'نعم، إزالة',
+    // Trust labels.
+    trustedSender: 'مرسل موثوق',
+    checkedMessage: 'تم الفحص',
+    unknownSender: 'مرسل غير معروف',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -211,7 +223,7 @@ class Strings {
   /// Shown when there are no conversations.
   final String inboxEmpty;
 
-  /// The MVP's only trust label.
+  /// Trust label of a sender saved in the contacts.
   final String knownContact;
 
   /// Prefix before the preview of a message the user sent.
@@ -378,4 +390,13 @@ class Strings {
   /// "Stop trusting [entry]?"
   String removeQuestion(String entry) =>
       removeQuestionOf.replaceAll('{x}', entry);
+
+  /// Trust label of a sender on a list of trusted senders.
+  final String trustedSender;
+
+  /// Trust label of a message that passed the checks.
+  final String checkedMessage;
+
+  /// Trust label of a sender nothing is known about.
+  final String unknownSender;
 }

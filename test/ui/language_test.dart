@@ -84,6 +84,9 @@ void main() {
       ar.removeTrustedOf,
       ar.removeQuestionOf,
       ar.removeConfirm,
+      ar.trustedSender,
+      ar.checkedMessage,
+      ar.unknownSender,
     ];
     expect(texts.where((t) => t.trim().isEmpty), isEmpty);
   });
