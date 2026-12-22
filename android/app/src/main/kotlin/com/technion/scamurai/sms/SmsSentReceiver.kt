@@ -1,4 +1,4 @@
-package com.safesms.app.sms
+package com.technion.scamurai.sms
 
 import android.app.Activity
 import android.app.PendingIntent
@@ -54,7 +54,7 @@ class SmsSentReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "SafeSMS"
-        private const val ACTION = "com.safesms.app.SMS_SENT"
+        private const val ACTION = "com.technion.scamurai.SMS_SENT"
         private const val EXTRA_PART = "part"
         private const val EXTRA_COUNT = "count"
         private val io = Executors.newSingleThreadExecutor()

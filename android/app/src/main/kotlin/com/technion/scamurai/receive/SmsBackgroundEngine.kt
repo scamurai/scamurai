@@ -1,4 +1,4 @@
-package com.safesms.app.receive
+package com.technion.scamurai.receive
 
 import android.Manifest
 import android.content.Context
@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.safesms.app.sms.SmsChannel
+import com.technion.scamurai.sms.SmsChannel
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'about_screen.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
@@ -279,13 +280,23 @@ class _InboxScreenState extends State<InboxScreen> {
               header: true,
               // A screen reader says this name when the screen opens.
               namesRoute: true,
-              child: Text(
-                strings.inboxTitle,
-                style: Theme.of(context).textTheme.headlineMedium,
+              // One word, so with large text it shrinks instead of breaking.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  strings.inboxTitle,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          IconButton(
+            icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+            tooltip: strings.about,
+            onPressed: () => AboutScreen.open(context),
+          ),
+          const SizedBox(width: 8),
           SearchPill(label: strings.searchAll, onTap: _openSearch),
         ],
       ),
