@@ -22,7 +22,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | `PersonRow` | A row about one person: picture, name, something across from it such as the time, and lines under it. Read as one button. | `avatar`, `title`, `trailing`, `lines`, `onTap` | Inbox, new message |
 | `ContactAvatar` | The round picture: a letter on blue for a contact, a person on grey for anyone else, or an icon. | `contactName`, `size`, `icon` | Inbox, conversation, new message |
 | `SenderName` | A contact name, or the number when there is no contact. Keeps phone numbers left-to-right. | `address`, `contactName`, `style` | Inbox, search results, conversation |
-| `KnownContactLabel` | The blue "Known contact" label with its shield. | none | Inbox, conversation |
+| `TrustLabel` | How far a message can be trusted: "Known contact" and "Trusted sender" in blue, "Checked" and "Unknown sender" in dark grey, each with its own icon. | `TrustLevel.knownContact`, `.trustedSender`, `.checked` or `.unknownSender` | Inbox, conversation ("Known contact"; the others come with #63) |
 | `SectionHeading` | A bold heading over a group of rows. | the text | Inbox search results |
 | `TappableRow` | Any other row that opens something. A screen reader hears the whole row as one button. | `onTap`, `child` | Inbox search results |
 
@@ -61,7 +61,7 @@ PersonRow(
     contactName: message.contactName,
   ),
   lines: [
-    if (message.contactName != null) const KnownContactLabel(),
+    if (message.contactName != null) const TrustLabel(TrustLevel.knownContact),
     Text(message.body, maxLines: 2, overflow: TextOverflow.ellipsis),
   ],
   onTap: () => _open(message),
@@ -89,7 +89,6 @@ These exist only inside one screen, or not at all. Do not copy them into a new s
 
 | Missing | Where it is now | Likely needed by |
 |---|---|---|
-| Trust labels other than "Known contact" | Does not exist | Trust label (#63) |
 | Large button for choosing one of two options | Not needed as a component: #122 uses a tall `FilledButton`, which the theme styles. `HeroButton` is for a single action and cannot mark the current choice | Mode choice (#122) |
 
 Need one of these, or something else? Comment on #137 with the screen it is for. Only Dev D changes `theme.dart` and `widgets.dart`.
