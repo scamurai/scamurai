@@ -41,6 +41,28 @@ class Strings {
     required this.searchConversations,
     required this.searchMessages,
     required this.searchNothingFound,
+    // Trusted senders and websites.
+    required this.settings,
+    required this.trustSender,
+    required this.trustedByYou,
+    required this.trustQuestion,
+    required this.trustExplanation,
+    required this.trustConfirm,
+    required this.cancel,
+    required this.trustSaveFailed,
+    required this.trustedList,
+    required this.trustedSenders,
+    required this.noTrustedSenders,
+    required this.addSenderHint,
+    required this.senderRefused,
+    required this.trustedWebsites,
+    required this.noTrustedWebsites,
+    required this.addWebsiteHint,
+    required this.websiteRefused,
+    required this.addTrusted,
+    required this.removeTrustedOf,
+    required this.removeQuestionOf,
+    required this.removeConfirm,
   });
 
   static const appName = 'Scamurai';
@@ -82,6 +104,32 @@ class Strings {
     searchConversations: 'שיחות',
     searchMessages: 'נמצא בהודעות',
     searchNothingFound: 'לא נמצא דבר. נסו מילה אחרת.',
+    // Trusted senders and websites.
+    settings: 'הגדרות',
+    trustSender: 'סמכו על השולח הזה',
+    trustedByYou: 'בחרתם לסמוך על השולח הזה',
+    trustQuestion: 'לסמוך על השולח הזה?',
+    trustExplanation:
+        'סמכו רק על מי שאתם מכירים. גם אחרי זה, הודעה עם קישור חשוד או '
+        'לא מוכר יכולה להיחסם.',
+    trustConfirm: 'כן, לסמוך',
+    cancel: 'ביטול',
+    trustSaveFailed: 'השמירה נכשלה. נסו שוב.',
+    trustedList: 'רשימת מהימנים',
+    trustedSenders: 'שולחים',
+    noTrustedSenders: 'עדיין לא הוספתם שולחים',
+    addSenderHint: 'שם או מספר של שולח',
+    senderRefused: 'כתבו שם או מספר',
+    trustedWebsites: 'אתרים',
+    noTrustedWebsites: 'עדיין לא הוספתם אתרים',
+    addWebsiteHint: 'כתובת של אתר',
+    websiteRefused:
+        'אי אפשר להוסיף את הכתובת הזאת. כתבו כתובת של אתר אחד, למשל '
+        'example.co.il',
+    addTrusted: 'הוספה',
+    removeTrustedOf: 'הסרת {x}',
+    removeQuestionOf: 'להפסיק לסמוך על {x}?',
+    removeConfirm: 'כן, להסיר',
   );
 
   /// Arabic.
@@ -121,6 +169,32 @@ class Strings {
     searchConversations: 'المحادثات',
     searchMessages: 'وُجد في الرسائل',
     searchNothingFound: 'لم يتم العثور على شيء. جرّب كلمة أخرى.',
+    // Trusted senders and websites.
+    settings: 'الإعدادات',
+    trustSender: 'ثق بهذا المرسل',
+    trustedByYou: 'لقد اخترت الوثوق بهذا المرسل',
+    trustQuestion: 'هل تثق بهذا المرسل؟',
+    trustExplanation:
+        'ثق فقط بمن تعرفه. حتى بعد ذلك، قد يتم حظر رسالة فيها رابط '
+        'مشبوه أو غير معروف.',
+    trustConfirm: 'نعم، أثق به',
+    cancel: 'إلغاء',
+    trustSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
+    trustedList: 'قائمة الموثوقين',
+    trustedSenders: 'المرسلون',
+    noTrustedSenders: 'لم تضف مرسلين بعد',
+    addSenderHint: 'اسم المرسل أو رقمه',
+    senderRefused: 'اكتب اسمًا أو رقمًا',
+    trustedWebsites: 'المواقع',
+    noTrustedWebsites: 'لم تضف مواقع بعد',
+    addWebsiteHint: 'عنوان الموقع',
+    websiteRefused:
+        'لا يمكن إضافة هذا العنوان. اكتب عنوان موقع واحد، مثل '
+        'example.co.il',
+    addTrusted: 'إضافة',
+    removeTrustedOf: 'إزالة {x}',
+    removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
+    removeConfirm: 'نعم، إزالة',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -230,7 +304,78 @@ class Strings {
   /// Shown when the inbox search finds nothing.
   final String searchNothingFound;
 
+  /// Button on the inbox and title of the settings screen.
+  final String settings;
+
+  /// Button in a conversation with an unknown sender.
+  final String trustSender;
+
+  /// In a conversation with a sender the user trusted.
+  final String trustedByYou;
+
+  /// Title of the question before trusting a sender.
+  final String trustQuestion;
+
+  /// What trusting means, before it and over the list.
+  final String trustExplanation;
+
+  /// Button that agrees to trust the sender.
+  final String trustConfirm;
+
+  /// Button that closes a question without doing anything.
+  final String cancel;
+
+  /// Shown when the list could not be saved.
+  final String trustSaveFailed;
+
+  /// Settings row and title of the list of trusted entries.
+  final String trustedList;
+
+  /// Heading over the trusted senders.
+  final String trustedSenders;
+
+  /// Shown when the user added no senders.
+  final String noTrustedSenders;
+
+  /// Hint in the field that adds a sender.
+  final String addSenderHint;
+
+  /// Shown when the sender field is empty.
+  final String senderRefused;
+
+  /// Heading over the trusted websites.
+  final String trustedWebsites;
+
+  /// Shown when the user added no websites.
+  final String noTrustedWebsites;
+
+  /// Hint in the field that adds a website.
+  final String addWebsiteHint;
+
+  /// Shown when the text is not one website that can be trusted.
+  final String websiteRefused;
+
+  /// Button that adds what was typed.
+  final String addTrusted;
+
+  /// Button that removes an entry, with `{x}`; see [removeTrusted].
+  final String removeTrustedOf;
+
+  /// Asked before an entry is removed, with `{x}`; see [removeQuestion].
+  final String removeQuestionOf;
+
+  /// Button that agrees to remove the entry.
+  final String removeConfirm;
+
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
       searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
+
+  /// "Remove [entry]", for the button beside a trusted entry.
+  String removeTrusted(String entry) =>
+      removeTrustedOf.replaceAll('{x}', entry);
+
+  /// "Stop trusting [entry]?"
+  String removeQuestion(String entry) =>
+      removeQuestionOf.replaceAll('{x}', entry);
 }

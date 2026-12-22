@@ -9,9 +9,12 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `rules_sms_filter.dart` | Rule engine; parse JSON once, call `decide()` for each SMS |
 | `sender_trust.dart` | `SenderTrust`: contact, trusted sender, personal whitelist or unknown; `SenderClassifier` decides which |
 | `protection_mode.dart` | `ProtectionMode`, strict or filter, and the store that remembers the choice |
+| `whitelist.dart` | `Whitelist`: the bundled trusted senders and websites plus the user's own, and the store that keeps the user's |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
+| `data/trusted_senders.json` | Sender names that come trusted, each with its source |
+| `data/trusted_websites.json` | Every entry of `server/src/trusted_domains.mjs`, plus reviewed additions, each with its source |
 | `fake_sms_filter.dart` | Original `SCAM` fake, retained for existing App-team tests |
 
 ## Decisions
@@ -31,6 +34,18 @@ warning that quotes scam text; review false blocks with F2's dataset. Both
 suspicious and malicious messages are hidden by the App team's handler.
 Unicode domain names, obfuscated links and remotely updated rules are outside
 this first implementation. No backend, online lookup or machine-learning model.
+
+## Whitelist
+
+Sender names can be faked, so being on the whitelist never makes a message
+safe: the blocklist and the rules decide first. A trusted website only helps
+when the reputation server does not know it or does not answer in time.
+
+To add a bundled sender, use the name exactly as it appears on a real SMS and
+say where it was seen. Names are compared whole: `israel_post` is trusted,
+`IsraelPost`, which a real scam used, is not. To add a website, follow the
+rules at the top of `server/src/trusted_domains.mjs`. Insurance companies and
+payment apps are left out for now by a product decision; users can add them.
 
 ## Rule format
 

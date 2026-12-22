@@ -7,6 +7,7 @@ import '../sms/message_repository.dart';
 import 'format.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'trust_sender_bar.dart';
 import 'widgets.dart';
 
 export 'widgets.dart' show MessageBubble, ReplyBox;
@@ -386,6 +387,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Widget _scaffold(BuildContext context, Strings strings) {
     final textScaler = MediaQuery.textScalerOf(context);
+    // While the user types, the space goes to the message being answered.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hasIncoming = _messages?.any((m) => m.isIncoming) ?? false;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -418,6 +422,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ],
                   ),
                 ),
+                if (!_searching && !typing && hasIncoming)
+                  TrustSenderBar(
+                    address: widget.address,
+                    isContact: _contactName != null,
+                  ),
                 if (!_searching)
                   ReplyBox(
                     onSend: (text) =>

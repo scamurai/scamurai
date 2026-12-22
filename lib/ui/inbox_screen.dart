@@ -10,8 +10,10 @@ import 'conversation_screen.dart';
 import 'format.dart';
 import 'highlight.dart';
 import 'notification_taps.dart';
+import 'settings_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'whitelist_scope.dart';
 import 'widgets.dart';
 
 /// The list of conversations, newest first. Updates live when a message is
@@ -269,20 +271,36 @@ class _InboxScreenState extends State<InboxScreen> {
     );
   }
 
-  /// The large title, with search across from it.
+  /// The large title, with settings and search across from it. "About" is
+  /// inside settings: a third button does not fit on a small phone.
   Widget _header(Strings strings) => LargeTitleHeader(
     title: strings.inboxTitle,
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.info_outline, color: kQuietTextColor),
-          tooltip: strings.about,
-          onPressed: () => AboutScreen.open(context),
-        ),
-        const SizedBox(width: 8),
-        SearchPill(label: strings.searchAll, onTap: _openSearch),
-      ],
+    trailing: ConstrainedBox(
+      // With large text the word "search" is cut before the title is lost.
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 2 / 3,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (WhitelistScope.maybeOf(context) != null)
+            GlassIconButton.icon(
+              icon: Icons.settings,
+              label: strings.settings,
+              onPressed: () => SettingsScreen.open(context),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+              tooltip: strings.about,
+              onPressed: () => AboutScreen.open(context),
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: SearchPill(label: strings.searchAll, onTap: _openSearch),
+          ),
+        ],
+      ),
     ),
   );
 
