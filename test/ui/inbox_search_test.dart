@@ -15,7 +15,7 @@ Future<FakeMessageRepository> _search(
   final repo = repository ?? FakeMessageRepository();
   await tester.pumpWidget(SafeSmsApp(repository: repo));
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip(Strings.he.searchAll));
+  await tester.tap(find.text(Strings.he.searchAll));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), text);
   // Past the pause the search waits for after typing.

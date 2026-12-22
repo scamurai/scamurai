@@ -7,7 +7,9 @@ import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
 import 'notification_taps.dart';
+import 'strings.dart';
 import 'theme.dart';
+import 'whitelist_scope.dart';
 
 /// The languages SafeSMS speaks. Both are right-to-left.
 const supportedLanguages = [Locale('he'), Locale('ar')];
@@ -36,6 +38,7 @@ class SafeSmsApp extends StatelessWidget {
     this.contacts,
     this.role,
     this.notificationTaps,
+    this.whitelist,
     this.locale,
   });
 
@@ -51,6 +54,9 @@ class SafeSmsApp extends StatelessWidget {
   /// The default-SMS-app role, or null to skip setup.
   final DefaultSmsRole? role;
 
+  /// The trusted senders and websites; null hides their buttons.
+  final WhitelistController? whitelist;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -60,13 +66,16 @@ class SafeSmsApp extends StatelessWidget {
     final contacts = this.contacts ?? FakeContactsRepository();
     final taps = notificationTaps;
     return MaterialApp(
-      title: 'SafeSMS',
+      title: Strings.appName,
       debugShowCheckedModeBanner: false,
       theme: buildSafeSmsTheme(),
       locale: locale,
       supportedLocales: supportedLanguages,
       localeListResolutionCallback: (locales, supported) => pickLocale(locales),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Around the navigator, so every screen finds it.
+      builder: (context, child) =>
+          WhitelistScope(controller: whitelist, child: child!),
       home: role == null
           ? InboxScreen(
               repository: repository,

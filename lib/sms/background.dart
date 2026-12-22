@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
+import '../filter/whitelist.dart';
 import 'android_message_repository.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_store.dart';
@@ -23,8 +24,11 @@ Future<void> runSmsBackground() async {
   final assets = await Future.wait([
     rootBundle.loadString(RulesSmsFilter.rulesAsset),
     rootBundle.loadString(RulesSmsFilter.blocklistAsset),
+    rootBundle.loadString(BundledWhitelist.sendersAsset),
+    rootBundle.loadString(BundledWhitelist.websitesAsset),
   ]);
   final activeFilter = RulesSmsFilter.fromJson(assets[0], assets[1]);
+  final bundledWhitelist = BundledWhitelist.fromJson(assets[2], assets[3]);
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
@@ -52,9 +56,14 @@ Future<void> runSmsBackground() async {
     // Same: receiving SMS comes first; the purge runs again on the next start.
     debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
   }
+  final personalWhitelist = PersonalWhitelistStore(
+    File('$filesDir/${PersonalWhitelistStore.fileName}'),
+  );
   final handler = IncomingSmsHandler(
     filter: activeFilter,
     checkReputation: reputation?.check,
+    readWhitelist: () async =>
+        Whitelist(bundledWhitelist, await personalWhitelist.read()),
     repository: repository,
     hiddenStore: hiddenStore,
     lookupContact: repository.contactName,

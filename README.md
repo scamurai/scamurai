@@ -1,6 +1,8 @@
 # Scamurai · SafeSMS
 
-Scamurai is an Android SMS app for older adults. It helps users avoid fraud and phishing by screening incoming texts before they reach the inbox. The app appears as **SafeSMS** on Android.
+Scamurai is an Android SMS app for older adults. It helps users avoid fraud and phishing by screening incoming texts before they reach the inbox. The Sprint 0 MVP appears as **SafeSMS** on Android.
+
+For the current Android package, test builds, and Play Internal Testing preparation, see the [Sprint 1 release guide](docs/sprint-1-release.md).
 
 ## Android MVP 0.1.0+1
 

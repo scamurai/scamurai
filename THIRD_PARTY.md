@@ -18,6 +18,10 @@ The generated Flutter engine notices include an MPL-2.0 notice for Dart’s fall
 
 The Flutter embedding resolves AndroidX Activity, Annotation, Arch Core, Collection, Concurrent, Core, CustomView, ExifInterface, Fragment, Interpolator, Lifecycle, Loader, ProfileInstaller, SavedState, Startup, Tracing, VersionedParcelable, ViewPager, and Window components. It also resolves Kotlin standard libraries, Kotlin coroutines, JetBrains annotations, JSpecify, ReLinker, and Guava ListenableFuture. These artifacts use [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0.html). The submission package contains the exact Maven coordinates, the Apache-2.0 text, and applicable upstream notices.
 
+## Data
+
+The non-Latin website endings in `lib/filter/link_finder.dart` come from IANA's list of top-level domains, taken from the npm package [`tlds` 1.261.0](https://www.npmjs.com/package/tlds/v/1.261.0) (MIT).
+
 ## Assets
 
 - **Offline scam blocklist**. The [filter source table](lib/filter/README.md#blocklist-sources) records the source, confidence level and license status for each hostname. Only hostnames are bundled.
