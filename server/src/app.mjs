@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { BadUrlError } from './reputation.mjs';
+import { reportHostname } from './reports.mjs';
 
 const MAX_BODY_BYTES = 8 * 1024;
 
@@ -11,11 +12,13 @@ const MAX_BODY_BYTES = 8 * 1024;
  *     200 {verdict, source, reason, cacheSeconds}
  *     400 for anything other than a single hostname field
  *     401 when CLIENT_TOKEN is set and the X-Client-Token header differs
+ *   POST /report  {"hostname": "example.com"} (Worker only)
+ *     200 {"ok": true} after storage, 429 when rate limited
  *   GET  /health  200 {"ok": true}
  *
  * Never log submitted URLs or hostnames.
  */
-export function createApp({ checker, clientToken = '', log = console.log }) {
+export function createApp({ checker, reports, clientToken = '', log = console.log }) {
   const tokenHash = clientToken ? hash(clientToken) : null;
   return createServer({ requestTimeout: 5000, headersTimeout: 5000 }, async (req, res) => {
     const started = Date.now();
@@ -31,7 +34,8 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
       if (pathname === '/health' && req.method === 'GET') {
         return send(200, { ok: true });
       }
-      if (pathname !== '/check') return send(404, { error: 'not found' });
+      const reporting = pathname === '/report';
+      if (!reporting && pathname !== '/check') return send(404, { error: 'not found' });
       if (req.method !== 'POST') {
         res.setHeader('allow', 'POST');
         return send(405, { error: 'use POST' });
@@ -39,6 +43,11 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
       if (search) return send(400, { error: 'send data in the body only' });
       if (tokenHash && !timingSafeEqual(tokenHash, hash(req.headers['x-client-token']))) {
         return send(401, { error: 'missing or wrong X-Client-Token' });
+      }
+      if (reporting) {
+        if (!reports) return send(503, { error: 'reporting unavailable' });
+        const key = req.headers['cf-connecting-ip'] ?? 'local';
+        if (!(await reports.allow(key))) return send(429, { error: 'too many requests' });
       }
       if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !==
           'application/json') {
@@ -50,6 +59,13 @@ export function createApp({ checker, clientToken = '', log = console.log }) {
       }
 
       const body = await readBody(req);
+      if (reporting) {
+        const hostname = reportHostname(body);
+        if (!hostname) return send(400, { error: 'expected a hostname only' });
+        await reports.record(hostname);
+        return send(200, { ok: true });
+      }
+
       let input;
       try {
         // A hostname cannot contain a comma. Reject duplicate fields before

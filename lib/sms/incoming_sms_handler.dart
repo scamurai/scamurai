@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 
+import '../filter/protection_mode.dart';
 import '../filter/sms_filter.dart';
+import '../filter/whitelist.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
 
-/// Looks up the saved contact name for an address, or null.
+/// Looks up the saved contact name for an address, or null when nobody has
+/// it. Throws when the contacts cannot be read.
 typedef ContactLookup = Future<String?> Function(String address);
 
 /// Shows a "new message" notification for a message from [address];
@@ -16,7 +19,8 @@ typedef Notify =
 ///
 /// 1. look up whether the sender is a saved contact,
 /// 2. ask the [SmsFilter],
-/// 3. safe: store in the phone's SMS store and notify;
+/// 3. in strict mode, hide what is left from senders the user does not know,
+/// 4. safe: store in the phone's SMS store and notify;
 ///    anything else: put in the [HiddenStore] only.
 ///
 /// Pure logic with injected parts, so it is tested without a phone.
@@ -29,6 +33,9 @@ class IncomingSmsHandler {
     required this.lookupContact,
     required this.notify,
     this.checkReputation,
+    this.readWhitelist,
+    this.readMode,
+    this.canReadContacts,
   });
 
   /// Decides safe / suspicious / malicious.
@@ -36,6 +43,17 @@ class IncomingSmsHandler {
 
   /// Optionally refines the local verdict for links in an incoming message.
   final Future<Verdict> Function(Sms, Verdict)? checkReputation;
+
+  /// Reads the trusted senders and websites, with the user's latest changes.
+  final Future<Whitelist> Function()? readWhitelist;
+
+  /// Reads the protection mode the user chose; null means not chosen yet,
+  /// which works like [ProtectionMode.filter].
+  final Future<ProtectionMode?> Function()? readMode;
+
+  /// Whether the app may read the contacts. Without them strict mode cannot
+  /// tell who the user knows.
+  final Future<bool> Function()? canReadContacts;
 
   /// Where safe messages are stored.
   final MessageRepository repository;
@@ -49,7 +67,8 @@ class IncomingSmsHandler {
   /// Posts the notification for a safe message.
   final Notify notify;
 
-  /// Handles one incoming SMS and returns the filter's verdict.
+  /// Handles one incoming SMS and returns the filter's verdict, or
+  /// [Verdict.suspicious] for a message that only strict mode hid.
   ///
   /// [claim] is asked once, just before the message is stored or hidden.
   /// False means the native side already hid it after its timeout. A scam
@@ -62,10 +81,14 @@ class IncomingSmsHandler {
     Future<bool> Function()? claim,
   }) async {
     String? name;
+    var contactsRead = true;
     try {
       name = await lookupContact(sender);
-    } on Object {
-      name = null; // No contacts permission: treat as unknown.
+    } on Object catch (e) {
+      // For the filter the sender is unknown. Strict mode steps aside below:
+      // the sender may well be a contact.
+      contactsRead = false;
+      _log('reading the contacts failed: $e');
     }
 
     final sms = Sms(
@@ -75,11 +98,28 @@ class IncomingSmsHandler {
       isContact: name != null,
     );
     final localVerdict = filter.decide(sms);
-    final verdict =
+    var verdict =
         await checkReputation?.call(sms, localVerdict) ?? localVerdict;
+    // The server knows few websites, or could not answer in time. That alone
+    // does not hide a message whose links all go to trusted websites. What the
+    // filter hid, or the server knows as a scam, stays hidden.
+    if (localVerdict == Verdict.safe &&
+        verdict == Verdict.suspicious &&
+        await _hasOnlyTrustedLinks(body)) {
+      verdict = Verdict.safe;
+    }
+
+    // Why the message is hidden, for its record; null when it is delivered.
+    String? hiddenAs;
+    if (verdict != Verdict.safe) {
+      hiddenAs = verdict.name;
+    } else if (contactsRead && await _isUnknownInStrictMode(sms)) {
+      hiddenAs = unknownSenderVerdict;
+      verdict = Verdict.suspicious;
+    }
 
     if (claim != null && !await claim()) {
-      if (verdict != Verdict.safe) {
+      if (hiddenAs != null) {
         _log('answer came after the timeout; the message stays hidden');
         return verdict;
       }
@@ -101,7 +141,7 @@ class IncomingSmsHandler {
       return verdict;
     }
 
-    if (verdict == Verdict.safe) {
+    if (hiddenAs == null) {
       await _deliverSafe(sender, body, timestamp, name);
     } else {
       await hiddenStore.add(
@@ -109,11 +149,47 @@ class IncomingSmsHandler {
           sender: sender,
           body: body,
           timestamp: timestamp,
-          verdict: verdict.name,
+          verdict: hiddenAs,
         ),
       );
     }
     return verdict;
+  }
+
+  /// Whether strict mode hides [sms] because the user does not know its
+  /// sender. When in doubt about the whitelist it hides (the message can be
+  /// released); without access to the contacts it does not, since it would
+  /// hide the user's family without a notification.
+  Future<bool> _isUnknownInStrictMode(Sms sms) async {
+    if (sms.isContact) return false;
+    try {
+      if (await readMode?.call() != ProtectionMode.strict) return false;
+      if (!(await canReadContacts?.call() ?? true)) {
+        _log('strict mode is off: the app may not read the contacts');
+        return false;
+      }
+    } on Object catch (e) {
+      _log('reading the protection mode failed: $e');
+      return false;
+    }
+    try {
+      final whitelist = await readWhitelist?.call();
+      final trust = whitelist?.trustOf(sms.sender, isContact: false);
+      return !(trust?.isKnown ?? false);
+    } on Object catch (e) {
+      _log('reading the whitelist failed: $e');
+      return true;
+    }
+  }
+
+  Future<bool> _hasOnlyTrustedLinks(String body) async {
+    try {
+      final whitelist = await readWhitelist?.call();
+      return whitelist != null && whitelist.trustsLinksIn(body);
+    } on Object catch (e) {
+      _log('reading the whitelist failed: $e');
+      return false;
+    }
   }
 
   /// Stores and notifies a safe message. A safe message must never end up
@@ -174,3 +250,7 @@ class IncomingSmsHandler {
 /// [BlockedSms.verdict] of a safe message the phone's SMS store refused.
 /// It was not a scam; a later recovery screen should give it back.
 const saveFailedVerdict = 'save_failed';
+
+/// [BlockedSms.verdict] of a message the filter found safe, hidden only
+/// because strict mode is on and the user does not know the sender.
+const unknownSenderVerdict = 'unknown_sender';

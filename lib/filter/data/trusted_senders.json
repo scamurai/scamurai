@@ -1,0 +1,14 @@
+[
+  {"sender": "BHapoalim", "owner": "Bank Hapoalim", "category": "bank", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "Poalim", "owner": "Bank Hapoalim", "category": "bank", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "Leumi", "owner": "Bank Leumi", "category": "bank", "source": "Name on a received SMS, reported by a team member, 2026-12-22"},
+  {"sender": "CLALIT", "owner": "Clalit", "category": "health fund", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "Meuhedet", "owner": "Meuhedet", "category": "health fund", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "Leumit", "owner": "Leumit", "category": "health fund", "source": "Name on a received SMS, reported by a team member, 2026-12-22"},
+  {"sender": "BituahLeumi", "owner": "National Insurance Institute", "category": "government", "source": "https://www.btl.gov.il/English%20Homepage/About/News/Pages/hadasafake2026arisoaheg.aspx"},
+  {"sender": "israel_post", "owner": "Israel Post", "category": "delivery", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "CHEETAH", "owner": "Cheetah deliveries", "category": "delivery", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "TECHNION", "owner": "Technion", "category": "other", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "Partner", "owner": "Partner", "category": "other", "source": "Received on a team member's phone, 2026-12-21"},
+  {"sender": "KSP", "owner": "KSP", "category": "other", "source": "Received on a team member's phone, 2026-12-21"}
+]

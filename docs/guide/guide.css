@@ -1,0 +1,109 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, sans-serif;
+  font-size: 20pt;
+  line-height: 1.55;
+  color: #182230;
+  background: white;
+}
+
+body {
+  max-width: 62ch;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+h1,
+h2 {
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin-block: 1.35em 0.35em;
+}
+
+p,
+ol {
+  margin-block: 0.5em;
+}
+
+ol {
+  padding-inline-start: 1.6em;
+}
+
+li + li {
+  margin-block-start: 0.4em;
+}
+
+.screenshot:not([hidden]) {
+  display: block;
+  width: min(100%, 13rem);
+  height: auto;
+  margin-block: 0.8rem;
+  border: 1px solid #697181;
+}
+
+@media (min-width: 640px), print {
+  .steps-with-screenshot:has(.screenshot:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.4fr);
+    align-items: start;
+    gap: 0.8rem;
+  }
+
+  .screen-pair {
+    display: flex;
+    justify-content: center;
+    gap: 0.8rem;
+  }
+
+  .screen-pair .screenshot:not([hidden]) {
+    width: min(13rem, 45%);
+  }
+}
+
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+@media print {
+  :root {
+    line-height: 1.4;
+  }
+
+  body {
+    max-width: none;
+    padding: 0;
+  }
+
+  h1,
+  h2 {
+    break-after: avoid;
+  }
+
+  section:has(.screenshot:not([hidden])) {
+    break-inside: avoid;
+  }
+
+  .illustrated-page:has(.screenshot:not([hidden])) {
+    break-before: page;
+  }
+
+  .screenshot:not([hidden]),
+  .screen-pair .screenshot:not([hidden]) {
+    width: auto;
+    max-width: 100%;
+    max-height: 115mm;
+    break-inside: avoid;
+  }
+
+  .steps-with-screenshot .screenshot:not([hidden]) {
+    max-height: 100mm;
+  }
+}

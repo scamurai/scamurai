@@ -58,6 +58,41 @@ Safe Browsing answers by hostname for Google's specified duration and
 registration dates by domain for one day. Missing dates last five minutes.
 Failures are retried. Cache entries never include an SMS or original URL.
 
+### Reporting a website (#129)
+
+The Report button ([#126](https://github.com/scamurai/scamurai/issues/126))
+sends just the full ASCII hostname, including any subdomains. Keep the SMS,
+sender number, scheme, port, path, query and fragment on the phone.
+
+```text
+POST /report
+Content-Type: application/json
+{"hostname":"pay.example.com"}
+
+200 {"ok":true}
+```
+
+The Worker lowercases the name and removes one trailing dot. Invalid names,
+IP addresses, extra fields and duplicate fields return 400. The same token
+and body limits as `/check` apply. The separate report limit is 10 attempts
+per IP per minute per Cloudflare location. A 429 means the report was
+rate limited. Only show success after a 200.
+
+The `REPORTS` Durable Object named `reports` stores one record per hostname
+with `count`, `firstReportedAt` and `lastReportedAt` (Unix milliseconds).
+The IP is used only for rate limiting. Reports never trigger a lookup or
+automatically block a website.
+
+Test with local Worker bindings from the repository root. Plain Node and
+Docker have no Worker storage or rate limiter, so `/report` returns 503 there.
+
+```sh
+npx wrangler@4.173.1 dev --local --config server/wrangler.toml --port 8787
+# In a second terminal
+curl -i http://127.0.0.1:8787/report -H 'Content-Type: application/json' \
+  --data '{"hostname":"pay.example.com"}'
+```
+
 ## Run locally
 
 ```sh

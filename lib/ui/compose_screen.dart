@@ -80,12 +80,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
     // No reply box here: picking a contact or a number opens the
     // conversation, which has one. One place to write, nothing to confuse.
     return Scaffold(
-      appBar: AppBar(title: Text(strings.newMessage)),
       body: SafeArea(
         child: Column(
           children: [
+            LargeTitleHeader(title: strings.newMessage, showBack: true),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: _searchField(strings),
             ),
             Expanded(child: _resultList(strings)),
@@ -99,14 +99,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
     return TextField(
       controller: _query,
       autofocus: true,
-      style: const TextStyle(fontSize: 26),
+      style: const TextStyle(fontSize: kLargeInputTextSize),
       onChanged: (query) {
         setState(() {}); // Shows or hides the "write to this number" row.
         _search(query);
       },
       decoration: InputDecoration(
         labelText: strings.toNumber,
-        prefixIcon: const Icon(Icons.search, size: 30),
+        prefixIcon: const Icon(Icons.search, size: kFieldIconSize),
       ),
     );
   }
@@ -114,12 +114,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Widget _resultList(Strings strings) {
     final number = _typedNumber();
     if (_results.isEmpty && number == null && _query.text.trim().isNotEmpty) {
-      return Center(child: Text(strings.noContactsFound));
+      return EmptyState(
+        icon: Icons.person_search,
+        message: strings.noContactsFound,
+      );
     }
     final extra = number == null ? 0 : 1;
-    return ListView.separated(
+    return ListView.builder(
       itemCount: _results.length + extra,
-      separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
         if (number != null && index == 0) {
           return _WriteToNumberTile(
@@ -151,40 +153,25 @@ class _WriteToNumberTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return TappableRow(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            const CircleAvatar(
-              radius: 26,
-              backgroundColor: kPrimaryColor,
-              foregroundColor: Colors.white,
-              child: Icon(Icons.dialpad, size: 28),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: Theme.of(context).textTheme.titleMedium),
-                  Text(
-                    number,
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontSize: kBodyTextSize),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => PersonRow(
+    avatar: const ContactAvatar(
+      contactName: null,
+      size: kSmallAvatarSize,
+      icon: Icons.dialpad,
+    ),
+    title: Text(label, style: Theme.of(context).textTheme.titleMedium),
+    lines: [
+      Text(
+        number,
+        textDirection: TextDirection.ltr,
+        style: const TextStyle(fontSize: kBodyTextSize, color: kTextColor),
       ),
-    );
-  }
+    ],
+    onTap: onTap,
+  );
 }
 
+/// One saved contact: their picture, name and number.
 class _ContactTile extends StatelessWidget {
   const _ContactTile({required this.contact, required this.onTap});
 
@@ -192,58 +179,20 @@ class _ContactTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return TappableRow(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: _ContactRow(contact: contact),
+  Widget build(BuildContext context) => PersonRow(
+    avatar: ContactAvatar(contactName: contact.name, size: kSmallAvatarSize),
+    title: Text(
+      contact.name,
+      style: Theme.of(context).textTheme.titleMedium,
+      overflow: TextOverflow.ellipsis,
+    ),
+    lines: [
+      Text(
+        contact.number,
+        textDirection: TextDirection.ltr,
+        style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
       ),
-    );
-  }
-}
-
-class _ContactRow extends StatelessWidget {
-  const _ContactRow({required this.contact});
-
-  final Contact contact;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = contact.name.isEmpty ? '?' : contact.name.characters.first;
-    return Row(
-      children: [
-        // Decorative: the name next to it already says who it is.
-        ExcludeSemantics(
-          child: CircleAvatar(
-            radius: 26,
-            backgroundColor: kPrimaryColor,
-            foregroundColor: Colors.white,
-            child: Text(
-              initial,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                contact.name,
-                style: Theme.of(context).textTheme.titleMedium,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                contact.number,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: kMinTextSize),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+    ],
+    onTap: onTap,
+  );
 }

@@ -1,5 +1,5 @@
 name: safesms
-description: "SafeSMS - scam-filtering SMS app for seniors"
+description: "Scamurai - scam-filtering SMS app for seniors"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.12.0
@@ -32,6 +32,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+
+  # Hashes the PIN (lib/setup/pin_store.dart).
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
@@ -56,8 +59,14 @@ flutter:
   uses-material-design: true
 
   assets:
+    - LICENSE
+    - docs/licenses/flutter-template.txt
+    - docs/licenses/material-icons.txt
     - lib/filter/data/rules.json
     - lib/filter/data/blocked_domains.json
+    - lib/filter/data/trusted_senders.json
+    - lib/filter/data/trusted_websites.json
+    - lib/filter/data/organisation_names.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

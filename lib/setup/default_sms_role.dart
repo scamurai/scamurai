@@ -12,6 +12,9 @@ abstract interface class DefaultSmsRole {
   /// Asks for contacts and (Android 13+) notifications. True if all granted.
   Future<bool> requestPermissions();
 
+  /// Whether the app may read the contacts. Strict mode needs them.
+  Future<bool> canReadContacts();
+
   /// Opens Android's "Default apps" settings, for when the dialog no longer
   /// appears after the user said no twice.
   Future<void> openSettings();
@@ -43,6 +46,10 @@ class AndroidDefaultSmsRole implements DefaultSmsRole {
       await _channel.invokeMethod<bool>('requestPermissions') ?? false;
 
   @override
+  Future<bool> canReadContacts() async =>
+      await _channel.invokeMethod<bool>('canReadContacts') ?? false;
+
+  @override
   Future<void> openSettings() =>
       _channel.invokeMethod<void>('openDefaultAppsSettings');
 
@@ -61,6 +68,9 @@ class FakeDefaultSmsRole implements DefaultSmsRole {
 
   /// Whether [request] grants the role.
   bool grantOnRequest;
+
+  /// What [canReadContacts] answers.
+  bool contactsAllowed = true;
 
   /// How many times [request] was called.
   int requests = 0;
@@ -89,6 +99,9 @@ class FakeDefaultSmsRole implements DefaultSmsRole {
     steps.add('permissions');
     return true;
   }
+
+  @override
+  Future<bool> canReadContacts() async => contactsAllowed;
 
   @override
   Future<void> openSettings() async => settingsOpened++;

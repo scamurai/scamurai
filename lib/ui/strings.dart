@@ -28,6 +28,7 @@ class Strings {
     required this.setupButton,
     required this.setupRefused,
     required this.setupOpenSettings,
+    required this.about,
     required this.search,
     required this.searchHint,
     required this.searchNoResults,
@@ -40,7 +41,58 @@ class Strings {
     required this.searchConversations,
     required this.searchMessages,
     required this.searchNothingFound,
+    // Trusted senders and websites.
+    required this.settings,
+    required this.trustSender,
+    required this.trustedByYou,
+    required this.trustQuestion,
+    required this.trustExplanation,
+    required this.trustConfirm,
+    required this.cancel,
+    required this.trustSaveFailed,
+    required this.trustedList,
+    required this.trustedSenders,
+    required this.noTrustedSenders,
+    required this.addSenderHint,
+    required this.senderRefused,
+    required this.trustedWebsites,
+    required this.noTrustedWebsites,
+    required this.addWebsiteHint,
+    required this.websiteRefused,
+    required this.addTrusted,
+    required this.removeTrustedOf,
+    required this.removeQuestionOf,
+    required this.removeConfirm,
+    // Trust labels.
+    required this.trustedSender,
+    required this.checkedMessage,
+    required this.unknownSender,
+    // Protection mode.
+    required this.modeSetting,
+    required this.modeQuestion,
+    required this.modeStrict,
+    required this.modeStrictNote,
+    required this.modeStrictNoContacts,
+    required this.modeFilter,
+    required this.modeFilterNote,
+    required this.modeFilterNumbers,
+    required this.modeChangeLater,
+    required this.modeSaveFailed,
+    // PIN.
+    required this.pinField,
+    required this.pinChoose,
+    required this.pinChooseNote,
+    required this.pinRepeat,
+    required this.pinMismatch,
+    required this.pinEnter,
+    required this.pinTooShort,
+    required this.pinWrong,
+    required this.pinLocked,
+    required this.pinFailed,
+    required this.pinContinue,
   });
+
+  static const appName = 'SafeSMS';
 
   /// Hebrew, the default.
   static const he = Strings._(
@@ -59,13 +111,14 @@ class Strings {
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
     yesterday: 'אתמול',
     loading: 'טוען',
-    setupTitle: 'ברוכים הבאים ל-SafeSMS',
+    setupTitle: 'ברוכים הבאים ל-$appName',
     setupExplanation:
-        'SafeSMS מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
-        'לחצו על הכפתור ובחרו ב-SafeSMS.',
+        '$appName מסתיר הודעות הונאה לפני שהן מגיעות אליכם. '
+        'לחצו על הכפתור ובחרו ב-$appName.',
     setupButton: 'התחילו',
-    setupRefused: 'SafeSMS עדיין לא מגן עליכם. לחצו שוב ובחרו ב-SafeSMS.',
+    setupRefused: '$appName עדיין לא מגן עליכם. לחצו שוב ובחרו ב-$appName.',
     setupOpenSettings: 'פתיחת הגדרות הטלפון',
+    about: 'מידע על האפליקציה',
     search: 'חיפוש בשיחה',
     searchHint: 'מה לחפש?',
     searchNoResults: 'לא נמצאו הודעות',
@@ -78,6 +131,68 @@ class Strings {
     searchConversations: 'שיחות',
     searchMessages: 'נמצא בהודעות',
     searchNothingFound: 'לא נמצא דבר. נסו מילה אחרת.',
+    // Trusted senders and websites.
+    settings: 'הגדרות',
+    trustSender: 'סמכו על השולח הזה',
+    trustedByYou: 'בחרתם לסמוך על השולח הזה',
+    trustQuestion: 'לסמוך על השולח הזה?',
+    trustExplanation:
+        'סמכו רק על מי שאתם מכירים. גם אחרי זה, הודעה עם קישור חשוד או '
+        'לא מוכר יכולה להיחסם.',
+    trustConfirm: 'כן, לסמוך',
+    cancel: 'ביטול',
+    trustSaveFailed: 'השמירה נכשלה. נסו שוב.',
+    trustedList: 'רשימת מהימנים',
+    trustedSenders: 'שולחים',
+    noTrustedSenders: 'עדיין לא הוספתם שולחים',
+    addSenderHint: 'שם או מספר של שולח',
+    senderRefused: 'כתבו שם או מספר',
+    trustedWebsites: 'אתרים',
+    noTrustedWebsites: 'עדיין לא הוספתם אתרים',
+    addWebsiteHint: 'כתובת של אתר',
+    websiteRefused:
+        'אי אפשר להוסיף את הכתובת הזאת. כתבו כתובת של אתר אחד, למשל '
+        'example.co.il',
+    addTrusted: 'הוספה',
+    removeTrustedOf: 'הסרת {x}',
+    removeQuestionOf: 'להפסיק לסמוך על {x}?',
+    removeConfirm: 'כן, להסיר',
+    // Trust labels.
+    trustedSender: 'שולח מהימן',
+    checkedMessage: 'נבדק',
+    unknownSender: 'שולח לא מוכר',
+    // Protection mode.
+    modeSetting: 'אופן ההגנה',
+    modeQuestion: 'ממי תרצו לקבל הודעות?',
+    modeStrict: 'רק מאנשים שאני מכיר',
+    modeStrictNote: 'הודעות מכל השאר יישמרו בתיקיית הספאם, בלי התראה.',
+    modeStrictNoContacts:
+        'בלי גישה לאנשי הקשר הבחירה הזאת לא תפעל. אפשר לתת גישה בהגדרות '
+        'הטלפון.',
+    modeFilter: 'סננו בשבילי',
+    modeFilterNote:
+        'תקבלו הודעות מכולם, ואנחנו נסתיר הודעות חשודות. הסינון לא מדויק '
+        'ב-100%. ההודעות שהוא מסתיר נשמרות בתיקיית הספאם.',
+    modeFilterNumbers:
+        'באוסף הודעות לבדיקה הסינון חסם 22 מתוך 23 הונאות, ולא חסם אף אחת '
+        'מ-21 ההודעות הרגילות. בשימוש אמיתי התוצאות יכולות להיות פחות '
+        'טובות.',
+    modeChangeLater: 'אפשר לשנות את הבחירה אחר כך בהגדרות.',
+    modeSaveFailed: 'השמירה נכשלה. נסו שוב.',
+    // PIN.
+    pinField: 'קוד סודי',
+    pinChoose: 'בחרו קוד של 4 ספרות',
+    pinChooseNote:
+        'הקוד שומר על ההגדרות ועל ההודעות החסומות. רשמו אותו במקום בטוח, '
+        'כי אי אפשר לשחזר אותו.',
+    pinRepeat: 'הקלידו את הקוד שוב',
+    pinMismatch: 'הקודים לא זהים. בחרו קוד מחדש.',
+    pinEnter: 'הקלידו את הקוד הסודי',
+    pinTooShort: 'צריך להקליד 4 ספרות',
+    pinWrong: 'הקוד שגוי. נסו שוב.',
+    pinLocked: 'יותר מדי ניסיונות. חכו דקה ונסו שוב.',
+    pinFailed: 'משהו השתבש. נסו שוב.',
+    pinContinue: 'המשך',
   );
 
   /// Arabic.
@@ -97,13 +212,14 @@ class Strings {
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
     yesterday: 'أمس',
     loading: 'جارٍ التحميل',
-    setupTitle: 'مرحبًا بك في SafeSMS',
+    setupTitle: 'مرحبًا بك في $appName',
     setupExplanation:
-        'يخفي SafeSMS رسائل الاحتيال قبل أن تصل إليك. '
-        'اضغط على الزر واختر SafeSMS.',
+        'يخفي $appName رسائل الاحتيال قبل أن تصل إليك. '
+        'اضغط على الزر واختر $appName.',
     setupButton: 'ابدأ',
-    setupRefused: 'SafeSMS لا يحميك بعد. اضغط مرة أخرى واختر SafeSMS.',
+    setupRefused: '$appName لا يحميك بعد. اضغط مرة أخرى واختر $appName.',
     setupOpenSettings: 'فتح إعدادات الهاتف',
+    about: 'حول التطبيق',
     search: 'البحث في المحادثة',
     searchHint: 'عمّ تبحث؟',
     searchNoResults: 'لم يتم العثور على رسائل',
@@ -116,6 +232,70 @@ class Strings {
     searchConversations: 'المحادثات',
     searchMessages: 'وُجد في الرسائل',
     searchNothingFound: 'لم يتم العثور على شيء. جرّب كلمة أخرى.',
+    // Trusted senders and websites.
+    settings: 'الإعدادات',
+    trustSender: 'ثق بهذا المرسل',
+    trustedByYou: 'لقد اخترت الوثوق بهذا المرسل',
+    trustQuestion: 'هل تثق بهذا المرسل؟',
+    trustExplanation:
+        'ثق فقط بمن تعرفه. حتى بعد ذلك، قد يتم حظر رسالة فيها رابط '
+        'مشبوه أو غير معروف.',
+    trustConfirm: 'نعم، أثق به',
+    cancel: 'إلغاء',
+    trustSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
+    trustedList: 'قائمة الموثوقين',
+    trustedSenders: 'المرسلون',
+    noTrustedSenders: 'لم تضف مرسلين بعد',
+    addSenderHint: 'اسم المرسل أو رقمه',
+    senderRefused: 'اكتب اسمًا أو رقمًا',
+    trustedWebsites: 'المواقع',
+    noTrustedWebsites: 'لم تضف مواقع بعد',
+    addWebsiteHint: 'عنوان الموقع',
+    websiteRefused:
+        'لا يمكن إضافة هذا العنوان. اكتب عنوان موقع واحد، مثل '
+        'example.co.il',
+    addTrusted: 'إضافة',
+    removeTrustedOf: 'إزالة {x}',
+    removeQuestionOf: 'هل تريد إلغاء الثقة بـ {x}؟',
+    removeConfirm: 'نعم، إزالة',
+    // Trust labels.
+    trustedSender: 'مرسل موثوق',
+    checkedMessage: 'تم الفحص',
+    unknownSender: 'مرسل غير معروف',
+    // Protection mode.
+    modeSetting: 'طريقة الحماية',
+    modeQuestion: 'ممن تريد استقبال الرسائل؟',
+    modeStrict: 'فقط من أشخاص أعرفهم',
+    modeStrictNote:
+        'رسائل الآخرين ستُحفظ في مجلد الرسائل غير المرغوب فيها، بدون إشعار.',
+    modeStrictNoContacts:
+        'بدون الوصول إلى جهات الاتصال لن يعمل هذا الخيار. يمكنك السماح '
+        'بالوصول من إعدادات الهاتف.',
+    modeFilter: 'أخفِ الرسائل المشبوهة',
+    modeFilterNote:
+        'ستستقبل الرسائل من الجميع، ونحن نخفي الرسائل المشبوهة. التصفية '
+        'ليست دقيقة 100%. الرسائل التي تخفيها تبقى في مجلد الرسائل غير '
+        'المرغوب فيها.',
+    modeFilterNumbers:
+        'في مجموعة رسائل للاختبار، حجبت التصفية 22 من 23 رسالة احتيال، ولم '
+        'تحجب أيًا من الرسائل العادية الـ21. في الاستخدام الحقيقي قد تكون '
+        'النتائج أقل جودة.',
+    modeChangeLater: 'يمكنك تغيير اختيارك لاحقًا من الإعدادات.',
+    modeSaveFailed: 'فشل الحفظ. حاول مرة أخرى.',
+    // PIN.
+    pinField: 'الرمز السري',
+    pinChoose: 'اختر رمزًا من 4 أرقام',
+    pinChooseNote:
+        'يحمي الرمز الإعدادات والرسائل المحظورة. اكتبه في مكان آمن، لأنه '
+        'لا يمكن استعادته.',
+    pinRepeat: 'أدخل الرمز مرة أخرى',
+    pinMismatch: 'الرمزان غير متطابقين. اختر رمزًا من جديد.',
+    pinEnter: 'أدخل الرمز السري',
+    pinTooShort: 'يجب إدخال 4 أرقام',
+    pinWrong: 'الرمز غير صحيح. حاول مرة أخرى.',
+    pinLocked: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+    pinFailed: 'حدث خطأ. حاول مرة أخرى.',
+    pinContinue: 'متابعة',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -132,7 +312,7 @@ class Strings {
   /// Shown when there are no conversations.
   final String inboxEmpty;
 
-  /// The MVP's only trust label.
+  /// Trust label of a sender saved in the contacts.
   final String knownContact;
 
   /// Prefix before the preview of a message the user sent.
@@ -186,6 +366,9 @@ class Strings {
   /// Opens Android's default-apps settings.
   final String setupOpenSettings;
 
+  /// Opens app information and software licenses.
+  final String about;
+
   /// Button in a conversation that searches its messages.
   final String search;
 
@@ -222,7 +405,150 @@ class Strings {
   /// Shown when the inbox search finds nothing.
   final String searchNothingFound;
 
+  /// Button on the inbox and title of the settings screen.
+  final String settings;
+
+  /// Button in a conversation with an unknown sender.
+  final String trustSender;
+
+  /// In a conversation with a sender the user trusted.
+  final String trustedByYou;
+
+  /// Title of the question before trusting a sender.
+  final String trustQuestion;
+
+  /// What trusting means, before it and over the list.
+  final String trustExplanation;
+
+  /// Button that agrees to trust the sender.
+  final String trustConfirm;
+
+  /// Button that closes a question without doing anything.
+  final String cancel;
+
+  /// Shown when the list could not be saved.
+  final String trustSaveFailed;
+
+  /// Settings row and title of the list of trusted entries.
+  final String trustedList;
+
+  /// Heading over the trusted senders.
+  final String trustedSenders;
+
+  /// Shown when the user added no senders.
+  final String noTrustedSenders;
+
+  /// Hint in the field that adds a sender.
+  final String addSenderHint;
+
+  /// Shown when the sender field is empty.
+  final String senderRefused;
+
+  /// Heading over the trusted websites.
+  final String trustedWebsites;
+
+  /// Shown when the user added no websites.
+  final String noTrustedWebsites;
+
+  /// Hint in the field that adds a website.
+  final String addWebsiteHint;
+
+  /// Shown when the text is not one website that can be trusted.
+  final String websiteRefused;
+
+  /// Button that adds what was typed.
+  final String addTrusted;
+
+  /// Button that removes an entry, with `{x}`; see [removeTrusted].
+  final String removeTrustedOf;
+
+  /// Asked before an entry is removed, with `{x}`; see [removeQuestion].
+  final String removeQuestionOf;
+
+  /// Button that agrees to remove the entry.
+  final String removeConfirm;
+
+  /// Settings row and title of the screen that changes the mode.
+  final String modeSetting;
+
+  /// Title over the two protection modes.
+  final String modeQuestion;
+
+  /// Button that chooses strict mode.
+  final String modeStrict;
+
+  /// What strict mode does.
+  final String modeStrictNote;
+
+  /// Warning under the strict choice when the app may not read the contacts.
+  final String modeStrictNoContacts;
+
+  /// Button that chooses filter mode.
+  final String modeFilter;
+
+  /// What filter mode does, and that it makes mistakes.
+  final String modeFilterNote;
+
+  /// The numbers of docs/sprint1-sms-accuracy.md (project corpus).
+  final String modeFilterNumbers;
+
+  /// Under the two modes during setup.
+  final String modeChangeLater;
+
+  /// Shown when the choice could not be saved.
+  final String modeSaveFailed;
+
+  /// Label of the PIN field.
+  final String pinField;
+
+  /// Title when the user chooses a PIN.
+  final String pinChoose;
+
+  /// Under it: what the PIN is for, and that it cannot be recovered.
+  final String pinChooseNote;
+
+  /// Title when the user types the new PIN again.
+  final String pinRepeat;
+
+  /// Shown when the two PINs differ.
+  final String pinMismatch;
+
+  /// Title when the PIN is asked for.
+  final String pinEnter;
+
+  /// Shown when fewer than 4 digits were typed.
+  final String pinTooShort;
+
+  /// Shown after a wrong PIN.
+  final String pinWrong;
+
+  /// Shown after too many wrong PINs.
+  final String pinLocked;
+
+  /// Shown when the phone could not read or save the PIN.
+  final String pinFailed;
+
+  /// Button that sends the typed PIN.
+  final String pinContinue;
+
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
       searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
+
+  /// "Remove [entry]", for the button beside a trusted entry.
+  String removeTrusted(String entry) =>
+      removeTrustedOf.replaceAll('{x}', entry);
+
+  /// "Stop trusting [entry]?"
+  String removeQuestion(String entry) =>
+      removeQuestionOf.replaceAll('{x}', entry);
+
+  /// Trust label of a sender on a list of trusted senders.
+  final String trustedSender;
+
+  /// Trust label of a message that passed the checks.
+  final String checkedMessage;
+
+  /// Trust label of a sender nothing is known about.
+  final String unknownSender;
 }
