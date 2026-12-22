@@ -44,16 +44,19 @@ class OrganisationLinks {
   final Set<String> _trustedWebsites;
 
   /// Whether [text] names an organisation and one of its links goes to a
-  /// website that is not that organisation's.
+  /// website that is not that organisation's. A link the app cannot read, such
+  /// as `https://пример.рф`, is never the organisation's.
   ///
   /// A link to another trusted organisation is not a mismatch: a health fund
   /// may write about the National Insurance Institute and link to itself.
   bool hasMismatch(String text) {
     final hosts = findLinkHosts(text);
-    if (hosts.isEmpty) return false;
+    final unreadable = hasUnreadableUrl(text);
+    if (hosts.isEmpty && !unreadable) return false;
     final words = _normalise(text.replaceAll(_addresses, ' '));
     final named = _organisations.where((o) => o.name.hasMatch(words)).toList();
     if (named.isEmpty) return false;
+    if (unreadable) return true;
     final expected = {
       ..._trustedWebsites,
       for (final organisation in named) ...organisation.websites,
@@ -79,7 +82,14 @@ RegExp _anyName(List<String> names) {
   const attached =
       r'(?:[\u05D5\u05D4\u05D1\u05DC\u05DE\u05E9\u05DB]{1,3}-?|'
       r'[\u0648\u0641\u0628\u0644\u0643]?(?:\u0627\u0644)?)?';
-  final any = names.map((name) => RegExp.escape(_normalise(name))).join('|');
+  // The words of a name may also be joined by a hyphen: "בנק-לאומי".
+  final any = names
+      .map(
+        (name) => _normalise(
+          name,
+        ).split(_wordBreak).map(RegExp.escape).join(r'[ \-\u05BE\u2013]+'),
+      )
+      .join('|');
   return RegExp('(?<![$letter])$attached(?:$any)(?![$letter])');
 }
 
@@ -92,6 +102,7 @@ String _normalise(String text) => text
 final _invisibleCharacters = RegExp(
   r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]',
 );
+final _wordBreak = RegExp(r'[ \-]+');
 final _apostrophes = RegExp(r'[\u05F3\u2019]');
 final _whitespace = RegExp(r'\s+');
 

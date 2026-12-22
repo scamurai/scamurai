@@ -30,6 +30,7 @@ The engine and link finder use pure Dart, with no platform or network calls.
 5. A message that names an organisation from `trusted_websites.json` but links
    to a website that is not its own is `suspicious`, never `malicious`. A link to
    another trusted organisation does not count, because they write about each other.
+   Only for new messages: the setup cleanup leaves this check out.
 6. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
 
 All rules require links plus phrase combinations. They are a baseline,

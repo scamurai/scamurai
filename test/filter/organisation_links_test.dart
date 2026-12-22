@@ -7,6 +7,9 @@ import 'package:safesms/filter/organisation_links.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/filter/whitelist.dart';
+import 'package:safesms/sms/existing_sms_cleanup.dart';
+import 'package:safesms/sms/hidden_store.dart';
+import 'package:safesms/sms/message_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +45,11 @@ void main() {
       'Bank  LEUMI: news https://leumi.example/a',
       'بنك لئومي https://leumi.example/a',
       'رسالة من البنك: بنك هبوعليم https://hapoalim.example/a',
+      'בנק-לאומי: מידע חדש https://leumi-news.example/a',
+      'מזרחי־טפחות: מידע חדש https://mizrahi.example/a',
+      // Nobody can say where a link like this goes.
+      'בנק לאומי: מידע חדש https://пример.рф/a',
+      'בנק לאומי https://www.leumi.co.il/a https://пример.рф/a',
       // One real link does not cover for another one.
       'בנק לאומי https://www.leumi.co.il/a https://other.example/b',
     ]) {
@@ -57,6 +65,12 @@ void main() {
       'בנק לאומי: הדוח החודשי https://www.leumi.co.il/a',
       'הביטוח הלאומי https://www.btl.gov.il/a',
       'דואר ישראל https://postil.co.il/a',
+      "חברת צ'יטה: מעקב https://chitadelivery-cx.com/login",
+      'הוט מובייל: החשבונית שלך https://www.hotmobile.co.il/a',
+      'בזק בינלאומי: עדכון https://www.bezeqint.net/a',
+      // A missing space, not a link.
+      'תודה שבחרת בנק לאומי.נשמח לעזור',
+      'בנק הפועלים: הקוד שלך 1234. בברכה.Bank',
       'בנק הפועלים: הקוד שלך 1234',
       // Another trusted organisation.
       'טופס לביטוח לאומי https://www.meuhedet.co.il/a',
@@ -83,6 +97,36 @@ void main() {
       filter.decide(sms('בנק לאומי https://il-post-delivery.example/pay')),
       Verdict.malicious,
     );
+  });
+
+  test('the setup cleanup does not use it: a message that is already on the '
+      'phone and only mentions an organisation stays', () async {
+    final cleanup = filter.withoutOrganisations;
+    const old = 'הטכניון: טופס הרשמה לקורס https://forms.gle/abc';
+    expect(filter.decide(sms(old)), Verdict.suspicious);
+
+    final dir = await Directory.systemTemp.createTemp('safesms_organisations');
+    addTearDown(() => dir.delete(recursive: true));
+    final hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
+    final phone = [
+      for (final body in [old, 'https://il-post-delivery.example/pay'])
+        Message(
+          id: body,
+          address: '+972501234567',
+          body: body,
+          timestamp: DateTime(2026, 11, 12),
+          isIncoming: true,
+        ),
+    ];
+    final removed = await cleanExistingSms(
+      filter: cleanup,
+      hiddenStore: hidden,
+      readInbox: () async => List.of(phone),
+      delete: (id) async => phone.removeWhere((m) => m.id == id),
+      canReadContacts: () async => true,
+    );
+    expect(removed, 1);
+    expect(phone.single.body, old);
   });
 
   test('blocks no safe message of the project dataset', () {

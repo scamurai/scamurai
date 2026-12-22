@@ -87,7 +87,7 @@ Future<void> runSmsBackground() async {
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'cleanExisting') {
       return cleanExistingSms(
-        filter: activeFilter,
+        filter: activeFilter.withoutOrganisations,
         hiddenStore: hiddenStore,
         readInbox: repository.inbox,
         delete: repository.delete,

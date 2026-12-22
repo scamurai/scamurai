@@ -54,6 +54,13 @@ class RulesSmsFilter implements SmsFilter {
   final Set<String> _blockedDomains;
   final OrganisationLinks? _organisations;
 
+  /// The same filter without the organisation check, for messages that are
+  /// already on the phone. That check also finds harmless messages that only
+  /// mention an organisation, and what the setup cleanup hides is deleted
+  /// after 30 days.
+  RulesSmsFilter get withoutOrganisations =>
+      RulesSmsFilter._(_rules, _blockedDomains, null);
+
   @override
   Verdict decide(Sms sms) {
     // This precedence is the agreed Sprint 0 requirement, including bad links.
