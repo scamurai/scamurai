@@ -1,4 +1,4 @@
-package com.safesms.app.receive
+package com.technion.scamurai.receive
 
 import android.app.Service
 import android.content.Intent

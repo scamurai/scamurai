@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'about_screen.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
@@ -249,13 +250,19 @@ class _InboxScreenState extends State<InboxScreen> {
         appBar: AppBar(
           title: Text(strings.inboxTitle),
           actions: [
-            if (!_searching)
+            if (!_searching) ...[
               IconButton(
                 icon: const Icon(Icons.search, size: 36),
                 tooltip: strings.searchAll,
                 constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
                 onPressed: _openSearch,
               ),
+              IconButton(
+                tooltip: strings.about,
+                onPressed: () => AboutScreen.open(context),
+                icon: const Icon(Icons.info_outline),
+              ),
+            ],
           ],
         ),
         body: _searching ? _searchBody(strings) : _body(strings),
