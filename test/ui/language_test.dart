@@ -62,6 +62,7 @@ void main() {
       ar.setupButton,
       ar.setupRefused,
       ar.setupOpenSettings,
+      ar.about,
       ar.settings,
       ar.trustSender,
       ar.trustedByYou,

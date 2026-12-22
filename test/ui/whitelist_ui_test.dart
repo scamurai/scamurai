@@ -167,6 +167,60 @@ void main() {
     expect(store.list.senders, isEmpty);
   });
 
+  testWidgets('"About" opens from settings, not from the inbox', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(find.byTooltip(he.about), findsNothing);
+    await tester.tap(find.byTooltip(he.settings));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(he.about));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.appName), findsOneWidget);
+  });
+
+  group('on a small phone', () {
+    void smallPhone(WidgetTester tester, {double textScale = 1}) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('every screen fits with text size $textScale', (
+        tester,
+      ) async {
+        smallPhone(tester, textScale: textScale);
+        await pumpApp(tester);
+        expect(find.byTooltip(he.settings).hitTestable(), findsOneWidget);
+        expect(find.text(he.searchAll).hitTestable(), findsOneWidget);
+        await openList(tester);
+        expect(find.text(he.trustedList).hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the trust button gives way to the keyboard', (tester) async {
+      smallPhone(tester);
+      await pumpApp(tester);
+      await tester.scrollUntilVisible(
+        find.text('+972500000099'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('+972500000099'));
+      await tester.pumpAndSettle();
+      expect(find.text(he.trustSender).hitTestable(), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(find.text(he.trustSender), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('without a whitelist there is no settings button', (
     tester,
   ) async {

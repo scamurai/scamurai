@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../filter/protection_mode.dart';
 import 'strings.dart';
+import 'theme.dart';
+import 'widgets.dart';
 
 /// Asks how the user wants to be protected: two equal large buttons, each
 /// with what it does under it. Nothing is chosen for the user.
@@ -61,57 +63,55 @@ class _ModeScreenState extends State<ModeScreen> {
     final strings = Strings.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: widget.current == null
-          ? null
-          : AppBar(title: Text(strings.modeSetting)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
+        child: Column(
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                strings.modeQuestion,
-                style: text.headlineMedium,
-                textAlign: TextAlign.center,
+            if (widget.current != null)
+              LargeTitleHeader(title: strings.modeSetting, showBack: true),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      strings.modeQuestion,
+                      style: text.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _choice(ProtectionMode.strict, strings.modeStrict),
+                  if (_failed == ProtectionMode.strict) _failure(strings),
+                  const SizedBox(height: 12),
+                  Text(strings.modeStrictNote),
+                  const SizedBox(height: 32),
+                  _choice(ProtectionMode.filter, strings.modeFilter),
+                  if (_failed == ProtectionMode.filter) _failure(strings),
+                  const SizedBox(height: 12),
+                  Text(strings.modeFilterNote),
+                  const SizedBox(height: 12),
+                  Text(strings.modeFilterNumbers),
+                  if (widget.current == null) ...[
+                    const SizedBox(height: 24),
+                    Text(strings.modeChangeLater, textAlign: TextAlign.center),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 24),
-            _choice(ProtectionMode.strict, strings.modeStrict),
-            if (_failed == ProtectionMode.strict) _failure(strings),
-            const SizedBox(height: 12),
-            Text(strings.modeStrictNote),
-            const SizedBox(height: 32),
-            _choice(ProtectionMode.filter, strings.modeFilter),
-            if (_failed == ProtectionMode.filter) _failure(strings),
-            const SizedBox(height: 12),
-            Text(strings.modeFilterNote),
-            const SizedBox(height: 12),
-            Text(strings.modeFilterNumbers),
-            if (widget.current == null) ...[
-              const SizedBox(height: 24),
-              Text(strings.modeChangeLater, textAlign: TextAlign.center),
-            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _failure(Strings strings) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          strings.modeSaveFailed,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: Theme.of(context).colorScheme.error,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _failure(Strings strings) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: MessageBanner(
+      message: strings.modeSaveFailed,
+      tone: BannerTone.error,
+    ),
+  );
 
   Widget _choice(ProtectionMode mode, String label) {
     final isCurrent = mode == widget.current;
@@ -124,7 +124,7 @@ class _ModeScreenState extends State<ModeScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (isCurrent) ...[
-              const Icon(Icons.check_circle),
+              const Icon(Icons.check_circle, size: kFieldIconSize),
               const SizedBox(width: 12),
             ],
             Flexible(child: Text(label, textAlign: TextAlign.center)),
