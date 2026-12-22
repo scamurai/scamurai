@@ -77,6 +77,7 @@ void main() {
     await tester.tap(find.text('אוהבת אותך ❤️'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), reply);
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
@@ -105,7 +106,7 @@ void main() {
     final repository = FakeMessageRepository();
     await repository.saveIncoming(_message('מזל טוב 🎉 סבתא'));
     await _pumpInbox(tester, repository);
-    await tester.tap(find.byTooltip(Strings.he.searchAll));
+    await tester.tap(find.text(Strings.he.searchAll));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '🎉');
     await tester.pump(const Duration(milliseconds: 400));
