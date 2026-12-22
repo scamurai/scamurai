@@ -70,7 +70,6 @@ void main() {
           expect(words.left, greaterThanOrEqualTo(box.left - 0.01));
           expect(words.right, lessThanOrEqualTo(box.right + 0.01));
           _expectLargeText(tester, find.byType(TrustLabel));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
         }
         expect(find.bySemanticsLabel(text), findsOneWidget);
         handle.dispose();
@@ -78,8 +77,8 @@ void main() {
     }
   }
 
-  testWidgets('each trust label has its own icon, and only trusted senders '
-      'are blue', (tester) async {
+  testWidgets('each trust label has its own icon and a readable colour, and '
+      'only trusted senders are blue', (tester) async {
     final icons = <IconData?>{};
     for (final level in TrustLevel.values) {
       await _pump(tester, TrustLabel(level));
@@ -88,6 +87,12 @@ void main() {
       final trusted =
           level == TrustLevel.knownContact || level == TrustLevel.trustedSender;
       expect(icon.color == kTrustedColor, trusted, reason: level.name);
+      // Worked out from the colours, not from the picture: computers smooth a
+      // label that was made smaller differently. Rows are white.
+      final words = tester.widget<Text>(find.byType(Text)).style!.color!;
+      expect(words, icon.color, reason: level.name);
+      final contrast = 1.05 / (words.computeLuminance() + 0.05);
+      expect(contrast, greaterThanOrEqualTo(4.5), reason: level.name);
     }
     expect(icons, hasLength(TrustLevel.values.length));
   });
