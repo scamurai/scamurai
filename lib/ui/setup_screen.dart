@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../setup/default_sms_role.dart';
+import 'about_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -132,6 +133,13 @@ class _SetupScreenState extends State<SetupScreen> {
               ),
             ),
           ),
+        TextButton(
+          onPressed: () => AboutScreen.open(context),
+          child: Text(
+            strings.about,
+            style: const TextStyle(fontSize: kMinTextSize),
+          ),
+        ),
         const SizedBox(height: 16),
       ],
     );

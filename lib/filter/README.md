@@ -7,6 +7,8 @@ The engine and link finder use pure Dart, with no platform or network calls.
 |---|---|
 | `sms_filter.dart` | Shared `Sms`, `Verdict`, `SmsFilter` interface; changes need both leads |
 | `rules_sms_filter.dart` | Rule engine; parse JSON once, call `decide()` for each SMS |
+| `sender_trust.dart` | `SenderTrust`: contact, trusted sender, personal whitelist or unknown; `SenderClassifier` decides which |
+| `protection_mode.dart` | `ProtectionMode`, strict or filter, and the store that remembers the choice |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'about_screen.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
@@ -271,7 +272,18 @@ class _InboxScreenState extends State<InboxScreen> {
   /// The large title, with search across from it.
   Widget _header(Strings strings) => LargeTitleHeader(
     title: strings.inboxTitle,
-    trailing: SearchPill(label: strings.searchAll, onTap: _openSearch),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+          tooltip: strings.about,
+          onPressed: () => AboutScreen.open(context),
+        ),
+        const SizedBox(width: 8),
+        SearchPill(label: strings.searchAll, onTap: _openSearch),
+      ],
+    ),
   );
 
   Future<void> _compose() async {

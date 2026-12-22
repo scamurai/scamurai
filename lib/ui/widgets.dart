@@ -460,13 +460,18 @@ class LargeTitleHeader extends StatelessWidget {
               header: true,
               // A screen reader says this name when the screen opens.
               namesRoute: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
+              // With large text the title shrinks instead of breaking a word.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
               ),
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing],
+          if (trailing != null) ...[const SizedBox(width: 4), trailing],
         ],
       ),
     );

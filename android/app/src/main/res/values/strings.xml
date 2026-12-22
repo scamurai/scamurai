@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name" translatable="false">Scamurai</string>
     <!-- Notification channel name shown in Android settings (Hebrew default). -->
     <string name="channel_messages">הודעות</string>
 </resources>
