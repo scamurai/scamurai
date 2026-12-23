@@ -77,6 +77,7 @@ Future<void> runSmsBackground() async {
       hiddenStore: hiddenStore,
       repository: repository,
       released: released,
+      readMessages: repository.readMessages,
     ),
   );
   final personalWhitelist = PersonalWhitelistStore(
