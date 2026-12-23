@@ -92,9 +92,10 @@ class _InboxScreenState extends State<InboxScreen> {
     super.dispose();
   }
 
-  /// Moves the conversation of [message] to the top with it as the preview,
-  /// without reading the whole SMS store again (that made the open chat
-  /// stutter on every new message). Unknown senders still reload.
+  /// Shows [message] as the preview of its conversation and moves that to its
+  /// place by time, usually the top, without reading the whole SMS store again
+  /// (that made the open chat stutter on every new message). Unknown senders
+  /// still reload.
   void _onNewMessage(Message message) {
     final conversations = _conversations;
     final index =
@@ -104,6 +105,11 @@ class _InboxScreenState extends State<InboxScreen> {
     if (conversations == null || index < 0 || _loadsRunning > 0) _load();
     if (conversations == null || index < 0) return;
     final previous = conversations[index];
+    // A message released from the spam folder can be older than the preview.
+    if (message.id != previous.id &&
+        message.timestamp.isBefore(previous.timestamp)) {
+      return;
+    }
     final updated = Message(
       id: message.id,
       address: message.address,
@@ -112,13 +118,11 @@ class _InboxScreenState extends State<InboxScreen> {
       isIncoming: message.isIncoming,
       contactName: message.contactName ?? previous.contactName,
     );
-    setState(() {
-      _conversations = [
-        updated,
-        for (var i = 0; i < conversations.length; i++)
-          if (i != index) conversations[i],
-      ];
-    });
+    final others = [...conversations]..removeAt(index);
+    final newer = others
+        .takeWhile((c) => c.timestamp.isAfter(updated.timestamp))
+        .length;
+    setState(() => _conversations = others..insert(newer, updated));
   }
 
   /// Reads the conversations again. Reads can finish out of order, so only

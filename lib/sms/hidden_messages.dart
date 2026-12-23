@@ -27,32 +27,58 @@ enum HiddenGroup {
   };
 }
 
-/// Where the spam folder reads the hidden messages from.
+/// Where the spam folder reads the hidden messages from, and releases them.
 abstract interface class HiddenMessages {
   /// Every hidden message, oldest first. Throws when they cannot be read.
   Future<List<BlockedSms>> all();
+
+  /// Moves [sms] back to the inbox, at the time it was received. Throws when
+  /// that fails; the message is then still hidden, and trying again is safe.
+  Future<void> release(BlockedSms sms);
 }
 
 const _portName = 'safesms/hidden_messages';
 
-/// Lets the screens read [store] through [BackgroundHiddenMessages].
+/// Lets the screens read [store] and [release] its messages through
+/// [BackgroundHiddenMessages].
 ///
 /// Only the background engine has the channel that decrypts the store, and
 /// the screens run in another engine of the same process. Both see the same
 /// [IsolateNameServer], so the messages never leave the app's memory.
-void serveHiddenMessages(HiddenStore store) {
+///
+/// A request is the port for the answer and the message to release, or null
+/// to read them all. The answer is null when it failed.
+void serveHiddenMessages(
+  HiddenStore store, {
+  required Future<void> Function(BlockedSms) release,
+}) {
   final requests = ReceivePort();
   IsolateNameServer.removePortNameMapping(_portName);
   IsolateNameServer.registerPortWithName(requests.sendPort, _portName);
-  requests.listen((request) async {
-    final reply = request as SendPort;
+  unawaited(_answer(requests, store, release));
+}
+
+/// One request at a time, so releasing the same message again waits for the
+/// first try and does not save it twice.
+Future<void> _answer(
+  ReceivePort requests,
+  HiddenStore store,
+  Future<void> Function(BlockedSms) release,
+) async {
+  await for (final request in requests) {
+    final (reply, toRelease) = request as (SendPort, Map<String, Object?>?);
     try {
-      reply.send([for (final sms in await store.all()) sms.toJson()]);
+      if (toRelease == null) {
+        reply.send([for (final sms in await store.all()) sms.toJson()]);
+      } else {
+        await release(BlockedSms.fromJson(toRelease));
+        reply.send(true);
+      }
     } on Object catch (e) {
-      debugPrint('SafeSMS: reading the hidden messages failed: $e');
+      debugPrint('SafeSMS: a request of the spam folder failed: $e');
       reply.send(null);
     }
-  });
+  }
 }
 
 /// [HiddenMessages] read by the background engine; see [serveHiddenMessages].
@@ -67,7 +93,15 @@ class BackgroundHiddenMessages implements HiddenMessages {
   static const _retryDelay = Duration(milliseconds: 200);
 
   @override
-  Future<List<BlockedSms>> all() async {
+  Future<List<BlockedSms>> all() async => [
+    for (final record in await _ask(null) as List)
+      BlockedSms.fromJson((record as Map).cast<String, Object?>()),
+  ];
+
+  @override
+  Future<void> release(BlockedSms sms) => _ask(sms.toJson());
+
+  Future<Object> _ask(Map<String, Object?>? toRelease) async {
     final waited = Stopwatch()..start();
     SendPort? port;
     while ((port = IsolateNameServer.lookupPortByName(_portName)) == null) {
@@ -78,13 +112,9 @@ class BackgroundHiddenMessages implements HiddenMessages {
     }
     final reply = ReceivePort();
     try {
-      port!.send(reply.sendPort);
-      final records = await reply.first.timeout(timeout);
-      if (records == null) throw StateError('The hidden store is unreadable');
-      return [
-        for (final record in records as List)
-          BlockedSms.fromJson((record as Map).cast<String, Object?>()),
-      ];
+      port!.send((reply.sendPort, toRelease));
+      final Object? answer = await reply.first.timeout(timeout);
+      return answer ?? (throw StateError('The background engine failed'));
     } finally {
       reply.close();
     }

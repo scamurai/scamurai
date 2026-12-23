@@ -285,6 +285,24 @@ void main() {
     expect(repo.conversationReads, reads);
   });
 
+  testWidgets('a released older message does not become the preview or move '
+      'its conversation', (tester) async {
+    final repo = await _pumpApp(tester);
+    final before = tester.getTopLeft(find.text('Clinic')).dy;
+    await repo.saveIncoming(
+      Message(
+        id: 'released',
+        address: 'Clinic',
+        body: 'released from the spam folder',
+        timestamp: DateTime.now().subtract(const Duration(days: 9)),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('released from the spam folder'), findsNothing);
+    expect(tester.getTopLeft(find.text('Clinic')).dy, before);
+  });
+
   testWidgets('an older inbox load that finishes late does not overwrite a '
       'newer one', (tester) async {
     final repo = _HeldLoadsRepository();

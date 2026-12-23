@@ -78,10 +78,12 @@ class HiddenStore {
 
   /// Appends [sms], encrypted when there is a [cipher]. Throws if it cannot
   /// be encrypted; the native side then keeps the message (fail closed).
-  Future<void> add(BlockedSms sms) async => file.writeAsString(
-    '${await _seal(jsonEncode(sms.toJson()))}\n',
-    mode: FileMode.append,
-    flush: true,
+  Future<void> add(BlockedSms sms) => _inTurn(
+    () async => file.writeAsString(
+      '${await _seal(jsonEncode(sms.toJson()))}\n',
+      mode: FileMode.append,
+      flush: true,
+    ),
   );
 
   /// Every blocked message, oldest first. A line that cannot be decrypted
@@ -94,12 +96,15 @@ class HiddenStore {
   ];
 
   /// Removes the first record equal to [sms] and says whether there was one.
-  /// Used when a message the native timeout hid turns out to be safe.
+  /// Used when a message the native timeout hid turns out to be safe, and
+  /// when the user releases one.
   ///
-  /// The file is rewritten, so a record appended at that very moment (a few
-  /// milliseconds) could be lost; if that ever matters, give the file one
-  /// writer.
-  Future<bool> remove(BlockedSms sms) async {
+  /// The file is rewritten. Changes through this object wait for each other,
+  /// but a record the native fallback appends at that very moment could be
+  /// lost; if that ever matters, give the file one writer.
+  Future<bool> remove(BlockedSms sms) => _inTurn(() => _remove(sms));
+
+  Future<bool> _remove(BlockedSms sms) async {
     final entries = await _read();
     final index = entries.indexWhere((entry) {
       if (entry.$2 == null) return false;
@@ -154,7 +159,10 @@ class HiddenStore {
   /// A line that cannot be decrypted has no readable date, so it is kept.
   /// The file is rewritten only when something was deleted; see [remove] for
   /// the risk that carries.
-  Future<int> purgeExpired({DateTime? now}) async {
+  Future<int> purgeExpired({DateTime? now}) =>
+      _inTurn(() => _purgeExpired(now));
+
+  Future<int> _purgeExpired(DateTime? now) async {
     final cutoff = (now ?? DateTime.now()).subtract(retention);
     final entries = await _read();
     final kept = [
@@ -176,7 +184,9 @@ class HiddenStore {
 
   /// Encrypts the plain lines an older version (or the native fallback when
   /// the Keystore failed) left in the file. Does nothing when there are none.
-  Future<void> sealPlainLines() async {
+  Future<void> sealPlainLines() => _inTurn(_sealPlainLines);
+
+  Future<void> _sealPlainLines() async {
     if (cipher == null || !await file.exists()) return;
     final lines = await file.readAsLines();
     if (!lines.any(_isPlain)) return;
@@ -185,6 +195,18 @@ class HiddenStore {
         if (line.trim().isNotEmpty) _isPlain(line) ? await _seal(line) : line,
     ];
     await _replace(sealed);
+  }
+
+  /// The last change of the file, finished or not.
+  Future<void> _lastChange = Future.value();
+
+  /// Runs [change] after the changes before it, so that a message hidden
+  /// while the file is rewritten is not lost.
+  Future<T> _inTurn<T>(Future<T> Function() change) {
+    final result = _lastChange.then((_) => change());
+    // The caller gets the error of its own change; the next one still runs.
+    _lastChange = result.then((_) {}, onError: (Object _) {});
+    return result;
   }
 
   /// Writes beside the file, then swaps, so a crash never leaves it half-way.

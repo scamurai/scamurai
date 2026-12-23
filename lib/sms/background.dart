@@ -13,6 +13,7 @@ import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
+import 'release_hidden_sms.dart';
 
 /// Channel to `SmsBackgroundEngine.kt`.
 const _channel = MethodChannel('safesms/background');
@@ -64,7 +65,18 @@ Future<void> runSmsBackground() async {
     // Same: receiving SMS comes first; the purge runs again on the next start.
     debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
   }
-  serveHiddenMessages(hiddenStore);
+  final released = ReleasedMessages(
+    File('$filesDir/${ReleasedMessages.fileName}'),
+  );
+  serveHiddenMessages(
+    hiddenStore,
+    release: (sms) => releaseHiddenSms(
+      sms,
+      hiddenStore: hiddenStore,
+      repository: repository,
+      released: released,
+    ),
+  );
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
@@ -91,6 +103,7 @@ Future<void> runSmsBackground() async {
       return cleanExistingSms(
         filter: activeFilter.withoutOrganisations,
         hiddenStore: hiddenStore,
+        released: released,
         readInbox: repository.inbox,
         delete: repository.delete,
         canReadContacts: canReadContacts,

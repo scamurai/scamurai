@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../filter/sms_filter.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
+import 'release_hidden_sms.dart';
 
 /// Setup cleanup (HLD §1.4.2, T-5.2.1): runs the [filter] over the messages
 /// already in the phone's SMS store and moves every one it does not judge
-/// safe to the [hiddenStore]. Safe messages are not touched.
+/// safe to the [hiddenStore]. Safe messages, and those the user [released]
+/// from the spam folder, are not touched.
 ///
 /// [readInbox] returns the received messages on the phone and [delete]
 /// removes one by its [Message.id]. Returns how many were removed.
@@ -20,6 +22,7 @@ import 'message_repository.dart';
 Future<int> cleanExistingSms({
   required SmsFilter filter,
   required HiddenStore hiddenStore,
+  required ReleasedMessages released,
   required Future<List<Message>> Function() readInbox,
   required Future<void> Function(String id) delete,
   required Future<bool> Function() canReadContacts,
@@ -28,14 +31,13 @@ Future<int> cleanExistingSms({
     debugPrint('SafeSMS: setup cleanup skipped, contacts are not readable');
     return 0;
   }
-  String key(String sender, DateTime time, String body) =>
-      '$sender\n${time.millisecondsSinceEpoch}\n$body';
-
   final hidden = {
     for (final sms in await hiddenStore.all())
-      key(sms.sender, sms.timestamp, sms.body),
+      ReleasedMessages.keyOf(sms.sender, sms.timestamp, sms.body),
   };
   final inbox = await readInbox();
+  // Read after the inbox: a release is remembered before it is saved there.
+  final releasedKeys = await released.read();
   var removed = 0;
   for (final message in inbox) {
     final verdict = filter.decide(
@@ -47,8 +49,14 @@ Future<int> cleanExistingSms({
       ),
     );
     if (verdict == Verdict.safe) continue;
+    final key = ReleasedMessages.keyOf(
+      message.address,
+      message.timestamp,
+      message.body,
+    );
+    if (releasedKeys.contains(key)) continue;
     try {
-      if (hidden.add(key(message.address, message.timestamp, message.body))) {
+      if (hidden.add(key)) {
         await hiddenStore.add(
           BlockedSms(
             sender: message.address,

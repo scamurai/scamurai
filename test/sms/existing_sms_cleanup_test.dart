@@ -5,6 +5,7 @@ import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
   late Directory dir;
@@ -27,6 +28,7 @@ void main() {
     canReadContacts: () async => contacts,
     filter: const _Filter(),
     hiddenStore: hidden,
+    released: ReleasedMessages(File('${dir.path}/released')),
     readInbox: () async => List.of(phone),
     delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
   );

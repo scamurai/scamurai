@@ -146,6 +146,16 @@ void main() {
     });
   });
 
+  test('a message hidden while another is removed is not lost', () async {
+    await store.add(sms('released'));
+    await Future.wait([
+      store.remove(sms('released')),
+      store.add(sms('arrived meanwhile')),
+      store.purgeExpired(now: DateTime(2000)),
+    ]);
+    expect((await store.all()).map((b) => b.body), ['arrived meanwhile']);
+  });
+
   test('a failing cipher does not write the message plain', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(

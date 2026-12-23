@@ -27,6 +27,31 @@ void main() {
     await expectLater(messages.all(), throwsException);
   });
 
+  test('releases a message through the port', () async {
+    final dir = await Directory.systemTemp.createTemp('safesms_hidden');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
+    final first = BlockedSms(
+      sender: 'Clinic',
+      body: 'תור מחר',
+      timestamp: DateTime(2026, 12, 13, 9, 0, 0, 7),
+      verdict: 'unknown_sender',
+    );
+    final second = BlockedSms(
+      sender: 'Clinic',
+      body: 'another',
+      timestamp: DateTime(2026, 12, 13, 10),
+      verdict: 'unknown_sender',
+    );
+    await store.add(first);
+    await store.add(second);
+    serveHiddenMessages(store, release: store.remove);
+
+    const messages = BackgroundHiddenMessages();
+    await messages.release(first);
+    expect((await messages.all()).single.body, 'another');
+  });
+
   test('reads the store through the port, and says when it cannot', () async {
     final dir = await Directory.systemTemp.createTemp('safesms_hidden');
     addTearDown(() => dir.delete(recursive: true));
@@ -38,11 +63,13 @@ void main() {
       verdict: 'malicious',
     );
     await store.add(sent);
-    serveHiddenMessages(store);
+    serveHiddenMessages(store, release: (sms) async => throw StateError('no'));
 
     const messages = BackgroundHiddenMessages();
     final read = await messages.all();
     expect(read.single.toJson(), sent.toJson());
+
+    await expectLater(messages.release(sent), throwsStateError);
 
     await store.file.writeAsString('{damaged\n');
     await expectLater(messages.all(), throwsStateError);
