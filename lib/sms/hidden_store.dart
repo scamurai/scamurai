@@ -78,8 +78,9 @@ class HiddenStore {
 
   /// Appends [sms], encrypted when there is a [cipher]. Throws if it cannot
   /// be encrypted; the native side then keeps the message (fail closed).
-  Future<void> add(BlockedSms sms) async => file.writeAsString(
-    '${await _seal(jsonEncode(sms.toJson()))}\n',
+  /// [now] (default: the current time) is kept as the time it was hidden.
+  Future<void> add(BlockedSms sms, {DateTime? now}) async => file.writeAsString(
+    '${await _seal(_withHiddenAt(sms.toJson(), now ?? DateTime.now()))}\n',
     mode: FileMode.append,
     flush: true,
   );
@@ -146,33 +147,54 @@ class HiddenStore {
     return result;
   }
 
-  /// Deletes every record received more than [retention] before [now]
+  /// Deletes every record hidden more than [retention] before [now]
   /// (default: the current time) and returns how many were deleted (HLD
-  /// §2.4). Records written by the native fallback in `SmsBackgroundEngine.kt`
-  /// are in the same file and format, so they are deleted the same way.
+  /// §2.4). It counts from when the message was hidden, not received, because
+  /// the setup cleanup also hides messages that are already old. Records
+  /// written by the native fallback in `SmsBackgroundEngine.kt` are in the
+  /// same file and format, so they are deleted the same way.
+  ///
+  /// A record from an older version does not say when it was hidden. It gets
+  /// [now] as that time, so the user still has the full [retention] to find it.
   ///
   /// A line that cannot be decrypted has no readable date, so it is kept.
-  /// The file is rewritten only when something was deleted; see [remove] for
+  /// The file is rewritten only when something changed; see [remove] for
   /// the risk that carries.
   Future<int> purgeExpired({DateTime? now}) async {
-    final cutoff = (now ?? DateTime.now()).subtract(retention);
-    final entries = await _read();
-    final kept = [
-      for (final (line, json) in entries)
-        if (json == null || !_receivedBefore(json, cutoff)) line,
-    ];
-    final deleted = entries.length - kept.length;
-    if (deleted > 0) await _replace(kept);
+    final time = now ?? DateTime.now();
+    final cutoff = time.subtract(retention).millisecondsSinceEpoch;
+    final kept = <String>[];
+    var deleted = 0;
+    var dated = 0;
+    for (final (line, json) in await _read()) {
+      if (json == null) {
+        kept.add(line);
+        continue;
+      }
+      final record = jsonDecode(json) as Map<String, Object?>;
+      final hiddenAt = record[_hiddenAtKey] as num?;
+      if (hiddenAt == null) {
+        kept.add(await _seal(_withHiddenAt(record, time)));
+        dated++;
+      } else if (hiddenAt < cutoff) {
+        deleted++;
+      } else {
+        kept.add(line);
+      }
+    }
+    if (deleted + dated > 0) await _replace(kept);
     return deleted;
   }
 
-  /// How long a blocked message is kept.
+  /// How long a blocked message is kept after it was hidden.
   static const retention = Duration(days: 30);
 
-  static bool _receivedBefore(String json, DateTime cutoff) {
-    final record = jsonDecode(json) as Map<String, Object?>;
-    return BlockedSms.fromJson(record).timestamp.isBefore(cutoff);
-  }
+  /// When a record was hidden, in its JSON; must match
+  /// `SmsBackgroundEngine.kt`.
+  static const _hiddenAtKey = 'hiddenAt';
+
+  static String _withHiddenAt(Map<String, Object?> record, DateTime time) =>
+      jsonEncode({...record, _hiddenAtKey: time.millisecondsSinceEpoch});
 
   /// Encrypts the plain lines an older version (or the native fallback when
   /// the Keystore failed) left in the file. Does nothing when there are none.
