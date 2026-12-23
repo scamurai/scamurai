@@ -1,0 +1,135 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import 'android_message_repository.dart';
+import 'hidden_store.dart';
+import 'message_repository.dart';
+
+/// Moves [sms] from the [hiddenStore] to the phone's SMS store, with the time
+/// it was received, so it takes its original place in the conversation.
+///
+/// It is saved before it is removed from the hidden store, so stopping
+/// half-way never loses it, and one that was already saved is not saved
+/// twice. It is remembered in [released] before that, so that
+/// `cleanExistingSms` never sees it without knowing that the user chose it.
+/// The two never move a message at the same moment.
+///
+/// [save] stores a message in the phone's SMS store. [readMessages] reads the saved messages of a sender and must throw when it
+/// cannot. The message then stays hidden, because it may already be saved.
+Future<void> releaseHiddenSms(
+  BlockedSms sms, {
+  required HiddenStore hiddenStore,
+  required Future<void> Function(Message) save,
+  required ReleasedMessages released,
+  required ReadMessages readMessages,
+}) => hiddenStore.moveInTurn(() async {
+  await released.add(sms);
+  final message = Message(
+    id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
+    address: sms.sender,
+    body: sms.body,
+    timestamp: sms.timestamp,
+    isIncoming: true,
+  );
+  if (!await _isSaved(message, readMessages)) await save(message);
+  await hiddenStore.remove(sms);
+});
+
+/// Reads the saved messages of a sender before a time, or throws.
+typedef ReadMessages =
+    Future<List<Message>> Function(String address, {DateTime? before});
+
+Future<bool> _isSaved(Message message, ReadMessages readMessages) async {
+  final candidates = await readMessages(
+    message.address,
+    before: message.timestamp.add(const Duration(milliseconds: 1)),
+  );
+  return candidates.any(
+    (saved) =>
+        saved.isIncoming &&
+        saved.timestamp == message.timestamp &&
+        saved.body == message.body,
+  );
+}
+
+/// The SMS store of the background engine. When the filter answers too late,
+/// the message is already in the spam folder and the user may release it
+/// before a late "safe" delivers it. [saveIncoming] and a release therefore
+/// wait for each other, and the second one does not save the message again.
+class BackgroundMessageRepository extends AndroidMessageRepository {
+  /// Creates the repository. [channel] is for tests.
+  BackgroundMessageRepository({
+    required this._hiddenStore,
+    required this._released,
+    super.channel,
+  });
+
+  final HiddenStore _hiddenStore;
+  final ReleasedMessages _released;
+
+  @override
+  Future<void> saveIncoming(Message message) =>
+      _hiddenStore.moveInTurn(() async {
+        final key = ReleasedMessages.keyOf(
+          message.address,
+          message.timestamp,
+          message.body,
+        );
+        final wasReleased = (await _released.read()).contains(key);
+        if (wasReleased && await _isSaved(message, readMessages)) return;
+        await super.saveIncoming(message);
+      });
+
+  /// Moves [sms] back to the inbox; see [releaseHiddenSms].
+  Future<void> release(BlockedSms sms) => releaseHiddenSms(
+    sms,
+    hiddenStore: _hiddenStore,
+    released: _released,
+    save: super.saveIncoming,
+    readMessages: readMessages,
+  );
+}
+
+/// Remembers which messages the user released. The cleanup runs on every
+/// launch and would hide a released scam again without it.
+///
+/// The file has one line for each message, a hash: neither the text nor the
+/// sender can be read from it.
+class ReleasedMessages {
+  /// Creates the store on [file].
+  const ReleasedMessages(this.file);
+
+  /// File name inside the app's files folder.
+  static const fileName = 'released_sms.txt';
+
+  /// Where the hashes are kept.
+  final File file;
+
+  /// What identifies a message: its sender, time and whole text.
+  static String keyOf(String sender, DateTime timestamp, String body) => sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([sender, timestamp.millisecondsSinceEpoch, body]),
+        ),
+      )
+      .toString();
+
+  /// Remembers that the user released [sms].
+  Future<void> add(BlockedSms sms) async {
+    final key = keyOf(sms.sender, sms.timestamp, sms.body);
+    // The line break comes first as well, so that a line that was cut off
+    // (the phone went off) does not spoil this one.
+    await file.writeAsString('\n$key\n', mode: FileMode.append, flush: true);
+  }
+
+  /// The keys of every released message.
+  Future<Set<String>> read() async {
+    if (!await file.exists()) return const {};
+    return {
+      for (final line in latin1.decode(await file.readAsBytes()).split('\n'))
+        if (line.isNotEmpty) line,
+    };
+  }
+}

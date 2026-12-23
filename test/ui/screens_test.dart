@@ -10,6 +10,9 @@ import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
+  // Tall enough for every sample conversation.
+  tester.view.physicalSize = const Size(2400, 2700);
+  addTearDown(tester.view.reset);
   final repo = FakeMessageRepository();
   await tester.pumpWidget(SafeSmsApp(repository: repo));
   await tester.pumpAndSettle();
@@ -32,12 +35,13 @@ void main() {
     expect(find.text('+972500000099'), findsOneWidget);
   });
 
-  testWidgets('known contacts get the label, unknown senders do not', (
+  testWidgets('known contacts and unknown senders each get their label', (
     tester,
   ) async {
     await _pumpApp(tester);
     // Three saved contacts in the fake data: מיכל, יונתן, רחל.
     expect(find.text(Strings.he.knownContact), findsNWidgets(3));
+    expect(find.text(Strings.he.unknownSender), findsNWidgets(2));
   });
 
   testWidgets('no text on the inbox is smaller than 20', (tester) async {
@@ -149,7 +153,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('רחל'), findsOneWidget);
-    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    // In the header and above her one message.
+    expect(find.text(Strings.he.knownContact), findsNWidgets(2));
 
     await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
     await tester.pump();
@@ -283,6 +288,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('הודעה חדשה למעלה'), findsOneWidget);
     expect(repo.conversationReads, reads);
+  });
+
+  testWidgets('a released older message does not become the preview or move '
+      'its conversation', (tester) async {
+    final repo = await _pumpApp(tester);
+    final before = tester.getTopLeft(find.text('Clinic')).dy;
+    await repo.saveIncoming(
+      Message(
+        id: 'released',
+        address: 'Clinic',
+        body: 'released from the spam folder',
+        timestamp: DateTime.now().subtract(const Duration(days: 9)),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('released from the spam folder'), findsNothing);
+    expect(tester.getTopLeft(find.text('Clinic')).dy, before);
   });
 
   testWidgets('an older inbox load that finishes late does not overwrite a '

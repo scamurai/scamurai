@@ -99,6 +99,12 @@ class Strings {
     required this.blockedAsScamNote,
     required this.hiddenCountOf,
     required this.noHiddenMessages,
+    required this.releaseMessage,
+    required this.releaseQuestion,
+    required this.releaseWarning,
+    required this.releaseConfirm,
+    required this.releaseDone,
+    required this.releaseFailed,
   });
 
   static const appName = 'SafeSMS';
@@ -211,6 +217,14 @@ class Strings {
     blockedAsScamNote: 'הודעות שעלולות להיות מסוכנות. נפתח עם קוד.',
     hiddenCountOf: 'הודעות: {n}',
     noHiddenMessages: 'אין כאן הודעות',
+    releaseMessage: 'החזירו להודעות',
+    releaseQuestion: 'להחזיר את ההודעה?',
+    releaseWarning:
+        'ההודעה נחסמה כי היא עלולה להיות הונאה. החזירו אותה רק אם אתם '
+        'בטוחים שהיא אמיתית. אם יש ספק, שאלו קודם מישהו שאתם סומכים עליו.',
+    releaseConfirm: 'כן, להחזיר',
+    releaseDone: 'ההודעה חזרה להודעות, לפי השעה שבה התקבלה.',
+    releaseFailed: 'לא הצלחנו להחזיר את ההודעה. נסו שוב.',
   );
 
   /// Arabic.
@@ -323,6 +337,14 @@ class Strings {
     blockedAsScamNote: 'رسائل قد تكون خطيرة. تُفتح برمز.',
     hiddenCountOf: 'الرسائل: {n}',
     noHiddenMessages: 'لا توجد رسائل هنا',
+    releaseMessage: 'أعدها إلى الرسائل',
+    releaseQuestion: 'هل تريد إعادة الرسالة؟',
+    releaseWarning:
+        'حُظرت هذه الرسالة لأنها قد تكون احتيالًا. أعدها فقط إذا كنت متأكدًا '
+        'أنها حقيقية. إذا كان لديك شك، اسأل أولًا شخصًا تثق به.',
+    releaseConfirm: 'نعم، أعدها',
+    releaseDone: 'عادت الرسالة إلى الرسائل، حسب وقت وصولها.',
+    releaseFailed: 'تعذّرت إعادة الرسالة. حاول مرة أخرى.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -581,6 +603,24 @@ class Strings {
 
   /// Shown in a group without messages.
   final String noHiddenMessages;
+
+  /// Button that moves a hidden message back to the inbox.
+  final String releaseMessage;
+
+  /// Title of the question before a message blocked as scam is released.
+  final String releaseQuestion;
+
+  /// The warning under it.
+  final String releaseWarning;
+
+  /// Button that agrees to release the message.
+  final String releaseConfirm;
+
+  /// Shown after a message was released.
+  final String releaseDone;
+
+  /// Shown when a message could not be released.
+  final String releaseFailed;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>

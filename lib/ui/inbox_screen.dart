@@ -9,6 +9,7 @@ import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
 import 'highlight.dart';
+import 'message_trust.dart';
 import 'notification_taps.dart';
 import 'settings_screen.dart';
 import 'spam_folder_screen.dart';
@@ -92,9 +93,10 @@ class _InboxScreenState extends State<InboxScreen> {
     super.dispose();
   }
 
-  /// Moves the conversation of [message] to the top with it as the preview,
-  /// without reading the whole SMS store again (that made the open chat
-  /// stutter on every new message). Unknown senders still reload.
+  /// Shows [message] as the preview of its conversation and moves that to its
+  /// place by time, usually the top, without reading the whole SMS store again
+  /// (that made the open chat stutter on every new message). Unknown senders
+  /// still reload.
   void _onNewMessage(Message message) {
     final conversations = _conversations;
     final index =
@@ -104,6 +106,11 @@ class _InboxScreenState extends State<InboxScreen> {
     if (conversations == null || index < 0 || _loadsRunning > 0) _load();
     if (conversations == null || index < 0) return;
     final previous = conversations[index];
+    // A message released from the spam folder can be older than the preview.
+    if (message.id != previous.id &&
+        message.timestamp.isBefore(previous.timestamp)) {
+      return;
+    }
     final updated = Message(
       id: message.id,
       address: message.address,
@@ -112,13 +119,11 @@ class _InboxScreenState extends State<InboxScreen> {
       isIncoming: message.isIncoming,
       contactName: message.contactName ?? previous.contactName,
     );
-    setState(() {
-      _conversations = [
-        updated,
-        for (var i = 0; i < conversations.length; i++)
-          if (i != index) conversations[i],
-      ];
-    });
+    final others = [...conversations]..removeAt(index);
+    final newer = others
+        .takeWhile((c) => c.timestamp.isAfter(updated.timestamp))
+        .length;
+    setState(() => _conversations = others..insert(newer, updated));
   }
 
   /// Reads the conversations again. Reads can finish out of order, so only
@@ -442,6 +447,7 @@ class _MessageHitTile extends StatelessWidget {
     final text = message.isIncoming ? snippet : '${strings.youPrefix}$snippet';
     final style = Theme.of(context).textTheme.bodyMedium;
     final marked = highlightSpan(text, query);
+    final trust = message.isIncoming ? trustLevelOf(context, message) : null;
     return TappableRow(
       onTap: onTap,
       child: Padding(
@@ -470,6 +476,7 @@ class _MessageHitTile extends StatelessWidget {
                 ),
               ],
             ),
+            if (trust != null) TrustLabel(trust),
             const SizedBox(height: 6),
             marked == null
                 ? Text(
@@ -504,6 +511,13 @@ class _ConversationTile extends StatelessWidget {
     final preview = latest.isIncoming
         ? latest.body
         : '${strings.youPrefix}${latest.body}';
+    final trust = trustLevelOf(context, latest);
+    // The user's own message needs no label, but the row still says who a
+    // contact or a trusted sender is.
+    final showTrust =
+        latest.isIncoming ||
+        trust == TrustLevel.knownContact ||
+        trust == TrustLevel.trustedSender;
     return PersonRow(
       avatar: ContactAvatar(contactName: latest.contactName),
       title: SenderName(
@@ -515,8 +529,7 @@ class _ConversationTile extends StatelessWidget {
         style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
       ),
       lines: [
-        if (latest.contactName != null)
-          const TrustLabel(TrustLevel.knownContact),
+        if (showTrust) TrustLabel(trust),
         const SizedBox(height: 2),
         Text(
           preview,
