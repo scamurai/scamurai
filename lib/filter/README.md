@@ -199,8 +199,11 @@ only `www.gov.il`, and trust in the first host cannot clear the message.
 
 The phone checks each link's scheme and port before trusting a host. Only
 HTTPS on the standard port can pass. Shared platforms and short links can
-point to content anyone controls. Use `isSharedLinkHost` for the trust label
-so those links never qualify as Checked. The filter holds these messages as
+point to content anyone controls. `hasOnlyCheckableLinks` in
+`whitelist.dart` keeps such a message from getting the Checked label. That
+label needs a safe answer from the server for every link, so a message that is
+delivered only because its website is on the trusted list, while the server
+does not answer, shows Unknown sender. The filter holds these messages as
 suspicious along with unknown, unavailable or excess hosts. A malicious
 result takes precedence.
 Legitimate links with unknown reputation can also be held by this policy.

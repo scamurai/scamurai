@@ -13,11 +13,13 @@ import 'setup/pin_store.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
 import 'sms/blocked_senders.dart';
+import 'sms/checked_messages.dart';
 import 'sms/fake_message_repository.dart';
 import 'sms/hidden_messages.dart';
 import 'sms/message_repository.dart';
 import 'sms/website_report.dart';
 import 'ui/app.dart';
+import 'ui/message_trust.dart';
 import 'ui/notification_taps.dart';
 import 'ui/report_button.dart';
 import 'ui/strings.dart';
@@ -53,6 +55,13 @@ void main() {
         )
       : null;
   whitelist?.load();
+  final checkedMessages = onPhone
+      ? CheckedMessagesController(
+          CheckedMessages(appFile(CheckedMessages.fileName)),
+          newMessages: repository.newMessages,
+        )
+      : null;
+  checkedMessages?.load();
   runApp(
     SafeSmsApp(
       repository: repository,
@@ -60,6 +69,7 @@ void main() {
       role: onPhone ? const AndroidDefaultSmsRole() : null,
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
       whitelist: whitelist,
+      checkedMessages: checkedMessages,
       modeStore: onPhone
           ? ProtectionModeStore(appFile(ProtectionModeStore.fileName))
           : null,

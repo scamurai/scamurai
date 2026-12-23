@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'link_finder.dart';
+import 'reputation_filter.dart';
 import 'sender_trust.dart';
 
 /// The trusted senders and websites that come with the app.
@@ -134,6 +135,20 @@ String? websiteToTrust(String input) {
   if (_ipAddress.hasMatch(host) || !host.contains('.')) return null;
   if (_sharedSuffix.hasMatch(host)) return null;
   return isBlockedHost(host, _sharedPlatforms) ? null : host;
+}
+
+/// Whether a website check says something about every link in [text]: there
+/// are links, the app can read all of them, and none is on a link shortener or
+/// on a platform where anyone can publish. Only such a message can be labelled
+/// "Checked".
+bool hasOnlyCheckableLinks(String text) {
+  final hosts = findLinkHosts(text);
+  return hosts.isNotEmpty &&
+      !hasUnreadableLink(text) &&
+      !hosts.any(
+        (host) =>
+            isSharedLinkHost(host) || isBlockedHost(host, _sharedPlatforms),
+      );
 }
 
 /// Keeps the [PersonalWhitelist] in a small file inside the app's own

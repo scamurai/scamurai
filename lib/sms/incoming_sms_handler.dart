@@ -36,6 +36,7 @@ class IncomingSmsHandler {
     this.readWhitelist,
     this.readMode,
     this.canReadContacts,
+    this.markChecked,
   });
 
   /// Decides safe / suspicious / malicious.
@@ -54,6 +55,15 @@ class IncomingSmsHandler {
   /// Whether the app may read the contacts. Without them strict mode cannot
   /// tell who the user knows.
   final Future<bool> Function()? canReadContacts;
+
+  /// Remembers a delivered message whose links all passed the local lists and
+  /// the website check, for its "Checked" label.
+  final Future<void> Function({
+    required String sender,
+    required String body,
+    required DateTime timestamp,
+  })?
+  markChecked;
 
   /// Where safe messages are stored.
   final MessageRepository repository;
@@ -98,8 +108,15 @@ class IncomingSmsHandler {
       isContact: name != null,
     );
     final localVerdict = filter.decide(sms);
-    var verdict =
-        await checkReputation?.call(sms, localVerdict) ?? localVerdict;
+    final checkedVerdict = await checkReputation?.call(sms, localVerdict);
+    var verdict = checkedVerdict ?? localVerdict;
+    // Contacts are never checked, and a website that is only on the trusted
+    // list (the server did not answer) is not checked either.
+    final checked =
+        !sms.isContact &&
+        localVerdict == Verdict.safe &&
+        checkedVerdict == Verdict.safe &&
+        hasOnlyCheckableLinks(body);
     // The server knows few websites, or could not answer in time. That alone
     // does not hide a message whose links all go to trusted websites. What the
     // filter hid, or the server knows as a scam, stays hidden.
@@ -125,7 +142,7 @@ class IncomingSmsHandler {
       }
       _log('safe answer came after the timeout; delivering it late');
       // Deliver first: if taking the record out fails, nothing is lost.
-      await _deliverSafe(sender, body, timestamp, name);
+      await _deliverSafe(sender, body, timestamp, name, checked: checked);
       try {
         await hiddenStore.remove(
           BlockedSms(
@@ -142,7 +159,7 @@ class IncomingSmsHandler {
     }
 
     if (hiddenAs == null) {
-      await _deliverSafe(sender, body, timestamp, name);
+      await _deliverSafe(sender, body, timestamp, name, checked: checked);
     } else {
       await hiddenStore.add(
         BlockedSms(
@@ -199,13 +216,16 @@ class IncomingSmsHandler {
   /// - saving is tried twice; if it still fails, the message is kept in the
   ///   [HiddenStore] as `save_failed` so it can be recovered, and the
   ///   notification still shows its text;
-  /// - a failed notification is only logged; the message is already stored.
+  /// - a failed notification is only logged; the message is already stored;
+  /// - if a [checked] message cannot be remembered, it is delivered all the
+  ///   same and shows "Unknown sender".
   Future<void> _deliverSafe(
     String sender,
     String body,
     DateTime timestamp,
-    String? name,
-  ) async {
+    String? name, {
+    required bool checked,
+  }) async {
     final message = Message(
       id: 'incoming-${timestamp.microsecondsSinceEpoch}',
       address: sender,
@@ -214,6 +234,18 @@ class IncomingSmsHandler {
       isIncoming: true,
       contactName: name,
     );
+    // First, because the screens look it up as soon as the message is stored.
+    if (checked) {
+      try {
+        await markChecked?.call(
+          sender: sender,
+          body: body,
+          timestamp: timestamp,
+        );
+      } on Object catch (e) {
+        _log('remembering a checked SMS failed: $e');
+      }
+    }
     var saved = false;
     for (var attempt = 0; attempt < 2 && !saved; attempt++) {
       try {
