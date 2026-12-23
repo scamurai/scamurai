@@ -9,7 +9,6 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
-import 'android_message_repository.dart';
 import 'checked_messages.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
@@ -45,7 +44,6 @@ Future<void> runSmsBackground() async {
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
-  final repository = AndroidMessageRepository();
   Future<void> notify(String address, String title, String body) =>
       _channel.invokeMethod<void>('notify', {
         'address': address,
@@ -72,17 +70,11 @@ Future<void> runSmsBackground() async {
   final released = ReleasedMessages(
     File('$filesDir/${ReleasedMessages.fileName}'),
   );
-  serveHiddenMessages(
-    hiddenStore,
-    release: (sms) => releaseHiddenSms(
-      sms,
-      hiddenStore: hiddenStore,
-      repository: repository,
-      released: released,
-      readMessages: repository.readMessages,
-      isMmsSaved: repository.hasMms,
-    ),
+  final repository = BackgroundMessageRepository(
+    hiddenStore: hiddenStore,
+    released: released,
   );
+  serveHiddenMessages(hiddenStore, release: repository.release);
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
@@ -149,7 +141,7 @@ Future<void> runSmsBackground() async {
 class _AndroidMmsPhone implements MmsPhone {
   const _AndroidMmsPhone(this._repository);
 
-  final AndroidMessageRepository _repository;
+  final BackgroundMessageRepository _repository;
 
   @override
   Future<void> download(String name, String url, int subscription) =>

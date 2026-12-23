@@ -79,7 +79,7 @@ void main() {
   Future<void> release(BlockedSms sms) => releaseHiddenSms(
     sms,
     hiddenStore: hidden,
-    repository: phone,
+    save: phone.saveIncoming,
     released: ReleasedMessages(File('${dir.path}/released')),
     readMessages: phone.messages,
     isMmsSaved: phone.isSaved,

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'android_message_repository.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
 import 'mms_pdu.dart';
@@ -16,16 +17,16 @@ import 'mms_pdu.dart';
 /// `cleanExistingSms` never sees it without knowing that the user chose it.
 /// The two never move a message at the same moment.
 ///
-/// [readMessages] reads the saved messages of a sender and must throw when it
-/// cannot. The message then stays hidden, because it may already be saved.
-/// [isMmsSaved] does the same for a picture message, by [BlockedSms.mms].
+/// [save] stores a message in the phone's SMS store. [readMessages] reads the
+/// saved messages of a sender and must throw when it cannot. The message then
+/// stays hidden, because it may already be saved. [isMmsSaved] does the same
+/// for a picture message, by [BlockedSms.mms].
 Future<void> releaseHiddenSms(
   BlockedSms sms, {
   required HiddenStore hiddenStore,
-  required MessageRepository repository,
+  required Future<void> Function(Message) save,
   required ReleasedMessages released,
-  required Future<List<Message>> Function(String address, {DateTime? before})
-  readMessages,
+  required ReadMessages readMessages,
   required Future<bool> Function(String id) isMmsSaved,
 }) => hiddenStore.moveInTurn(() async {
   final mmsId = sms.mms;
@@ -34,7 +35,7 @@ Future<void> releaseHiddenSms(
     if (!await isMmsSaved(mmsId)) {
       final pdu = await hiddenStore.readMms(mmsId);
       if (pdu == null) throw StateError('The picture message is not readable');
-      await repository.saveIncoming(
+      await save(
         Message(
           id: 'released-$mmsId',
           address: sms.sender,
@@ -50,31 +51,76 @@ Future<void> releaseHiddenSms(
   }
   // Only for an SMS: the cleanup never touches picture messages.
   await released.add(sms);
-  final sameTime = await readMessages(
-    sms.sender,
-    before: sms.timestamp.add(const Duration(milliseconds: 1)),
+  final message = Message(
+    id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
+    address: sms.sender,
+    body: sms.body,
+    timestamp: sms.timestamp,
+    isIncoming: true,
   );
-  final alreadySaved = sameTime.any(
-    (message) =>
-        message.isIncoming &&
-        // A picture message with the same words is another message.
-        !message.isMms &&
-        message.timestamp == sms.timestamp &&
-        message.body == sms.body,
-  );
-  if (!alreadySaved) {
-    await repository.saveIncoming(
-      Message(
-        id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
-        address: sms.sender,
-        body: sms.body,
-        timestamp: sms.timestamp,
-        isIncoming: true,
-      ),
-    );
-  }
+  if (!await _isSaved(message, readMessages)) await save(message);
   await hiddenStore.remove(sms);
 });
+
+/// Reads the saved messages of a sender before a time, or throws.
+typedef ReadMessages =
+    Future<List<Message>> Function(String address, {DateTime? before});
+
+Future<bool> _isSaved(Message message, ReadMessages readMessages) async {
+  final candidates = await readMessages(
+    message.address,
+    before: message.timestamp.add(const Duration(milliseconds: 1)),
+  );
+  return candidates.any(
+    (saved) =>
+        saved.isIncoming &&
+        // A picture message with the same words is another message.
+        !saved.isMms &&
+        saved.timestamp == message.timestamp &&
+        saved.body == message.body,
+  );
+}
+
+/// The SMS store of the background engine. When the filter answers too late,
+/// the message is already in the spam folder and the user may release it
+/// before a late "safe" delivers it. [saveIncoming] and a release therefore
+/// wait for each other, and the second one does not save the message again.
+class BackgroundMessageRepository extends AndroidMessageRepository {
+  /// Creates the repository. [channel] is for tests.
+  BackgroundMessageRepository({
+    required this._hiddenStore,
+    required this._released,
+    super.channel,
+  });
+
+  final HiddenStore _hiddenStore;
+  final ReleasedMessages _released;
+
+  @override
+  Future<void> saveIncoming(Message message) =>
+      _hiddenStore.moveInTurn(() async {
+        // The phone's store itself refuses a second copy of a picture message.
+        if (message.mms != null) return super.saveIncoming(message);
+        final key = ReleasedMessages.keyOf(
+          message.address,
+          message.timestamp,
+          message.body,
+        );
+        final wasReleased = (await _released.read()).contains(key);
+        if (wasReleased && await _isSaved(message, readMessages)) return;
+        await super.saveIncoming(message);
+      });
+
+  /// Moves [sms] back to the inbox; see [releaseHiddenSms].
+  Future<void> release(BlockedSms sms) => releaseHiddenSms(
+    sms,
+    hiddenStore: _hiddenStore,
+    released: _released,
+    save: super.saveIncoming,
+    readMessages: readMessages,
+    isMmsSaved: hasMms,
+  );
+}
 
 /// Remembers which messages the user released. The cleanup runs on every
 /// launch and would hide a released scam again without it.
