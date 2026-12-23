@@ -81,12 +81,14 @@ class MmsContent {
     ];
     final length = [text, ...hidden].fold(0, (sum, t) => sum + t.length);
     if (length > maxCheckedLength) return null;
+    // Such a part defines its own names for texts, so a link can be anywhere.
+    if (hidden.any((text) => _ownNames.hasMatch(text))) return null;
     return _splitLongWords(
       [
         text,
         for (final part in parts)
           if (part.isMarkup)
-            _htmlText(part.text)
+            _markupText(part.text, isPage: part.isPage)
           else if (!part.isText && part.type.startsWith('text/'))
             part.text,
       ].where((text) => text.isNotEmpty).join('\n'),
@@ -152,6 +154,13 @@ class MmsPart {
             'text/vnd.wap.si',
             'text/vnd.wap.sl',
           }.contains(type));
+
+  /// Whether this is a web page: the user of an app that shows it sees its
+  /// words and links, and not everything that is in it.
+  bool get isPage =>
+      type == 'text/html' ||
+      type == 'application/xhtml+xml' ||
+      type == 'application/vnd.wap.xhtml+xml';
 
   /// Whether this only says how a slide show places the other parts.
   bool get isLayout =>
@@ -416,11 +425,34 @@ const _knownEncodings = {
   'quoted-printable',
 };
 
-/// The words of a web page and the addresses its links go to.
-String _htmlText(String html) {
-  final page = html.replaceAll(_htmlNames, ' ').replaceAllMapped(
-    _htmlCharacter,
-    (match) {
+/// The words and links of a web page. Of other markup, where nobody knows what
+/// an app would show, also everything inside the tags.
+String _markupText(String markup, {required bool isPage}) {
+  final source = markup.replaceAll(_pageNames, ' ');
+  return [
+    // The text in a CDATA section is meant as it is, but some apps read it as
+    // a page of its own.
+    for (final page in {
+      source.replaceAllMapped(
+        _literalText,
+        (match) => match[1]!.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+      ),
+      source.replaceAllMapped(_literalText, (match) => match[1]!),
+    }) ...[
+      // The characters come last, or `&lt;` would look like a tag.
+      _withCharacters(page.replaceAll(_tag, '')),
+      if (!isPage) _withCharacters(page),
+      for (final match in _attribute.allMatches(page))
+        if (_withCharacters(match[2] ?? match[3] ?? match[4]!).trim()
+            case final value
+            when _linkAttribute.hasMatch(match[1]!) || _address.hasMatch(value))
+          value.startsWith('//') ? 'https:$value' : value,
+    ],
+  ].join('\n');
+}
+
+String _withCharacters(String text) =>
+    text.replaceAllMapped(_htmlCharacter, (match) {
       final code = match[1] != null
           ? int.tryParse(match[1]!, radix: 16)
           : int.tryParse(match[2] ?? '');
@@ -428,29 +460,30 @@ String _htmlText(String html) {
         return code > 0 && code <= 0x10FFFF ? String.fromCharCode(code) : ' ';
       }
       return _htmlCharacters[match[3]?.toLowerCase()] ?? match[0]!;
-    },
-  );
-  return [
-    page.replaceAll(_htmlTag, ''),
-    for (final match in _htmlLink.allMatches(page))
-      (match[1] ?? match[2] ?? match[3]!).replaceFirst(
-        RegExp(r'^\s*//'),
-        'https://',
-      ),
-  ].join('\n');
-}
+    });
 
-final _htmlTag = RegExp('<[^<>]*>');
+/// Up to the end of the text when it is not closed.
+final _literalText = RegExp(
+  r'<!\[CDATA\[(.*?)(?:\]\]>|$)',
+  caseSensitive: false,
+  dotAll: true,
+);
+final _ownNames = RegExp('<!ENTITY', caseSensitive: false);
+
+/// An address in angle brackets is not a tag.
+final _tag = RegExp('<(?!https?:)[/!?a-z][^<>]*>', caseSensitive: false);
 
 /// Addresses that only name the kind of page; they are not links.
-final _htmlNames = RegExp(
+final _pageNames = RegExp(
   r'''<!doctype[^<>]*>|xmlns(?::\w+)?\s*=\s*(?:"[^"]*"|'[^']*')''',
   caseSensitive: false,
 );
-final _htmlLink = RegExp(
-  r'''\b(?:href|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))''',
+final _attribute = RegExp(
+  r'''\b([a-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))''',
   caseSensitive: false,
 );
+final _linkAttribute = RegExp(r'^(?:href|action)$', caseSensitive: false);
+final _address = RegExp(r'^(?:https?:|//|www\.)', caseSensitive: false);
 final _htmlCharacter = RegExp(
   '&(?:#x([0-9a-f]{1,6})|#([0-9]{1,7})|([a-z]{2,6}));?',
   caseSensitive: false,

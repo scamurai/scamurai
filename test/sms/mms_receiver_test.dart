@@ -274,6 +274,39 @@ void main() {
           filePart(type, utf8.encode('$page<a href="$scam">שלום</a>')),
           true,
         ),
+      for (final type in const [
+        'text/xml',
+        'text/html',
+        'application/xhtml+xml',
+      ])
+        for (final (name, text) in const [
+          ('CDATA', '<link><![CDATA[$scam]]></link>'),
+          ('CDATA in brackets', '<link><![CDATA[<$scam>]]></link>'),
+          ('open CDATA', '<link><![CDATA[$scam'),
+          ('split CDATA', 'https://il-post-<![CDATA[delivery.example/]]>'),
+          (
+            'a page in CDATA',
+            '<p><![CDATA[<a href="https://il-post-delivery&#46;example/">]]>',
+          ),
+          ('brackets', '<p>&lt;$scam&gt;</p>'),
+          ('another attribute', '<x url="$scam"/>'),
+          ('an own name', '<!DOCTYPE x [<!ENTITY a "$scam">]><x>&a;</x>'),
+        ])
+          'a scam link in $name of $type': (
+            filePart(type, utf8.encode(text)),
+            true,
+          ),
+      'a scam link in a comment of XML': (
+        filePart('text/xml', utf8.encode('<!-- $scam --><x/>')),
+        true,
+      ),
+      'harmless XML': (
+        filePart(
+          'text/xml',
+          utf8.encode('$page<x xmlns="http://a.example/"><![CDATA[שלום]]></x>'),
+        ),
+        false,
+      ),
       'a web page without links': (
         filePart('text/html', utf8.encode('$page<p>שלום</p>')),
         false,
@@ -319,9 +352,15 @@ void main() {
     });
 
     test('the longest text does not hold up the engine', () async {
-      for (final word in ['a', 'a.', 'א', '1.', 'www.']) {
+      final parts = [
+        for (final word in ['a', 'a.', 'א', '1.', 'www.'])
+          textPart((word * 20000).substring(0, 19900)),
+        for (final word in ['a', '<', '<![CDATA[', '<a href="', 'a=', '&#4'])
+          filePart('text/xml', utf8.encode((word * 20000).substring(0, 19900))),
+      ];
+      for (final part in parts) {
         final time = Stopwatch()..start();
-        await isHidden(textPart((word * 20000).substring(0, 19900)));
+        await isHidden(part);
         expect(time.elapsed, lessThan(const Duration(seconds: 5)));
         phone.saved.clear();
         notified.clear();
@@ -435,6 +474,10 @@ void main() {
       'a file name as a link in a web page': filePart(
         'text/html',
         utf8.encode('<a href="patient-42.pdf">x</a>'),
+      ),
+      'a link in CDATA of XML': filePart(
+        'text/xml',
+        utf8.encode('<x><![CDATA[https://safe.example/ patient-42.pdf]]></x>'),
       ),
       'a contact card': filePart(
         'text/x-vcard',
