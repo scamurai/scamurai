@@ -78,7 +78,12 @@ void main() {
       reports: onPhone
           ? ReportController(
               WebsiteReporter(
-                const String.fromEnvironment('REPUTATION_ENDPOINT'),
+                // A release can allow reports, which the user confirms, and
+                // still leave the automatic website check off.
+                const String.fromEnvironment(
+                  'REPORT_ENDPOINT',
+                  defaultValue: String.fromEnvironment('REPUTATION_ENDPOINT'),
+                ),
                 // For a live test against a server on the computer.
                 allowLoopbackHttp: kDebugMode,
               ),

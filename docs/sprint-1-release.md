@@ -82,11 +82,13 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 endpoint=https://scamurai-link-reputation.scamurai-project.workers.dev
-flutter build apk --release --dart-define=REPUTATION_ENDPOINT="$endpoint"
-flutter build appbundle --release --dart-define=REPUTATION_ENDPOINT="$endpoint"
+flutter build apk --release --dart-define=REPORT_ENDPOINT="$endpoint"
+flutter build appbundle --release --dart-define=REPORT_ENDPOINT="$endpoint"
 ```
 
-Without `REPUTATION_ENDPOINT` the build cannot check links online, and reporting a website always fails.
+`REPORT_ENDPOINT` lets users report a website. It sends nothing until the user confirms the name.
+
+Do not set `REPUTATION_ENDPOINT` in a release yet. It also turns on the automatic check of every incoming message, which can still send a private name as a website, for example `dana.cohen` from `dana.cohen#work@example.com`. When that is fixed (#184 and the email case), set `REPUTATION_ENDPOINT` instead: it turns on both.
 
 - Course APK lives at `build/app/outputs/flutter-apk/app-release.apk`. Check `aapt dump badging` and `apksigner verify --verbose --print-certs` from the SDK Build-Tools.
 - Play bundle lives at `build/app/outputs/bundle/release/app-release.aab`. Check `bundletool validate`, `bundletool dump manifest`, `jarsigner -verify`, and `keytool -printcert -jarfile`. Verify both artifacts against the upload certificate, `com.technion.scamurai`, the approved version, minimum SDK 29, and target SDK 36. Check the bundle and its native libraries for 16 KB support. [Android page-size checks](https://developer.android.com/guide/practices/page-sizes)

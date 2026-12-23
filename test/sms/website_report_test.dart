@@ -153,6 +153,27 @@ void main() {
     }
   });
 
+  test('an email in the path or query does not hide a www website', () {
+    for (final link in [
+      'www.example.com/pay?email=dana.cohen@example.org',
+      'www.example.com?email=dana.cohen@example.org',
+      'www.example.com/pay?email=dana.cohen%40example.org',
+      'www.example.com/@dana.cohen',
+      'ב-www.example.com/@dana.cohen',
+      'www.example.com:443/@dana.cohen',
+    ]) {
+      expect(reportableWebsites(link), ['www.example.com'], reason: link);
+    }
+    for (final email in [
+      'www.dana.cohen@example.com',
+      'www.dana.cohen#work@example.com',
+      'dana.cohen/www.dana.cohen@example.com',
+      'dana.cohen/work@example.com',
+    ]) {
+      expect(reportableWebsites(email), isEmpty, reason: email);
+    }
+  });
+
   test('a link with an impossible port does not throw', () {
     const link = 'https://example.org:11111111111111111111111/x,dana.cohen';
     expect(reportableWebsites(link), ['example.org']);

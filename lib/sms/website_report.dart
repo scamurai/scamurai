@@ -36,7 +36,9 @@ Iterable<String> _websitesIn(String chunk) sync* {
       // The "/" is not a path in "לחץ/י:example.com".
       final ending = _genderEnding.matchAsPrefix(tail);
       if (ending != null) yield* _websitesIn(tail.substring(ending.end));
-    } else if (!mayBeEmail) {
+    } else if (!mayBeEmail ||
+        (_startsWithWww.hasMatch(word) && _pathOrQuery.hasMatch(tail))) {
+      // In "www.example.com/?mail=a@example.org" the "@" is not the name's.
       final name = _onlyAName.firstMatch(word);
       if (name != null) yield* _host(name[1]!);
     }
@@ -94,6 +96,11 @@ final _onlyAName = RegExp(
   r'^(?:[\u0590-\u06FF]+-)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)[.!…]*$',
   caseSensitive: false,
 );
+final _startsWithWww = RegExp(
+  r'^(?:[\u0590-\u06FF]+-)?www\.',
+  caseSensitive: false,
+);
+final _pathOrQuery = RegExp('^[/?]');
 final _hebrewOrArabic = RegExp(r'^[\u0590-\u06FF]+$');
 final _genderEnding = RegExp(r'/[\u0590-\u06FF]{1,2}:');
 final _notPublic = RegExp(r'\.(localhost|local|internal|lan|home|onion|\d+)$');
