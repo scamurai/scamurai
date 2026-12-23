@@ -15,6 +15,7 @@
 | `conversation_screen.dart` | A3 | Message bubbles and the reply box |
 | `notification_taps.dart` | A1 | Opens the conversation of a tapped notification; clears its notification when the chat is seen |
 | `spam_folder_screen.dart` | B | Spam folder: Unknown senders, and Blocked as scam behind the PIN; releasing a message and trusting its sender |
+| `report_button.dart` | B | Report button of a received message: sends the website name, or blocks the sender when there is none; and the bar that unblocks |
 | `widgets.dart`, `format.dart`, `strings.dart` | A3 | Shared pieces |
 | `setup_screen.dart`, `home_gate.dart` | A4 | First-run screen with one big button; setup until SafeSMS is the default SMS app |
 

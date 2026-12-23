@@ -9,6 +9,7 @@ import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
 import 'android_message_repository.dart';
+import 'blocked_senders.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
@@ -86,7 +87,11 @@ Future<void> runSmsBackground() async {
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
   final handler = IncomingSmsHandler(
-    filter: activeFilter,
+    // Not for the cleanup below: blocking a sender hides new messages only.
+    filter: BlockedSendersFilter(
+      activeFilter,
+      BlockedSendersStore(File('$filesDir/${BlockedSendersStore.fileName}')),
+    ),
     checkReputation: reputation?.check,
     readWhitelist: () async =>
         Whitelist(bundledWhitelist, await personalWhitelist.read()),
