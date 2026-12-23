@@ -301,6 +301,7 @@ object SmsBackgroundEngine {
                 .put("body", sms["body"])
                 .put("timestamp", sms["timestamp"])
                 .put("verdict", reason)
+                .put("hiddenAt", System.currentTimeMillis())
                 .toString()
             // Keeping the message matters more than sealing it right now: if
             // the Keystore fails, write it plain. Dart seals plain lines the

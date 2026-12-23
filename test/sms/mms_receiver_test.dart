@@ -664,20 +664,50 @@ void main() {
     expect(await hidden.readMms(kept.mms!), isNotNull);
   });
 
-  test('the picture of a deleted record is deleted too', () async {
-    BlockedSms record(String id, int day) => BlockedSms(
+  group('a hidden picture message from 60 days ago', () {
+    final today = DateTime(2026, 12, 23, 9);
+    final day29 = today.add(const Duration(days: 29));
+    final day31 = today.add(const Duration(days: 31));
+    final old = BlockedSms(
       sender: _sender,
       body: '',
-      timestamp: DateTime(2026, 12, day),
+      timestamp: today.subtract(const Duration(days: 60)),
       verdict: 'malicious',
-      mms: id,
+      mms: 'old',
       hasFiles: true,
     );
-    await hidden.add(record('old', 1), pdu: onePixel);
-    await hidden.add(record('new', 20), pdu: onePixel);
-    expect(await hidden.purgeExpired(now: DateTime(2027, 1, 5)), 1);
-    expect(await hidden.readMms('old'), isNull);
-    expect(await hidden.readMms('new'), onePixel);
+
+    test('keeps its picture as long as its record: 30 days from the day it '
+        'was hidden', () async {
+      await hidden.add(old, now: today, pdu: onePixel);
+      for (final day in [today, day29]) {
+        expect(await hidden.purgeExpired(now: day), 0);
+        expect((await hidden.all()).single.mms, 'old');
+        expect(await hidden.readMms('old'), onePixel);
+      }
+      expect(await hidden.purgeExpired(now: day31), 1);
+      expect(await hidden.all(), isEmpty);
+      expect(await hidden.readMms('old'), isNull);
+    });
+
+    test('keeps its picture when its record has no hidden date yet', () async {
+      await hidden.add(old, now: today, pdu: onePixel);
+      await hidden.file.writeAsString('${jsonEncode(old.toJson())}\n');
+      for (final day in [today, day29]) {
+        expect(await hidden.purgeExpired(now: day), 0);
+        expect(await hidden.readMms('old'), onePixel);
+      }
+      expect(await hidden.purgeExpired(now: day31), 1);
+      expect(await hidden.readMms('old'), isNull);
+    });
+
+    test('keeps its picture while a record is unreadable, because it may be '
+        'about that one', () async {
+      await hidden.add(old, now: today, pdu: onePixel);
+      await hidden.file.writeAsString('not-ours\n');
+      expect(await hidden.purgeExpired(now: day31), 0);
+      expect(await hidden.readMms('old'), onePixel);
+    });
   });
 
   test('a damaged notification and other files are cleaned up', () async {
