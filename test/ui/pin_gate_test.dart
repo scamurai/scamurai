@@ -49,6 +49,7 @@ void main() {
     store = _MemoryPinStore()..pin = pin;
     final whitelist = WhitelistController(_EmptyWhitelistStore());
     addTearDown(whitelist.dispose);
+    await tester.runAsync(whitelist.load);
     await tester.pumpWidget(
       SafeSmsApp(
         repository: FakeMessageRepository(),
@@ -119,6 +120,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(he.pinEnter), findsOneWidget);
     expect(find.text(he.trustedList), findsNothing);
+  });
+
+  /// What Android reports when the user leaves the app, and comes back.
+  Future<void> leaveAndReturn(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('after the background the PIN is asked again', (tester) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    await leaveAndReturn(tester);
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text(he.trustedList), findsNothing);
+
+    await type(tester, '0000');
+    expect(find.text(he.pinWrong), findsOneWidget);
+    // Leaving again does not ask twice.
+    await leaveAndReturn(tester);
+    await type(tester, '1234');
+    expect(find.text(he.trustedList), findsOneWidget);
+
+    await leaveAndReturn(tester);
+    expect(find.text(he.pinEnter), findsOneWidget);
+  });
+
+  testWidgets('a screen opened from the settings is covered too, and keeps '
+      'what the user typed', (tester) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    await tester.tap(find.text(he.trustedList));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'MyShop');
+    await leaveAndReturn(tester);
+    expect(find.text('MyShop'), findsNothing);
+    expect(find.text(he.pinEnter), findsOneWidget);
+
+    await type(tester, '1234');
+    expect(find.text('MyShop'), findsOneWidget);
+    expect(find.text(he.pinEnter), findsNothing);
+  });
+
+  testWidgets('back without the PIN returns to the inbox', (tester) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    await tester.tap(find.text(he.trustedList));
+    await tester.pumpAndSettle();
+    await leaveAndReturn(tester);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text(he.inboxTitle), findsOneWidget);
+    expect(find.text(he.trustedList), findsNothing);
+    // And nothing is left that could be opened without it.
+    await tester.tap(find.byTooltip(he.settings));
+    await tester.pumpAndSettle();
+    expect(find.text(he.pinEnter), findsOneWidget);
+  });
+
+  testWidgets("behind Android's own dialog the screen stays open", (
+    tester,
+  ) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(he.trustedList), findsOneWidget);
+    expect(find.text(he.pinEnter), findsNothing);
   });
 
   testWidgets('after too many tries it says to wait', (tester) async {
