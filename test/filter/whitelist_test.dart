@@ -124,6 +124,8 @@ void main() {
       'www.gov.il/מסמך.pdf',
       'Questions? support@gmail.com https://www.gov.il/track',
       'תודה.Dan https://www.gov.il/x',
+      'החשבונית מוכנה.Partner https://www.gov.il/x',
+      'הקובץ קבלה.docx מחכה https://www.gov.il/x',
       'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
       'https://www.gov.il/x @dan.cohen',
       'www.gov.il/דף?next=https://other.example',

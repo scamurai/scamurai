@@ -60,15 +60,14 @@ bool hasUnreadableLink(String text) {
   if (hasUnreadableUrl(rest)) return true;
   final readable = findLinkHosts(text);
   return _dottedWords.allMatches(rest).any((match) {
-    if (_isEmailOrHandle(rest, match) || _isProse(match[0]!)) return false;
+    if (_isEmailOrHandle(rest, match)) return false;
     final address = match[0]!.replaceFirst(_attachedPrefix, '');
     // [findLinks] does not see an address after "ב-".
     if (!findLinkHosts(address).every(readable.contains)) return true;
-    final ending = address.split('.').last.toLowerCase();
-    if (ending.startsWith('xn--') || _otherEndings.contains(ending)) {
-      return true;
-    }
-    return _notAscii.hasMatch(address) && _latinEnding.hasMatch(ending);
+    return _bareInternationalHost(
+      address,
+      hasUrlSyntax: _addressSuffix.matchAsPrefix(rest, match.end) != null,
+    );
   });
 }
 
@@ -128,7 +127,6 @@ final _attachedPrefix = RegExp(
   r'^[\u05D0-\u05EA\u0620-\u064A]+-?(?=[a-zA-Z0-9])',
 );
 final _notAscii = RegExp(r'[^\x00-\x7F]');
-final _latinEnding = RegExp(r'^[a-z]{2}');
 
 /// The website endings that are not in Latin letters, from IANA's list of
 /// top-level domains (as in the npm package `tlds` 1.261.0).
@@ -194,20 +192,51 @@ final _explicitHost = RegExp(
   caseSensitive: false,
 );
 final _preposition = RegExp(r'^[בלמוכש]-?(?=[a-zA-Z0-9])');
-final _signOff = RegExp(r'^(?:תודה|בברכה|שלום)\.[A-Z][a-z]+$');
+
+// A port, slash or non-empty query/fragment makes the intent clearer than
+// a dot alone. A lone question mark can also end an ordinary sentence.
+final _addressSuffix = RegExp(r'\.?(?::[0-9]|/|[?#]\S)');
+const _commonEndings = {
+  'com',
+  'net',
+  'org',
+  'il',
+  'co',
+  'io',
+  'edu',
+  'gov',
+  'info',
+  'biz',
+  'xyz',
+};
 final _latinLetter = RegExp(r'[A-Za-z]');
 
 bool _isEmailOrHandle(String text, Match match) =>
     match.start > 0 && text[match.start - 1] == '@' ||
     match.end < text.length && text[match.end] == '@';
 
-bool _isProse(String word) =>
-    _signOff.hasMatch(word) ||
-    (_notAscii.hasMatch(word) && word.toLowerCase().endsWith('.pdf'));
+// A bare word followed by a dot and a brand or file extension is ambiguous
+// (מוכנה.Partner, קבלה.docx). Require evidence of a hostname before holding
+// it. A mixed label like the Cyrillic lookalike in pay.сom is such evidence.
+bool _bareInternationalHost(String host, {required bool hasUrlSyntax}) {
+  if (_punycode.hasMatch(host)) return true;
+  if (!_notAscii.hasMatch(host) || _priceOrAbbreviation.hasMatch(host)) {
+    return false;
+  }
+  if (hasUrlSyntax) return true;
+  final labels = host.split('.');
+  final ending = labels.last.toLowerCase();
+  return _commonEndings.contains(ending) ||
+      _otherEndings.contains(ending) ||
+      (labels.length > 2 && _latinLetter.hasMatch(ending)) ||
+      labels.any(
+        (label) => _latinLetter.hasMatch(label) && _notAscii.hasMatch(label),
+      );
+}
 
 bool _internationalHost(
   String head, {
-  required bool hasTail,
+  required String tail,
   required bool offline,
 }) {
   if (!_notAscii.hasMatch(head) && !head.toLowerCase().contains('xn--')) {
@@ -218,8 +247,9 @@ bool _internationalHost(
     final host = match[1]!.split('@').last;
     if (_notAscii.hasMatch(host) || _punycode.hasMatch(host)) return true;
   }
-  // For bare domains, distinguish addresses from email, @handles, Hebrew
-  // abbreviations (ת.ז), filenames (חשבונית.pdf) and prose (תודה.Dan).
+  // Match names only in the head. Check for a port or navigation immediately
+  // after a match, including after a trailing DNS dot.
+  final word = '$head$tail';
   for (final match in _dottedWords.allMatches(head)) {
     if (head.startsWith('://', match.end) || _isEmailOrHandle(head, match)) {
       continue;
@@ -227,15 +257,10 @@ bool _internationalHost(
     // Keep the existing offline interpretation of attached prepositions.
     // Never send a shortened hostname to the reputation service.
     final host = offline ? match[0]!.replaceFirst(_preposition, '') : match[0]!;
-    if (_punycode.hasMatch(host)) return true;
-    if (!_notAscii.hasMatch(host)) continue;
-    if (_priceOrAbbreviation.hasMatch(host)) continue;
-    if (hasTail && match.end == head.length) return true;
-    final ending = host.substring(host.lastIndexOf('.') + 1);
-    if (_isProse(host)) continue;
-    // Reuse the offline finder's international domain endings.
-    if (_latinLetter.hasMatch(ending) ||
-        _otherEndings.contains(ending.toLowerCase())) {
+    if (_bareInternationalHost(
+      host,
+      hasUrlSyntax: _addressSuffix.matchAsPrefix(word, match.end) != null,
+    )) {
       return true;
     }
   }
@@ -250,11 +275,7 @@ bool hasInternationalHostname(String text) {
     return false;
   }
   for (final part in _webParts(text)) {
-    if (_internationalHost(
-      part.head,
-      hasTail: part.tail.length > 1,
-      offline: true,
-    )) {
+    if (_internationalHost(part.head, tail: part.tail, offline: true)) {
       return true;
     }
   }
@@ -297,7 +318,7 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
       canTrustAll = false;
       continue;
     }
-    if (_internationalHost(head, hasTail: tail.length > 1, offline: false)) {
+    if (_internationalHost(head, tail: tail, offline: false)) {
       return null;
     }
     // A broken address must not be repaired into a different lookup by

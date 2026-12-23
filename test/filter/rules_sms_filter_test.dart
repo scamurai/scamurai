@@ -161,6 +161,23 @@ void main() {
     () {
       final offline = RulesSmsFilter.fromJson('[]', '[]');
       for (final text in [
+        'דוגמה.co.il',
+        'דוגמה.Com',
+        'דוגמה.net',
+        'مثال.org',
+        'пример.рф',
+        'pay.сom', // Cyrillic с
+        'pαy.shop', // Greek α
+        'пример.safe.example',
+        'xn--bcher-kva.example',
+        'מוכנה.Partner/x',
+        'מוכנה.Partner/',
+        'מוכנה.Partner./path',
+        'מוכנה.Partner?ref=123',
+        'מוכנה.Partner#section',
+        'קבלה.docx:8443',
+        'www.אושרה.Bank',
+        'https://מוכנה.Partner',
         'пример.рф/x',
         'www.דוגמה.com/שלום',
         'https://مثال.com/track',
@@ -180,6 +197,20 @@ void main() {
       }
     },
   );
+
+  test('a missing space or filename alone does not hide an SMS', () {
+    for (final text in [
+      'החשבונית מוכנה.Partner',
+      'העסקה אושרה.Bank Leumi',
+      'הקוד שלך מוכן.Google',
+      'הקובץ קבלה.docx מחכה',
+      'ההזמנה נשלחה.KSP',
+      'המסמך מצורף.xlsx',
+      'تمت العملية.Bank',
+    ]) {
+      expect(filter.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
 
   test('ordinary text and international navigation remain safe offline', () {
     final offline = RulesSmsFilter.fromJson('[]', '[]');

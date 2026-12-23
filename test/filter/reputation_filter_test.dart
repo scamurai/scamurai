@@ -102,6 +102,14 @@ void main() {
         'https://пример.рф/abc',
         'דוגמה.ישראל',
         'דוגמה.Com',
+        'דוגמה.co.il',
+        'pay.сom',
+        'pαy.shop',
+        'пример.safe.example',
+        'קבלה.docx:8443',
+        'מוכנה.Partner/',
+        'https://מוכנה.Partner',
+        'www.אושרה.Bank',
         'пример.Com',
         'пример。safe.example/x',
         'пример．рф',
@@ -193,11 +201,31 @@ void main() {
       }
     });
 
+    test('ordinary dotted text does not trigger a lookup or a hold', () async {
+      final checker = filter();
+      for (final body in [
+        'החשבונית מוכנה.Partner',
+        'העסקה אושרה.Bank Leumi',
+        'הקוד שלך מוכן.Google',
+        'הקובץ קבלה.docx מחכה',
+        'ההזמנה נשלחה.KSP',
+      ]) {
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.safe,
+          reason: body,
+        );
+        expect(requests, isEmpty, reason: body);
+      }
+    });
+
     test('ordinary text beside a safe link does not hide the SMS', () async {
       final checker = filter();
       for (final body in [
         'Questions? support@gmail.com https://www.gov.il/track',
         'תודה.Dan https://www.gov.il/x',
+        'החשבונית מוכנה.Partner https://www.gov.il/x',
+        'הקובץ קבלה.docx מחכה https://www.gov.il/x',
         'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
         'https://www.gov.il/x @dan.cohen',
         'נא להביא ת.ז לתור https://www.gov.il/a',

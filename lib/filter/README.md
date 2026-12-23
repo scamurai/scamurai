@@ -203,6 +203,15 @@ does not count as a second hostname. For an app link such as
 `whatsapp://send?text=https://example.com/מסמך`, the phone checks only
 `example.com`. A URL inside a web page's query stays private.
 
+A dot alone can join two words or introduce a file extension. The phone
+allows ordinary text such as `החשבונית מוכנה.Partner` and `קבלה.docx`.
+For a bare non-ASCII name, the filter looks for a common website ending
+(such as `.com` or `.il`), an international ending, Punycode, a mixed
+label like `pay.сom` (Cyrillic с), or an extra label before a Latin ending.
+An uncommon ending alone can therefore be ambiguous. A scheme, `www.`,
+a numeric port or navigation makes the address explicit, so
+`https://מוכנה.Partner` and `מוכנה.Partner/x` are still held locally.
+
 If punctuation in a path, query or fragment could introduce a second link,
 the phone keeps that text private and treats the message as suspicious.
 For example, `https://www.gov.il/info,https://club.example/visit` sends
