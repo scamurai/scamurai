@@ -64,9 +64,10 @@ class _Repository extends FakeMessageRepository {
   }
 
   @override
-  Future<List<Message>> conversations() async => {
-    for (final m in all) m.address: m,
-  }.values.toList();
+  Future<List<Message>> conversations() async {
+    final latest = {for (final m in all) m.address: m};
+    return latest.values.toList();
+  }
 
   @override
   Future<List<Message>> messages(
@@ -133,12 +134,10 @@ void main() {
   }
 
   /// The labels inside [place], in order.
-  List<TrustLevel> labels(WidgetTester tester, Finder place) => [
-    for (final label in tester.widgetList<TrustLabel>(
-      find.descendant(of: place, matching: find.byType(TrustLabel)),
-    ))
-      label.level,
-  ];
+  List<TrustLevel> labels(WidgetTester tester, Finder place) {
+    final found = find.descendant(of: place, matching: find.byType(TrustLabel));
+    return [for (final w in tester.widgetList<TrustLabel>(found)) w.level];
+  }
 
   Finder row(String text) =>
       find.ancestor(of: find.text(text), matching: find.byType(TappableRow));
@@ -254,10 +253,8 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('hello'));
     await tester.pumpAndSettle();
-    final heard = tester
-        .getSemantics(received('hello'))
-        .getSemanticsData()
-        .label;
+    final node = tester.getSemantics(received('hello'));
+    final heard = node.getSemanticsData().label;
     expect(heard, contains(he.unknownSender));
     expect(heard, contains('hello'));
     handle.dispose();
