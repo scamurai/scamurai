@@ -81,6 +81,12 @@ void _expectReadable(Finder message) {
   }
 }
 
+/// "Known contact" beside the name, not the label above each message.
+final _headerLabel = find.descendant(
+  of: find.byType(GlassPanel),
+  matching: find.text(Strings.he.knownContact),
+);
+
 void main() {
   group('while searching inside a conversation', () {
     testWidgets('the name, "Known contact" and back stay (opened from the '
@@ -89,7 +95,7 @@ void main() {
       await _openConversation(tester, searchFor: 'word');
       expect(find.byType(SearchField), findsOneWidget);
       expect(find.text('מיכל').hitTestable(), findsOneWidget);
-      expect(find.text(Strings.he.knownContact).hitTestable(), findsOneWidget);
+      expect(_headerLabel.hitTestable(), findsOneWidget);
       expect(find.byType(BackButton).hitTestable(), findsOneWidget);
     });
 
@@ -101,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsOneWidget);
       expect(find.text('מיכל').hitTestable(), findsOneWidget);
-      expect(find.text(Strings.he.knownContact).hitTestable(), findsOneWidget);
+      expect(_headerLabel.hitTestable(), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(SearchField), findsNothing);
@@ -178,7 +184,7 @@ void main() {
         'covers the oldest message', (tester) async {
       _phone(tester, _normalPhone, textScale: scale);
       await _openConversation(tester);
-      final label = find.text(Strings.he.knownContact);
+      final label = _headerLabel;
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(of: label, matching: find.byType(RichText)),
       );

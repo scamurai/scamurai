@@ -67,7 +67,7 @@ void main() {
     expect(find.byType(ConversationScreen), findsOneWidget);
     expect(find.text('מיכל'), findsWidgets);
     expect(find.text('+972500000001'), findsNothing);
-    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    expect(find.text(Strings.he.knownContact), findsWidgets);
   });
 
   testWidgets('a chat with no messages yet asks the contacts for the name', (
