@@ -69,32 +69,42 @@ class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
 
   /// Asks for the PIN on top of everything that is open. What is under it
   /// stays as it was, so the user goes on where they stopped.
+  ///
+  /// Only the right PIN removes it. A screen under it that finishes its work
+  /// late, and then closes "the top screen", would remove it as well; it is
+  /// then put back at once.
   Future<void> _cover() async {
     final route = _route;
     if (!_open || _covered || route == null || !route.isActive) return;
     _covered = true;
     final navigator = Navigator.of(context);
-    await navigator.push(
-      PageRouteBuilder<void>(
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => PopScope(
-          canPop: false,
-          // Back without the PIN leaves the protected screens.
-          onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            navigator
-              ..popUntil((other) => other == route)
-              ..pop();
-          },
-          child: _PinScreen(
-            store: widget.store,
-            title: widget.title,
-            onOpen: navigator.pop,
+    var opened = false;
+    while (!opened && route.isActive && navigator.mounted) {
+      await navigator.push(
+        PageRouteBuilder<void>(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (context, _, _) => PopScope(
+            canPop: false,
+            // Back without the PIN leaves the protected screens.
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              navigator
+                ..popUntil((other) => other == route)
+                ..pop();
+            },
+            child: _PinScreen(
+              store: widget.store,
+              title: widget.title,
+              onOpen: () {
+                opened = true;
+                navigator.pop();
+              },
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
     _covered = false;
   }
 
@@ -128,7 +138,7 @@ class _PinScreen extends StatefulWidget {
 
 enum _Step { loading, choose, repeat, enter }
 
-class _PinScreenState extends State<_PinScreen> {
+class _PinScreenState extends State<_PinScreen> with WidgetsBindingObserver {
   final _text = TextEditingController();
   final _focus = FocusNode();
   _Step _step = _Step.loading;
@@ -136,14 +146,24 @@ class _PinScreenState extends State<_PinScreen> {
   String? _error;
   bool _busy = false;
 
+  /// Whether the app was in the background since the PIN was entered.
+  bool _left = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _left = true;
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -184,6 +204,7 @@ class _PinScreenState extends State<_PinScreen> {
   Future<void> _useStore(String pin, Strings strings) async {
     final step = _step;
     setState(() => _busy = true);
+    _left = false;
     var open = false;
     String? error;
     try {
@@ -205,12 +226,14 @@ class _PinScreenState extends State<_PinScreen> {
       error = strings.pinFailed;
     }
     if (!mounted) return;
-    if (open) {
+    if (open && !_left) {
       widget.onOpen();
       return;
     }
     _busy = false;
-    _show(step, error);
+    // The user left while the PIN was being checked: ask for it again, since
+    // someone else may be holding the phone now.
+    _show(open ? _Step.enter : step, error);
   }
 
   void _show(_Step step, String? error) {
