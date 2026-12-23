@@ -17,7 +17,11 @@ import java.io.File
  */
 class DumpHiddenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val records = HiddenStoreCipher.readAll(File(context.filesDir, SmsBackgroundEngine.HIDDEN_FILE))
+        val fallback = File(context.filesDir, SmsBackgroundEngine.FALLBACK_FOLDER).listFiles().orEmpty()
+            .filter { it.name.endsWith(SmsBackgroundEngine.FALLBACK_ENDING) }
+            .sortedBy { it.name }
+        val records = (listOf(File(context.filesDir, SmsBackgroundEngine.HIDDEN_FILE)) + fallback)
+            .flatMap { HiddenStoreCipher.readAll(it) }
         File(context.cacheDir, "blocked_sms_dump.jsonl").writeText(records.joinToString("") { it + "\n" })
     }
 }

@@ -146,6 +146,81 @@ void main() {
     });
   });
 
+  group('messages the native fallback hid', () {
+    late Directory folder;
+
+    /// What `SmsBackgroundEngine.hideFallback` does.
+    void hideNatively(String name, String line) {
+      folder.createSync();
+      File('${folder.path}/$name.tmp')
+        ..writeAsStringSync(line)
+        ..renameSync('${folder.path}/$name${HiddenStore.fallbackEnding}');
+    }
+
+    String record(String body) => jsonEncode(sms(body).toJson());
+
+    setUp(() {
+      folder = Directory('${dir.path}/${HiddenStore.fallbackFolder}');
+    });
+
+    test('are read, removed and sealed like the others', () async {
+      await store.add(sms('from Dart'));
+      hideNatively('1', _seal(record('sealed')));
+      hideNatively('2', record('plain'));
+      expect((await store.all()).map((b) => b.body), [
+        'from Dart',
+        'sealed',
+        'plain',
+      ]);
+      expect(folder.listSync(), isEmpty);
+      expect(await store.remove(sms('sealed')), isTrue);
+
+      hideNatively('3', record('late plain'));
+      await store.sealPlainLines();
+      expect(await file.readAsString(), isNot(contains('plain')));
+      expect((await store.all()).map((b) => b.body), [
+        'from Dart',
+        'plain',
+        'late plain',
+      ]);
+    });
+
+    test('one that arrives while another is removed is not lost', () async {
+      await store.add(sms('A'));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_channel, (call) async {
+            final lines = [
+              for (final line in call.arguments as List) _open(line as String),
+            ];
+            // After the file was read and before it is rewritten.
+            if (!folder.existsSync()) hideNatively('1', record('B'));
+            return lines;
+          });
+      expect(await store.remove(sms('A')), isTrue);
+      expect((await store.all()).map((b) => b.body), ['B']);
+    });
+
+    test('are not doubled when the app stopped while taking one in, and a '
+        'half-written one is left alone', () async {
+      final line = _seal(record('once'));
+      await file.writeAsString('$line\n');
+      hideNatively('1', line);
+      File('${folder.path}/2.tmp').writeAsStringSync('S:half');
+      expect((await store.all()).map((b) => b.body), ['once']);
+      expect(folder.listSync(), hasLength(1));
+    });
+  });
+
+  test('a message hidden while another is removed is not lost', () async {
+    await store.add(sms('released'));
+    await Future.wait([
+      store.remove(sms('released')),
+      store.add(sms('arrived meanwhile')),
+      store.purgeExpired(now: DateTime(2000)),
+    ]);
+    expect((await store.all()).map((b) => b.body), ['arrived meanwhile']);
+  });
+
   test('a failing cipher does not write the message plain', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
