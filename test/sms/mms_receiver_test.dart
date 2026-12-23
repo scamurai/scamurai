@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -69,6 +70,15 @@ void main() {
     return name;
   }
 
+  Future<void> release(BlockedSms sms) => releaseHiddenSms(
+    sms,
+    hiddenStore: hidden,
+    repository: phone,
+    released: ReleasedMessages(File('${dir.path}/released')),
+    readMessages: phone.messages,
+    isMmsSaved: phone.isSaved,
+  );
+
   List<String> files() =>
       [for (final file in folder.listSync()) file.uri.pathSegments.last]
         ..sort();
@@ -121,13 +131,7 @@ void main() {
     expect(blocked.hasFiles, isTrue);
     expect(files(), isEmpty);
 
-    await releaseHiddenSms(
-      blocked,
-      hiddenStore: hidden,
-      repository: phone,
-      released: ReleasedMessages(File('${dir.path}/released')),
-      readMessages: phone.messages,
-    );
+    await release(blocked);
     expect(phone.saved.single.mms!.content.parts.last.data, onePixel);
     expect(phone.saved.single.timestamp, blocked.timestamp);
     expect(await hidden.all(), isEmpty);
@@ -192,13 +196,7 @@ void main() {
     await mms.process();
     phone.finishDownloads();
     await mms.process();
-    await releaseHiddenSms(
-      (await hidden.all()).single,
-      hiddenStore: hidden,
-      repository: phone,
-      released: ReleasedMessages(File('${dir.path}/released')),
-      readMessages: phone.messages,
-    );
+    await release((await hidden.all()).single);
     // The app stopped before it deleted the files.
     final name = await arrive(at: now.add(const Duration(minutes: 1)));
     await File('${folder.path}/$name.pdu').writeAsBytes(message);
@@ -207,6 +205,223 @@ void main() {
     expect(phone.saved, hasLength(1));
     expect(notified, isEmpty);
     expect(files(), isEmpty);
+  });
+
+  group('what the filter checks', () {
+    late SmsFilter rules;
+
+    setUp(() async {
+      rules = RulesSmsFilter.fromJson(
+        await File('lib/filter/data/rules.json').readAsString(),
+        await File('lib/filter/data/blocked_domains.json').readAsString(),
+      );
+    });
+
+    /// Receives a picture with [part] and says whether it was hidden.
+    Future<bool> isHidden(TestPart part) async {
+      phone.server['http://mmsc.example/m1'] = mmsMessage([
+        part,
+        filePart('image/png', onePixel),
+      ]);
+      await arrive();
+      final mms = receiver(filter: rules);
+      await mms.process();
+      phone.finishDownloads();
+      expect(await mms.process(), 0);
+      expect(phone.saved.length + (await hidden.all()).length, 1);
+      expect(notified, hasLength(phone.saved.length));
+      return phone.saved.isEmpty;
+    }
+
+    const scam = 'https://il-post-delivery.example/';
+    const page = '<!DOCTYPE html PUBLIC "x" "http://www.w3.org/xhtml1.dtd">';
+    final cases = <String, (TestPart, bool)>{
+      'a web page with a scam link': (
+        filePart('text/html', utf8.encode('$page<a href="$scam">שלום</a>')),
+        true,
+      ),
+      'a scam link in HTML codes': (
+        filePart(
+          'text/html',
+          utf8.encode('il-<b>post</b>-delivery&#46;example'),
+        ),
+        true,
+      ),
+      'a web page without links': (
+        filePart('text/html', utf8.encode('$page<p>שלום</p>')),
+        false,
+      ),
+      'quoted-printable': (
+        encodedPart(
+          'text/plain',
+          'quoted-printable',
+          'https://il-post-deliv=\r\nery=2Eexample/',
+        ),
+        true,
+      ),
+      'a contact card with a scam link': (
+        filePart('text/x-vcard', utf8.encode('URL:$scam')),
+        true,
+      ),
+      'an unknown encoding': (encodedPart('text/plain', 'x-odd', 'abc'), true),
+      'an unknown character set': (
+        (
+          // text/plain; charset=UTF-7
+          headers: [3, 0x83, 0x81, 0x80 | 103],
+          data: utf8.encode('il-post-delivery+AC4-example'),
+        ),
+        true,
+      ),
+      'a harmless long text': (textPart('שלום ' * 1500), false),
+      'a scam link at the end of one long word': (
+        textPart('${'a' * 15000}/$scam'),
+        true,
+      ),
+      'a text too long to check': (textPart('${'a ' * 16000}$scam'), true),
+    };
+    cases.forEach((name, expected) {
+      test(name, () async => expect(await isHidden(expected.$1), expected.$2));
+    });
+
+    test('the longest text does not hold up the engine', () async {
+      for (final word in ['a', 'a.', 'א', '1.', 'www.']) {
+        final time = Stopwatch()..start();
+        await isHidden(textPart((word * 20000).substring(0, 19900)));
+        expect(time.elapsed, lessThan(const Duration(seconds: 5)));
+        phone.saved.clear();
+        notified.clear();
+        for (final sms in await hidden.all()) {
+          await hidden.remove(sms);
+        }
+      }
+    });
+  });
+
+  test('a hidden message whose picture cannot be written is not shown, '
+      'keeps its time and is dropped after 30 days', () async {
+    mode = ProtectionMode.strict;
+    phone.server['http://mmsc.example/m1'] = mmsMessage([
+      filePart('image/png', onePixel),
+    ]);
+    final received = now;
+    final name = await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    // A file where the folder should be.
+    final blocker = File('${dir.path}/hidden_mms');
+    await blocker.writeAsString('');
+    expect(await mms.process(), 1);
+    expect(await hidden.all(), isEmpty);
+    expect(phone.answers, isEmpty);
+
+    await blocker.delete();
+    now = received.add(const Duration(days: 2));
+    expect(await mms.process(), 0);
+    final kept = (await hidden.all()).single;
+    expect(
+      kept.timestamp.millisecondsSinceEpoch,
+      received.millisecondsSinceEpoch ~/ 1000 * 1000,
+    );
+    expect(await hidden.readMms(kept.mms!), isNotNull);
+
+    // Without its picture it is not released as an empty message.
+    await File('${dir.path}/hidden_mms/${kept.mms}').delete();
+    await expectLater(release(kept), throwsStateError);
+    expect(phone.saved, isEmpty);
+    expect(await hidden.all(), hasLength(1));
+
+    await hidden.remove(kept);
+    await arrive(at: received);
+    await File('${folder.path}/$name.pdu').writeAsBytes(onePixel);
+    now = received.add(const Duration(days: 31));
+    expect(await mms.process(), 0);
+    expect(files(), isEmpty);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  for (final secondFirst in [false, true]) {
+    test('two pictures of the same second are both released, '
+        '${secondFirst ? 'the second' : 'the first'} first', () async {
+      mode = ProtectionMode.strict;
+      final time = DateTime.fromMillisecondsSinceEpoch(
+        now.millisecondsSinceEpoch ~/ 1000 * 1000,
+      );
+      for (final (i, bytes) in [
+        onePixel,
+        [...onePixel, 0],
+      ].indexed) {
+        final url = 'http://mmsc.example/$i';
+        phone.server[url] = mmsMessage([filePart('image/png', bytes)]);
+        await arrive(
+          at: time.add(Duration(milliseconds: i)),
+          notification: mmsNotification(url: url),
+        );
+      }
+      final mms = receiver();
+      await mms.process();
+      phone.finishDownloads();
+      expect(await mms.process(), 0);
+      final records = await hidden.all();
+      expect(records, hasLength(2));
+      expect(records.first.timestamp, records.last.timestamp);
+
+      final order = secondFirst ? records.reversed.toList() : records;
+      await release(order.first);
+      expect((await hidden.all()).single.mms, order.last.mms);
+      expect(phone.saved.single.mms!.id, order.first.mms);
+      await release(order.last);
+      expect(await hidden.all(), isEmpty);
+      expect(
+        {for (final m in phone.saved) m.mms!.content.parts.single.data.length},
+        {onePixel.length, onePixel.length + 1},
+      );
+      // Again, as after an interrupted release: no second copy.
+      await release(order.last);
+      expect(phone.saved, hasLength(2));
+    });
+  }
+
+  for (final appends in [true, false]) {
+    test('an address without its end, when the operator '
+        '${appends ? 'leaves out' : 'includes'} the transaction id', () async {
+      phone.appends = appends;
+      const url = 'http://mmsc.example/get?tid=';
+      await arrive(
+        notification: mmsNotification(url: url, transactionId: 'A'),
+      );
+      await arrive(
+        at: now.add(const Duration(seconds: 1)),
+        notification: mmsNotification(url: url, transactionId: 'B'),
+      );
+      await receiver().process();
+      expect([
+        for (final download in phone.downloads) download.split(' ')[1],
+      ], appends ? ['${url}A', '${url}B'] : [url]);
+    });
+  }
+
+  test('a message cut off after its text is downloaded again', () async {
+    final whole = mmsMessage([
+      textPart('שלום'),
+      filePart('image/png', onePixel),
+    ]);
+    // Two lengths, "image/png" and its zero, and the picture.
+    final cut = whole.length - onePixel.length - 10 - 2;
+    phone.server['http://mmsc.example/m1'] = whole.sublist(0, cut);
+    await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    expect(await mms.process(), 1);
+    expect(phone.saved, isEmpty);
+    expect(phone.answers, isEmpty);
+
+    phone.server['http://mmsc.example/m1'] = whole;
+    await mms.process();
+    phone.finishDownloads();
+    expect(await mms.process(), 0);
+    expect(phone.saved.single.mms!.content.parts, hasLength(2));
   });
 
   test('an unreadable download is fetched again', () async {
@@ -247,10 +462,8 @@ void main() {
       mms: id,
       hasFiles: true,
     );
-    await hidden.add(record('old', 1));
-    await hidden.add(record('new', 20));
-    await hidden.addMms('old', onePixel);
-    await hidden.addMms('new', onePixel);
+    await hidden.add(record('old', 1), pdu: onePixel);
+    await hidden.add(record('new', 20), pdu: onePixel);
     expect(await hidden.purgeExpired(now: DateTime(2027, 1, 5)), 1);
     expect(await hidden.readMms('old'), isNull);
     expect(await hidden.readMms('new'), onePixel);
@@ -277,6 +490,10 @@ class _Phone extends FakeMessageRepository implements MmsPhone {
   final saved = <Message>[];
   final _running = <String, String>{};
   bool refuses = false;
+  bool appends = false;
+
+  @override
+  Future<bool> appendsTransactionId(int subscription) async => appends;
 
   @override
   Future<void> saveIncoming(Message message) async {

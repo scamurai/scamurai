@@ -17,6 +17,7 @@ import 'mms_pdu.dart';
 ///
 /// [readMessages] reads the saved messages of a sender and must throw when it
 /// cannot. The message then stays hidden, because it may already be saved.
+/// [isMmsSaved] does the same for a picture message, by [BlockedSms.mms].
 Future<void> releaseHiddenSms(
   BlockedSms sms, {
   required HiddenStore hiddenStore,
@@ -24,8 +25,29 @@ Future<void> releaseHiddenSms(
   required ReleasedMessages released,
   required Future<List<Message>> Function(String address, {DateTime? before})
   readMessages,
+  required Future<bool> Function(String id) isMmsSaved,
 }) async {
   await released.add(sms);
+  final mmsId = sms.mms;
+  if (mmsId != null) {
+    // By its id: two pictures without text can have the same sender and time.
+    if (!await isMmsSaved(mmsId)) {
+      final pdu = await hiddenStore.readMms(mmsId);
+      if (pdu == null) throw StateError('The picture message is not readable');
+      await repository.saveIncoming(
+        Message(
+          id: 'released-$mmsId',
+          address: sms.sender,
+          body: sms.body,
+          timestamp: sms.timestamp,
+          isIncoming: true,
+          mms: IncomingMms(id: mmsId, content: readMms(pdu), pdu: pdu),
+        ),
+      );
+    }
+    await hiddenStore.remove(sms);
+    return;
+  }
   final sameTime = await readMessages(
     sms.sender,
     before: sms.timestamp.add(const Duration(milliseconds: 1)),
@@ -37,8 +59,6 @@ Future<void> releaseHiddenSms(
         message.body == sms.body,
   );
   if (!alreadySaved) {
-    final id = sms.mms;
-    final pdu = id == null ? null : await hiddenStore.readMms(id);
     await repository.saveIncoming(
       Message(
         id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
@@ -46,8 +66,6 @@ Future<void> releaseHiddenSms(
         body: sms.body,
         timestamp: sms.timestamp,
         isIncoming: true,
-        // Without its file, at least the text comes back.
-        mms: pdu == null ? null : IncomingMms(id: id!, content: readMms(pdu)),
       ),
     );
   }

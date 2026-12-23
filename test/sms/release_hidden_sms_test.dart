@@ -30,6 +30,7 @@ void main() {
     repository: phone,
     released: released,
     readMessages: phone.messages,
+    isMmsSaved: (_) async => false,
   );
 
   setUp(() async {
@@ -108,6 +109,7 @@ void main() {
       repository: android,
       released: released,
       readMessages: android.readMessages,
+      isMmsSaved: (_) async => false,
     );
 
     // An empty inbox is no failure, so this saves the message. Then the app

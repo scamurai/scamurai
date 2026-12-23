@@ -24,6 +24,10 @@ abstract interface class MmsPhone {
     Uint8List pdu,
   );
 
+  /// Whether the operator of [subscription] leaves the transaction id out of
+  /// the addresses in its notifications.
+  Future<bool> appendsTransactionId(int subscription);
+
   /// Whether the message with this [IncomingMms.id] is in the phone's store.
   Future<bool> isSaved(String id);
 }
@@ -124,13 +128,21 @@ class MmsReceiver {
       await _finish(name);
       return false;
     }
-    // Such as a report that a sent message arrived, or the same notification
-    // twice.
-    if (notification == null || !seen.add(notification.contentLocation)) {
+    // Such as a report that a sent message arrived.
+    if (notification == null) {
       await _finish(name);
       return false;
     }
-    final url = notification.contentLocation;
+    var url = notification.contentLocation;
+    // Some operators send the address without its last part.
+    if (url.endsWith('=') && await phone.appendsTransactionId(subscription)) {
+      url += notification.transactionId;
+    }
+    // The same notification twice.
+    if (!seen.add(url)) {
+      await _finish(name);
+      return false;
+    }
     final id = sha256.convert(utf8.encode(url)).toString();
 
     final pdu = _file(name, 'pdu');
@@ -138,6 +150,13 @@ class MmsReceiver {
     // not judged or notified again.
     final isSaved = await phone.isSaved(id);
     if (!isSaved && await pdu.exists()) {
+      // It could never be stored or hidden. It is not encrypted here, so it
+      // stays no longer than a hidden message.
+      if (now().difference(received) > HiddenStore.retention) {
+        _log('a downloaded MMS was dropped after 30 days');
+        await _finish(name);
+        return false;
+      }
       final bytes = await pdu.readAsBytes();
       final MmsContent content;
       try {
@@ -148,9 +167,9 @@ class MmsReceiver {
         return !_isExpired(notification, received);
       }
       await _decide(
-        IncomingMms(id: id, content: content),
+        IncomingMms(id: id, content: content, pdu: bytes),
         sender: content.sender ?? notification.sender ?? hiddenSender,
-        pdu: bytes,
+        received: received,
       );
     } else if (!isSaved && !await _isHidden(id)) {
       if (_isExpired(notification, received)) {
@@ -181,29 +200,25 @@ class MmsReceiver {
     return false;
   }
 
-  /// Lets [handler] store or hide [mms]. If the app stopped half-way before,
-  /// the message is not hidden twice; the phone's store refuses a second copy
-  /// by itself.
+  /// Lets [handler] store or hide [mms], unless that was done before the app
+  /// stopped.
   Future<void> _decide(
     IncomingMms mms, {
     required String sender,
-    required Uint8List pdu,
+    required DateTime received,
   }) async {
-    if (!await _isHidden(mms.id)) {
-      // The phone's MMS store keeps whole seconds, and a released message has
-      // to get exactly the time it was hidden with.
-      final seconds = now().millisecondsSinceEpoch ~/ 1000;
-      final verdict = await handler.handle(
-        sender: sender,
-        body: mms.content.text,
-        timestamp: DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
-        mms: mms,
-      );
-      _log('MMS decided: verdict=${verdict.name}');
-    }
-    if (await _isHidden(mms.id)) {
-      await hiddenStore.addMms(mms.id, pdu);
-    } else if (!await phone.isSaved(mms.id)) {
+    if (await _isHidden(mms.id)) return;
+    // The phone's MMS store keeps whole seconds, and a released message has to
+    // get exactly the time it was hidden with.
+    final seconds = received.millisecondsSinceEpoch ~/ 1000;
+    final verdict = await handler.handle(
+      sender: sender,
+      body: mms.content.text,
+      timestamp: DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      mms: mms,
+    );
+    _log('MMS decided: verdict=${verdict.name}');
+    if (!await _isHidden(mms.id) && !await phone.isSaved(mms.id)) {
       throw StateError('it is neither stored nor hidden');
     }
   }

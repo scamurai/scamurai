@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 /// The notification that an MMS waits on the operator's server.
@@ -39,7 +40,12 @@ class MmsNotification {
 /// A downloaded MMS.
 class MmsContent {
   /// Creates the content.
-  const MmsContent({this.sender, this.subject = '', this.parts = const []});
+  const MmsContent({
+    this.sender,
+    this.subject = '',
+    this.parts = const [],
+    this.isReadable = true,
+  });
 
   /// Who sent it, or null when the message does not say.
   final String? sender;
@@ -50,14 +56,46 @@ class MmsContent {
   /// Texts, pictures and other files, in order.
   final List<MmsPart> parts;
 
+  /// False when a text has an encoding or character set this app does not
+  /// know, so that nobody can say what is in it.
+  final bool isReadable;
+
   /// Everything there is to read: the subject and the texts, one under the
-  /// other. The filter checks this and the conversation shows it.
+  /// other. The conversation shows this; the filter checks [checkedText].
   /// `MmsStore.kt` builds the same text from the phone's message store.
   String get text => [
     subject,
     for (final part in parts)
       if (part.isText) part.text,
   ].where((text) => text.isNotEmpty).join('\n');
+
+  /// What the filter checks: [text], and the text and links of parts that are
+  /// not shown, such as HTML. Null when it cannot be checked, because it is
+  /// not [isReadable] or longer than [maxCheckedLength]; it could hide a scam.
+  String? get checkedText {
+    if (!isReadable) return null;
+    final hidden = [
+      for (final part in parts)
+        if (!part.isText && part.type.startsWith('text/') || part.isHtml)
+          part.text,
+    ];
+    final length = [text, ...hidden].fold(0, (sum, t) => sum + t.length);
+    if (length > maxCheckedLength) return null;
+    return _splitLongWords(
+      [
+        text,
+        for (final part in parts)
+          if (part.isHtml)
+            _htmlText(part.text)
+          else if (!part.isText && part.type.startsWith('text/'))
+            part.text,
+      ].where((text) => text.isNotEmpty).join('\n'),
+    );
+  }
+
+  /// Longest text that is checked, in characters: ten full pages. The filter
+  /// runs in the engine that receives every SMS, so it must not take long.
+  static const maxCheckedLength = 20000;
 
   /// Whether there is anything besides text, such as a picture.
   bool get hasFiles => parts.any((part) => !part.isText && !part.isLayout);
@@ -95,6 +133,12 @@ class MmsPart {
 
   /// Whether this is text to read.
   bool get isText => type == 'text/plain';
+
+  /// Whether this is a web page.
+  bool get isHtml =>
+      type == 'text/html' ||
+      type == 'application/xhtml+xml' ||
+      type == 'application/vnd.wap.xhtml+xml';
 
   /// Whether this only says how a slide show places the other parts.
   bool get isLayout => type == 'application/smil';
@@ -138,11 +182,13 @@ MmsContent readMms(Uint8List pdu) => _guard(() {
   final type = headers.contentType;
   if (type == null) throw const FormatException('MMS without content');
   final parts = <MmsPart>[];
-  _readBody(type, const {}, reader.rest(), parts, depth: 0);
+  final subject = headers.values[_subject];
+  final areReadable = _readBody(type, const {}, reader.rest(), parts, depth: 0);
   return MmsContent(
     sender: headers.sender,
-    subject: headers.values[_subject]?.encodedText ?? '',
+    subject: subject?.encodedText ?? '',
     parts: parts,
+    isReadable: areReadable && _isReadableCharset(subject?.charset),
   );
 });
 
@@ -252,9 +298,7 @@ class _ContentType {
       final parameter = reader.value();
       switch (key.number ?? key.plainText?.toLowerCase()) {
         case 0x01 || 'charset':
-          charset =
-              parameter.number ??
-              _charsetNumbers[parameter.plainText?.toLowerCase()];
+          charset = parameter.number ?? _charsetNumber(parameter.plainText);
         case 0x05 || 0x17 || 'name':
           name = parameter.plainText;
       }
@@ -274,7 +318,8 @@ class _ContentType {
 }
 
 /// Adds the parts of [body] to [parts]; a multipart inside is taken apart.
-void _readBody(
+/// Returns false when one of them is a text that cannot be read.
+bool _readBody(
   _ContentType type,
   Map<Object, String> headers,
   Uint8List body,
@@ -285,23 +330,29 @@ void _readBody(
       type.type.startsWith('multipart/') ||
       type.type.startsWith('application/vnd.wap.multipart.');
   if (!isMultipart) {
-    final encoding = headers['content-transfer-encoding']?.toLowerCase();
-    parts.add(
-      MmsPart(
-        type: type.type,
-        data: encoding == 'base64' ? _fromBase64(body) : body,
-        charset: type.charset,
-        name: type.name,
-        contentId: headers[_partContentId],
-        contentLocation: headers[_partContentLocation],
-      ),
+    final encoding = headers['content-transfer-encoding']?.trim().toLowerCase();
+    final part = MmsPart(
+      type: type.type,
+      data: switch (encoding) {
+        'base64' => _fromBase64(body),
+        'quoted-printable' => _fromQuotedPrintable(body),
+        _ => body,
+      },
+      charset: type.charset,
+      name: type.name,
+      contentId: headers[_partContentId],
+      contentLocation: headers[_partContentLocation],
     );
-    return;
+    parts.add(part);
+    return !(part.type.startsWith('text/') || part.isHtml) ||
+        _knownEncodings.contains(encoding) && _isReadableCharset(type.charset);
   }
   if (depth > 4) throw const FormatException('MMS nested too deep');
   final reader = _Reader(body);
   final count = reader.uintvar();
-  for (var i = 0; i < count && !reader.atEnd; i++) {
+  var areReadable = true;
+  // All of them must be there: a message that was cut off is downloaded again.
+  for (var i = 0; i < count; i++) {
     final headersLength = reader.uintvar();
     final dataLength = reader.uintvar();
     final partReader = _Reader(reader.take(headersLength));
@@ -315,16 +366,110 @@ void _readBody(
       final name = key.number ?? key.plainText?.toLowerCase();
       if (name != null && text != null) partHeaders[name] = text;
     }
-    _readBody(partType, partHeaders, data, parts, depth: depth + 1);
+    if (!_readBody(partType, partHeaders, data, parts, depth: depth + 1)) {
+      areReadable = false;
+    }
   }
+  return areReadable;
 }
 
 const _partContentId = 0x40;
 const _partContentLocation = 0x0E;
 
 Uint8List _fromBase64(Uint8List data) => base64.decode(
-  latin1.decode(data).replaceAll(RegExp(r'[^A-Za-z0-9+/=]'), ''),
+  base64.normalize(
+    latin1.decode(data).replaceAll(RegExp('[^A-Za-z0-9+/=]'), ''),
+  ),
 );
+
+/// `=2E` is a dot, and `=` at the end of a line joins it to the next.
+Uint8List _fromQuotedPrintable(Uint8List data) => latin1.encode(
+  latin1
+      .decode(data)
+      .replaceAll(RegExp(r'=[ \t]*\r?\n'), '')
+      .replaceAllMapped(
+        RegExp('=([0-9A-Fa-f]{2})'),
+        (match) => String.fromCharCode(int.parse(match[1]!, radix: 16)),
+      ),
+);
+
+const _knownEncodings = {
+  null,
+  '7bit',
+  '8bit',
+  'binary',
+  'base64',
+  'quoted-printable',
+};
+
+/// The words of a web page and the addresses its links go to.
+String _htmlText(String html) {
+  final page = html.replaceAll(_htmlNames, ' ').replaceAllMapped(
+    _htmlCharacter,
+    (match) {
+      final code = match[1] != null
+          ? int.tryParse(match[1]!, radix: 16)
+          : int.tryParse(match[2] ?? '');
+      if (code != null) {
+        return code > 0 && code <= 0x10FFFF ? String.fromCharCode(code) : ' ';
+      }
+      return _htmlCharacters[match[3]?.toLowerCase()] ?? match[0]!;
+    },
+  );
+  return [
+    page.replaceAll(_htmlTag, ''),
+    for (final match in _htmlLink.allMatches(page))
+      (match[1] ?? match[2] ?? match[3]!).replaceFirst(
+        RegExp(r'^\s*//'),
+        'https://',
+      ),
+  ].join('\n');
+}
+
+final _htmlTag = RegExp('<[^<>]*>');
+
+/// Addresses that only name the kind of page; they are not links.
+final _htmlNames = RegExp(
+  r'''<!doctype[^<>]*>|xmlns(?::\w+)?\s*=\s*(?:"[^"]*"|'[^']*')''',
+  caseSensitive: false,
+);
+final _htmlLink = RegExp(
+  r'''\b(?:href|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))''',
+  caseSensitive: false,
+);
+final _htmlCharacter = RegExp(
+  '&(?:#x([0-9a-f]{1,6})|#([0-9]{1,7})|([a-z]{2,6}));?',
+  caseSensitive: false,
+);
+const _htmlCharacters = {
+  'amp': '&',
+  'lt': '<',
+  'gt': '>',
+  'quot': '"',
+  'apos': "'",
+  'nbsp': ' ',
+  'period': '.',
+  'colon': ':',
+  'sol': '/',
+  'shy': '',
+};
+
+/// Cuts every word above [_longWord] characters into pieces. The time the
+/// filter needs grows with the square of the longest word. The pieces overlap
+/// by more than the longest website name, so a name is always whole in one.
+String _splitLongWords(String text) =>
+    text.replaceAllMapped(_longWords, (match) {
+      final word = match[0]!;
+      return [
+        for (var at = 0; at == 0 || at + _overlap < word.length; at += _step)
+          word.substring(at, min(at + _longWord, word.length)),
+      ].join(' ');
+    });
+
+const _longWord = 1000;
+const _overlap = 300;
+const _step = _longWord - _overlap;
+final _longWords = RegExp('\\S{${_longWord + 1},}');
 
 /// One encoded value. The first byte says which of three forms it has.
 class _Value {
@@ -349,6 +494,10 @@ class _Value {
 
   /// The value as text without a character set, or null for a number.
   String? get plainText => string == null ? null : _decodeText(string!, null);
+
+  /// The character set the text of [encodedText] names, or null.
+  int? get charset =>
+      block == null || block!.isEmpty ? null : _Reader(block!).value().number;
 
   /// The value as text, which may name its character set first.
   String get encodedText {
@@ -444,6 +593,29 @@ String _decodeUtf16(Uint8List bytes, {required bool littleEndian}) {
       little ? bytes[i] | (bytes[i + 1] << 8) : (bytes[i] << 8) | bytes[i + 1],
   ]);
 }
+
+/// The number of the character set called [name]; [_unknownCharset] when this
+/// app cannot read it.
+int? _charsetNumber(String? name) {
+  if (name == null) return null;
+  final known = name.trim().toLowerCase();
+  return _charsetNumbers[known] ??
+      (_likeAscii.hasMatch(known) ? null : _unknownCharset);
+}
+
+const _unknownCharset = -1;
+final _likeAscii = RegExp(r'^(?:iso-8859-\d+(?:-[ei])?|windows-125\d)$');
+
+/// Whether the links in a text of this character set can be found. Sets that
+/// write English letters like ASCII are fine, also when this app gets their
+/// other letters wrong.
+bool _isReadableCharset(int? charset) => switch (charset) {
+  null || 0 || 106 => true,
+  1000 || 1013 || 1014 || 1015 => true,
+  >= 3 && <= 13 || >= 81 && <= 85 || >= 109 && <= 112 => true,
+  >= 2250 && <= 2259 => true,
+  _ => false,
+};
 
 const _charsetNumbers = {
   'utf-8': 106,

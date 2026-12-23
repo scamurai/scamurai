@@ -80,6 +80,7 @@ Future<void> runSmsBackground() async {
       repository: repository,
       released: released,
       readMessages: repository.readMessages,
+      isMmsSaved: repository.hasMms,
     ),
   );
   final personalWhitelist = PersonalWhitelistStore(
@@ -170,6 +171,10 @@ class _AndroidMmsPhone implements MmsPhone {
     'subscription': subscription,
     'pdu': pdu,
   });
+
+  @override
+  Future<bool> appendsTransactionId(int subscription) async => (await _channel
+      .invokeMethod<bool>('mmsAppendsTransactionId', subscription))!;
 
   @override
   Future<bool> isSaved(String id) => _repository.hasMms(id);

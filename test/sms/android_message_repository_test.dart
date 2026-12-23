@@ -72,6 +72,7 @@ void main() {
         isIncoming: true,
         mms: IncomingMms(
           id: 'abc',
+          pdu: Uint8List(0),
           content: MmsContent(
             subject: 'נושא',
             parts: [

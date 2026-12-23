@@ -63,13 +63,20 @@ class Message {
 /// A received MMS on its way to the phone's message store or hidden store.
 class IncomingMms {
   /// Creates it.
-  const IncomingMms({required this.id, required this.content});
+  const IncomingMms({
+    required this.id,
+    required this.content,
+    required this.pdu,
+  });
 
   /// The same for every copy of the message that the operator sends.
   final String id;
 
   /// Its text and pictures.
   final MmsContent content;
+
+  /// The message as it was downloaded, for the hidden store.
+  final Uint8List pdu;
 }
 
 /// How many messages one page of a conversation holds.

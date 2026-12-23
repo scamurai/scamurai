@@ -226,6 +226,9 @@ object SmsBackgroundEngine {
                     )
                     null
                 }
+                "mmsAppendsTransactionId" -> offMain(result) {
+                    MmsTransport.appendsTransactionId(app, call.arguments as Int)
+                }
                 "acknowledgeMms" -> offMain(result) {
                     MmsTransport.acknowledge(
                         app,

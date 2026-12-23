@@ -27,12 +27,13 @@ List<int> _from(String? sender) => [
 Uint8List mmsNotification({
   String url = 'http://mmsc.example/m1',
   String? sender = '+972500000001/TYPE=PLMN',
+  String transactionId = 'T1',
   Duration expiresAfter = const Duration(days: 3),
 }) {
   final seconds = expiresAfter.inSeconds;
   return Uint8List.fromList([
     0x8C, 0x82, // m-notification-ind
-    0x98, ..._text('T1'),
+    0x98, ..._text(transactionId),
     0x8D, 0x92,
     ..._from(sender),
     0x8A, 0x80, // class: personal
@@ -62,6 +63,16 @@ TestPart textPart(String text) => (
 /// A file with the content type [type].
 TestPart filePart(String type, List<int> data) =>
     (headers: _text(type), data: data);
+
+/// A part of [type] whose bytes are written as [encoding].
+TestPart encodedPart(String type, String encoding, String data) => (
+  headers: [
+    ..._text(type),
+    ..._text('Content-Transfer-Encoding'),
+    ..._text(encoding),
+  ],
+  data: utf8.encode(data),
+);
 
 /// A downloaded message with [parts].
 Uint8List mmsMessage(

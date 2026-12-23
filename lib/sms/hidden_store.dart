@@ -99,13 +99,18 @@ class HiddenStore {
 
   /// Appends [sms], encrypted when there is a [cipher]. Throws if it cannot
   /// be encrypted; the native side then keeps the message (fail closed).
-  Future<void> add(BlockedSms sms) => _inTurn(
-    () async => file.writeAsString(
+  ///
+  /// [pdu] is the whole picture message when [sms] is one. It is written
+  /// first, so there is never a record without its pictures.
+  Future<void> add(BlockedSms sms, {Uint8List? pdu}) => _inTurn(() async {
+    final id = sms.mms;
+    if (id != null && pdu != null) await _writeMms(id, pdu);
+    await file.writeAsString(
       '${await _seal(jsonEncode(sms.toJson()))}\n',
       mode: FileMode.append,
       flush: true,
-    ),
-  );
+    );
+  });
 
   /// Every blocked message, oldest first. A line that cannot be decrypted
   /// (damaged, or the key is gone after a restore to another phone) is
@@ -119,6 +124,7 @@ class HiddenStore {
   ];
 
   /// Removes the first record equal to [sms] and says whether there was one.
+  /// A picture message is found by its id: two without text can be equal.
   /// Used when a message the native timeout hid turns out to be safe, and
   /// when the user releases one.
   Future<bool> remove(BlockedSms sms) => _inTurn(() => _remove(sms));
@@ -130,6 +136,7 @@ class HiddenStore {
       final found = BlockedSms.fromJson(
         jsonDecode(entry.$2!) as Map<String, Object?>,
       );
+      if (found.mms != null || sms.mms != null) return found.mms == sms.mms;
       return found.sender == sms.sender &&
           found.body == sms.body &&
           found.timestamp == sms.timestamp &&
@@ -203,18 +210,16 @@ class HiddenStore {
 
   File _mmsFile(String id) => File('${_mmsFolder.path}/$id');
 
-  /// Keeps [pdu], the picture message that the record with [BlockedSms.mms]
-  /// [id] is about, so that releasing it brings back its pictures.
-  Future<void> addMms(String id, Uint8List pdu) => _inTurn(() async {
+  Future<void> _writeMms(String id, Uint8List pdu) async {
     final target = _mmsFile(id);
     final sealed = await _seal(base64.encode(pdu));
     await target.parent.create(recursive: true);
     final copy = File('${target.path}.tmp');
     await copy.writeAsString(sealed, flush: true);
     await copy.rename(target.path);
-  });
+  }
 
-  /// The picture message kept by [addMms], or null when it is gone or cannot
+  /// The picture message kept by [add], or null when it is gone or cannot
   /// be decrypted.
   Future<Uint8List?> readMms(String id) async {
     final source = _mmsFile(id);

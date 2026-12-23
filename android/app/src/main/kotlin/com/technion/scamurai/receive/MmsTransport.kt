@@ -51,6 +51,11 @@ object MmsTransport {
         )
     }
 
+    /** Whether an address that ends with `=` still needs the transaction id. */
+    fun appendsTransactionId(context: Context, subscription: Int): Boolean =
+        smsManager(context, subscription).carrierConfigValues
+            .getBoolean(SmsManager.MMS_CONFIG_APPEND_TRANSACTION_ID)
+
     private fun smsManager(context: Context, subscription: Int): SmsManager {
         val id = if (SubscriptionManager.isValidSubscriptionId(subscription)) {
             subscription

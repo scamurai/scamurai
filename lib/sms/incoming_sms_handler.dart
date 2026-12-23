@@ -85,7 +85,8 @@ class IncomingSmsHandler {
   /// then stays hidden as it is. A safe message is still delivered, late,
   /// and its `timeout` record is taken out of the hidden store.
   ///
-  /// For a picture message, [body] is its text and [mms] the whole message.
+  /// For a picture message, [body] is the text it shows and [mms] the whole
+  /// message, which can have more to check.
   Future<Verdict> handle({
     required String sender,
     required String body,
@@ -104,13 +105,17 @@ class IncomingSmsHandler {
       _log('reading the contacts failed: $e');
     }
 
+    final toCheck = mms == null ? body : mms.content.checkedText;
     final sms = Sms(
       sender: sender,
-      body: body,
+      body: toCheck ?? '',
       timestamp: timestamp,
       isContact: name != null,
     );
-    final localVerdict = filter.decide(sms);
+    // A text nobody can check may be a scam, unless a contact sent it.
+    final localVerdict = toCheck == null && !sms.isContact
+        ? Verdict.suspicious
+        : filter.decide(sms);
     final checkedVerdict = await checkReputation?.call(sms, localVerdict);
     var verdict = checkedVerdict ?? localVerdict;
     // Contacts are never checked, and a website that is only on the trusted
@@ -119,13 +124,13 @@ class IncomingSmsHandler {
         !sms.isContact &&
         localVerdict == Verdict.safe &&
         checkedVerdict == Verdict.safe &&
-        hasOnlyCheckableLinks(body);
+        hasOnlyCheckableLinks(sms.body);
     // The server knows few websites, or could not answer in time. That alone
     // does not hide a message whose links all go to trusted websites. What the
     // filter hid, or the server knows as a scam, stays hidden.
     if (localVerdict == Verdict.safe &&
         verdict == Verdict.suspicious &&
-        await _hasOnlyTrustedLinks(body)) {
+        await _hasOnlyTrustedLinks(sms.body)) {
       verdict = Verdict.safe;
     }
 
@@ -187,6 +192,7 @@ class IncomingSmsHandler {
           mms: mms?.id,
           hasFiles: mms?.content.hasFiles ?? false,
         ),
+        pdu: mms?.pdu,
       );
     }
     return verdict;
@@ -287,8 +293,11 @@ class IncomingSmsHandler {
             mms: mms?.id,
             hasFiles: mms?.content.hasFiles ?? false,
           ),
+          pdu: mms?.pdu,
         );
       } on Object catch (e) {
+        // Its download is still there and is tried again, so not notified yet.
+        if (mms != null) rethrow;
         _log('keeping an unsaved safe SMS failed: $e');
       }
     }
