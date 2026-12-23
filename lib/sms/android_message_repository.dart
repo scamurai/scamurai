@@ -118,9 +118,11 @@ class AndroidMessageRepository implements MessageRepository {
 
   Future<List<Message>> _read(String method, [Object? args]) async {
     final rows = await _channel.invokeListMethod<Object?>(method, args);
+    if (rows == null) {
+      throw PlatformException(code: 'no-answer', message: 'No list came back');
+    }
     return [
-      for (final row in rows ?? const <Object?>[])
-        messageFromMap(row! as Map<Object?, Object?>),
+      for (final row in rows) messageFromMap(row! as Map<Object?, Object?>),
     ];
   }
 
