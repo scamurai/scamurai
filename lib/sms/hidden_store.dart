@@ -49,8 +49,10 @@ class BlockedSms {
 }
 
 /// SafeSMS's private store for blocked messages: one record per line in a
-/// file inside the app's own folder (`blocked_sms.jsonl`). The native
-/// fallback in `SmsBackgroundEngine.kt` writes the same format.
+/// file inside the app's own folder (`blocked_sms.jsonl`). Only this class
+/// writes that file. The native fallback in `SmsBackgroundEngine.kt` puts each
+/// message it hides in a file of its own in [fallbackFolder], and the store
+/// moves them into [file] before it reads or changes it.
 ///
 /// On the phone every line is encrypted (HLD §2.4): the JSON record is sealed
 /// with an AES-256-GCM key that stays in the Android Keystore
@@ -69,6 +71,13 @@ class HiddenStore {
 
   /// File name inside the app's files folder.
   static const fileName = 'blocked_sms.jsonl';
+
+  /// Folder beside [file] with the messages the native fallback hid; must
+  /// match `SmsBackgroundEngine.kt`.
+  static const fallbackFolder = 'blocked_sms_fallback';
+
+  /// Ending of a complete file in [fallbackFolder].
+  static const fallbackEnding = '.line';
 
   /// Where the records live.
   final File file;
@@ -89,7 +98,9 @@ class HiddenStore {
   /// Every blocked message, oldest first. A line that cannot be decrypted
   /// (damaged, or the key is gone after a restore to another phone) is
   /// skipped, so one bad line does not hide the rest.
-  Future<List<BlockedSms>> all() async => [
+  Future<List<BlockedSms>> all() => _inTurn(_all);
+
+  Future<List<BlockedSms>> _all() async => [
     for (final (_, json) in await _read())
       if (json != null)
         BlockedSms.fromJson(jsonDecode(json) as Map<String, Object?>),
@@ -98,10 +109,6 @@ class HiddenStore {
   /// Removes the first record equal to [sms] and says whether there was one.
   /// Used when a message the native timeout hid turns out to be safe, and
   /// when the user releases one.
-  ///
-  /// The file is rewritten. Changes through this object wait for each other,
-  /// but a record the native fallback appends at that very moment could be
-  /// lost; if that ever matters, give the file one writer.
   Future<bool> remove(BlockedSms sms) => _inTurn(() => _remove(sms));
 
   Future<bool> _remove(BlockedSms sms) async {
@@ -124,6 +131,7 @@ class HiddenStore {
 
   /// Every stored line with its decrypted JSON; null when it is unreadable.
   Future<List<(String, String?)>> _read() async {
+    await _takeFallback();
     if (!await file.exists()) return [];
     final lines = [
       for (final line in await file.readAsLines())
@@ -153,12 +161,10 @@ class HiddenStore {
 
   /// Deletes every record received more than [retention] before [now]
   /// (default: the current time) and returns how many were deleted (HLD
-  /// §2.4). Records written by the native fallback in `SmsBackgroundEngine.kt`
-  /// are in the same file and format, so they are deleted the same way.
+  /// §2.4), also those of the native fallback.
   ///
   /// A line that cannot be decrypted has no readable date, so it is kept.
-  /// The file is rewritten only when something was deleted; see [remove] for
-  /// the risk that carries.
+  /// The file is rewritten only when something was deleted.
   Future<int> purgeExpired({DateTime? now}) =>
       _inTurn(() => _purgeExpired(now));
 
@@ -187,6 +193,7 @@ class HiddenStore {
   Future<void> sealPlainLines() => _inTurn(_sealPlainLines);
 
   Future<void> _sealPlainLines() async {
+    await _takeFallback();
     if (cipher == null || !await file.exists()) return;
     final lines = await file.readAsLines();
     if (!lines.any(_isPlain)) return;
@@ -197,11 +204,38 @@ class HiddenStore {
     await _replace(sealed);
   }
 
-  /// The last change of the file, finished or not.
+  /// Moves the messages the native fallback hid into [file]. A new one can
+  /// arrive at any moment, in its own file, so it is never overwritten.
+  Future<void> _takeFallback() async {
+    final folder = Directory('${file.parent.path}/$fallbackFolder');
+    if (!await folder.exists()) return;
+    final waiting = [
+      await for (final entry in folder.list())
+        if (entry is File && entry.path.endsWith(fallbackEnding)) entry,
+    ]..sort((a, b) => a.path.compareTo(b.path));
+    if (waiting.isEmpty) return;
+    // Already there when the app stopped before the delete below.
+    final known = {if (await file.exists()) ...await file.readAsLines()};
+    for (final entry in waiting) {
+      final line = (await entry.readAsString()).trim();
+      if (line.isNotEmpty && !known.contains(line)) {
+        // The line break comes first as well, so that a line that was cut off
+        // (the phone went off) does not spoil this one.
+        await file.writeAsString(
+          '\n$line\n',
+          mode: FileMode.append,
+          flush: true,
+        );
+      }
+      await entry.delete();
+    }
+  }
+
+  /// The last use of the file, finished or not.
   Future<void> _lastChange = Future.value();
 
-  /// Runs [change] after the changes before it, so that a message hidden
-  /// while the file is rewritten is not lost.
+  /// Runs [change] after the ones before it, so that a message hidden while
+  /// the file is rewritten is not lost.
   Future<T> _inTurn<T>(Future<T> Function() change) {
     final result = _lastChange.then((_) => change());
     // The caller gets the error of its own change; the next one still runs.

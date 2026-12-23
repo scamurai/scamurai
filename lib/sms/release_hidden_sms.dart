@@ -13,14 +13,19 @@ import 'message_repository.dart';
 /// half-way never loses it, and one that was already saved is not saved
 /// twice. It is remembered in [released] before that, so that
 /// `cleanExistingSms` never sees it without knowing that the user chose it.
+///
+/// [readMessages] reads the saved messages of a sender and must throw when it
+/// cannot. The message then stays hidden, because it may already be saved.
 Future<void> releaseHiddenSms(
   BlockedSms sms, {
   required HiddenStore hiddenStore,
   required MessageRepository repository,
   required ReleasedMessages released,
+  required Future<List<Message>> Function(String address, {DateTime? before})
+  readMessages,
 }) async {
   await released.add(sms);
-  final sameTime = await repository.messages(
+  final sameTime = await readMessages(
     sms.sender,
     before: sms.timestamp.add(const Duration(milliseconds: 1)),
   );

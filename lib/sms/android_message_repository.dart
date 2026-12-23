@@ -67,6 +67,15 @@ class AndroidMessageRepository implements MessageRepository {
     _controller.add(stored == null ? message : messageFromMap(stored));
   }
 
+  /// Like [messages], but throws a [PlatformException] when the store cannot
+  /// be read, so that it is not mistaken for "no such message".
+  Future<List<Message>> readMessages(String address, {DateTime? before}) =>
+      _read('messages', {
+        'address': address,
+        'before': before?.millisecondsSinceEpoch,
+        'limit': messagePageSize,
+      });
+
   /// Every received message in the phone's SMS store, newest first. For the
   /// setup cleanup (`existing_sms_cleanup.dart`).
   Future<List<Message>> inbox() => _list('inbox');
@@ -99,16 +108,20 @@ class AndroidMessageRepository implements MessageRepository {
 
   Future<List<Message>> _list(String method, [Object? args]) async {
     try {
-      final rows = await _channel.invokeListMethod<Object?>(method, args);
-      return [
-        for (final row in rows ?? const <Object?>[])
-          messageFromMap(row! as Map<Object?, Object?>),
-      ];
+      return await _read(method, args);
     } on PlatformException catch (e) {
       // Usually a missing permission before setup; show an empty inbox.
       debugPrint('SafeSMS: $method failed: ${e.code} ${e.message}');
       return [];
     }
+  }
+
+  Future<List<Message>> _read(String method, [Object? args]) async {
+    final rows = await _channel.invokeListMethod<Object?>(method, args);
+    return [
+      for (final row in rows ?? const <Object?>[])
+        messageFromMap(row! as Map<Object?, Object?>),
+    ];
   }
 
   /// Native code calls `onMessageStored` when a message was stored outside

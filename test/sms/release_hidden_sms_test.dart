@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/android_message_repository.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
@@ -9,6 +11,7 @@ import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late HiddenStore hidden;
   late ReleasedMessages released;
@@ -26,6 +29,7 @@ void main() {
     hiddenStore: hidden,
     repository: phone,
     released: released,
+    readMessages: phone.messages,
   );
 
   setUp(() async {
@@ -80,6 +84,43 @@ void main() {
     await hidden.add(scam);
     await release();
     expect(await conversation(), ['day 12', scam.body, 'day 14']);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('is not saved twice when the inbox cannot be read on the second '
+      'try', () async {
+    const channel = MethodChannel('test/release');
+    final rows = <Map<Object?, Object?>>[];
+    var reads = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'messages') {
+            return reads ? rows : throw PlatformException(code: 'provider');
+          }
+          final args = call.arguments as Map<Object?, Object?>;
+          rows.add({...args, 'id': '${rows.length}', 'isIncoming': true});
+          return rows.last;
+        });
+    final android = AndroidMessageRepository(channel: channel);
+    Future<void> releaseOnPhone() => releaseHiddenSms(
+      scam,
+      hiddenStore: hidden,
+      repository: android,
+      released: released,
+      readMessages: android.readMessages,
+    );
+
+    // Saved, and stopped before it left the hidden store.
+    await releaseOnPhone();
+    await hidden.add(scam);
+    reads = false;
+    await expectLater(releaseOnPhone(), throwsA(isA<PlatformException>()));
+    expect(rows, hasLength(1));
+    expect(await hidden.all(), hasLength(1));
+
+    reads = true;
+    await releaseOnPhone();
+    expect(rows, hasLength(1));
     expect(await hidden.all(), isEmpty);
   });
 
