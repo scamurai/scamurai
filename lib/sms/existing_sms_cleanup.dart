@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../filter/sms_filter.dart';
 import 'hidden_store.dart';
+import 'incoming_sms_handler.dart' show ContactLookup;
 import 'message_repository.dart';
 
 /// Setup cleanup (HLD §1.4.2, T-5.2.1): runs the [filter] over the messages
@@ -17,12 +18,16 @@ import 'message_repository.dart';
 ///
 /// Does nothing while [canReadContacts] answers false: without contacts
 /// every sender looks unknown, and a saved contact's message could be removed.
+/// Even with the permission the contacts can be unreadable, so [lookupContact]
+/// is asked again just before a message is moved. If it throws, the cleanup
+/// stops; the rest waits for the next start.
 Future<int> cleanExistingSms({
   required SmsFilter filter,
   required HiddenStore hiddenStore,
   required Future<List<Message>> Function() readInbox,
   required Future<void> Function(String id) delete,
   required Future<bool> Function() canReadContacts,
+  required ContactLookup lookupContact,
 }) async {
   if (!await canReadContacts()) {
     debugPrint('SafeSMS: setup cleanup skipped, contacts are not readable');
@@ -47,6 +52,12 @@ Future<int> cleanExistingSms({
       ),
     );
     if (verdict == Verdict.safe) continue;
+    try {
+      if (await lookupContact(message.address) != null) continue;
+    } on Object catch (e) {
+      debugPrint('SafeSMS: setup cleanup stopped, reading contacts failed: $e');
+      break;
+    }
     try {
       if (hidden.add(key(message.address, message.timestamp, message.body))) {
         await hiddenStore.add(
