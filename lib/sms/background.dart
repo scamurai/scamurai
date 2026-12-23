@@ -8,6 +8,7 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
+import '../lists/signed_lists.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
 import 'existing_sms_cleanup.dart';
@@ -33,12 +34,7 @@ Future<void> runSmsBackground() async {
     rootBundle.loadString(BundledWhitelist.websitesAsset),
     rootBundle.loadString(OrganisationLinks.namesAsset),
   ]);
-  final activeFilter = RulesSmsFilter.fromJson(
-    assets[0],
-    assets[1],
-    organisations: OrganisationLinks.fromJson(assets[4], assets[3]),
-  );
-  final bundledWhitelist = BundledWhitelist.fromJson(assets[2], assets[3]);
+  final organisations = OrganisationLinks.fromJson(assets[4], assets[3]);
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
@@ -49,6 +45,7 @@ Future<void> runSmsBackground() async {
         'body': body,
       });
   final filesDir = await _channel.invokeMethod<String>('filesDir');
+  final lists = await SignedLists.configured(Directory('$filesDir'));
   final hiddenStore = HiddenStore(
     File('$filesDir/${HiddenStore.fileName}'),
     cipher: _channel,
@@ -81,10 +78,13 @@ Future<void> runSmsBackground() async {
   );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
-  final handler = IncomingSmsHandler(
+  IncomingSmsHandler makeHandler(
+    RulesSmsFilter filter,
+    BundledWhitelist bundledWhitelist,
+  ) => IncomingSmsHandler(
     // Not for the cleanup below: blocking a sender hides new messages only.
     filter: BlockedSendersFilter(
-      activeFilter,
+      filter,
       BlockedSendersStore(File('$filesDir/${BlockedSendersStore.fileName}')),
     ),
     checkReputation: reputation?.check,
@@ -101,7 +101,32 @@ Future<void> runSmsBackground() async {
     notify: notify,
   );
 
+  // Each call gets a consistent pair even if a download finishes while
+  // the handler is checking contacts or reading the personal whitelist.
+  int? version;
+  late RulesSmsFilter activeFilter;
+  late IncomingSmsHandler handler;
+  Future<void> loadLists() async {
+    final snapshot = await lists?.current();
+    final next = snapshot?.version ?? 0;
+    if (version != null && next <= version!) return;
+    activeFilter = RulesSmsFilter.fromJson(
+      assets[0],
+      snapshot?.domainsJson ?? assets[1],
+      organisations: organisations,
+    );
+    handler = makeHandler(
+      activeFilter,
+      BundledWhitelist.fromJson(snapshot?.sendersJson ?? assets[2], assets[3]),
+    );
+    version = next;
+  }
+
+  await loadLists();
+
   _channel.setMethodCallHandler((call) async {
+    if (call.method != 'onSms' && call.method != 'cleanExisting') return null;
+    await loadLists();
     if (call.method == 'cleanExisting') {
       return cleanExistingSms(
         filter: activeFilter.withoutOrganisations,
@@ -113,7 +138,6 @@ Future<void> runSmsBackground() async {
         lookupContact: repository.lookupContact,
       );
     }
-    if (call.method != 'onSms') return null;
     final args = call.arguments as Map<Object?, Object?>;
     final verdict = await handler.handle(
       sender: args['sender']! as String,

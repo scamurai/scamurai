@@ -4,8 +4,9 @@ The [#130](https://github.com/scamurai/scamurai/issues/130) Worker checks one
 full ASCII hostname per request. It never opens a reported site or follows
 a redirect. The phone keeps the sender, message, scheme, port, path, query
 and fragment local. Set the Android build's single `REPUTATION_ENDPOINT`
-to the HTTPS base address to enable lookups. With no address, the app stays
-offline.
+to the HTTPS base address to enable lookups. Without this address, the app
+skips reputation lookups. [Signed list downloads](signed-lists.md) have
+their own URL and work with reputation lookups off.
 
 ## API
 
@@ -148,7 +149,9 @@ curl -fsS "$team_endpoint/health"
 npm --prefix server run smoke -- "$team_endpoint"
 ```
 
-Use the HTTPS base URL in the Android build's `REPUTATION_ENDPOINT` define.
+For manual reputation testing only, set `REPUTATION_ENDPOINT` to the HTTPS
+base URL. Release builds leave this unset. See the [release instructions](../docs/sprint-1-release.md)
+for reports and [signed list updates](signed-lists.md) for the list URL.
 If the team enables Google Safe Browsing for non-commercial use, enter its key
 at the prompt for `npx wrangler@4.173.1 secret put SAFE_BROWSING_API_KEY
 --config server/wrangler.toml`. Keep API tokens and `.dev.vars` out of Git.

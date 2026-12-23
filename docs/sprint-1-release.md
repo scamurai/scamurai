@@ -75,20 +75,33 @@ Keep an encrypted backup in team-approved, access-controlled storage. Store the 
 ## Build and verify
 
 Run with the exact Flutter version used in CI. Signing requires `android/key.properties`. A release build with missing signing configuration fails during the release build tasks.
+Complete [signed list setup](../server/signed-lists.md) and verify the first
+production publication before building. Use the same two public repository
+variables for release tags, local APKs and Play bundles.
 
-```sh
+```bash
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-endpoint=https://scamurai-link-reputation.scamurai-project.workers.dev
-flutter build apk --release --dart-define=REPORT_ENDPOINT="$endpoint"
-flutter build appbundle --release --dart-define=REPORT_ENDPOINT="$endpoint"
+(
+  set -eu
+  key=$(gh variable get LIST_PUBLIC_KEY --repo scamurai/scamurai)
+  url=$(gh variable get LIST_ENDPOINT --repo scamurai/scamurai)
+  flags=(
+    --dart-define=REPORT_ENDPOINT=https://scamurai-link-reputation.scamurai-project.workers.dev
+    --dart-define="LIST_PUBLIC_KEY=${key:?}"
+    --dart-define="LIST_ENDPOINT=${url:?}"
+  )
+  flutter build apk --release "${flags[@]}"
+  flutter build appbundle --release "${flags[@]}"
+)
 ```
 
 `REPORT_ENDPOINT` lets users report a website. It sends nothing until the user confirms the name.
 
-Do not set `REPUTATION_ENDPOINT` in a release yet. It also turns on the automatic check of every incoming message, which can still send a private name as a website, for example `dana.cohen` from `dana.cohen#work@example.com`. When that is fixed (#184 and the email case), set `REPUTATION_ENDPOINT` instead: it turns on both.
+Keep `REPUTATION_ENDPOINT` unset. It enables automatic checks of incoming
+messages. Signed list downloads run independently and send no message data.
 
 - Course APK lives at `build/app/outputs/flutter-apk/app-release.apk`. Check `aapt dump badging` and `apksigner verify --verbose --print-certs` from the SDK Build-Tools.
 - Play bundle lives at `build/app/outputs/bundle/release/app-release.aab`. Check `bundletool validate`, `bundletool dump manifest`, `jarsigner -verify`, and `keytool -printcert -jarfile`. Verify both artifacts against the upload certificate, `com.technion.scamurai`, the approved version, minimum SDK 29, and target SDK 36. Check the bundle and its native libraries for 16 KB support. [Android page-size checks](https://developer.android.com/guide/practices/page-sizes)

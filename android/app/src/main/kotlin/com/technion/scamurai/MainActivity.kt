@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import com.technion.scamurai.contacts.ContactsChannel
+import com.technion.scamurai.lists.ListUpdateJob
 import com.technion.scamurai.receive.Notifier
 import com.technion.scamurai.receive.SmsBackgroundEngine
 import com.technion.scamurai.sms.SmsChannel
@@ -53,6 +54,17 @@ class MainActivity : FlutterActivity() {
             if (isDefaultSmsApp()) SmsBackgroundEngine.warmUp(this)
         }, WARM_UP_DELAY_MS)
         contactsChannel = ContactsChannel(this, messenger)
+        MethodChannel(messenger, ListUpdateJob.CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> try {
+                    ListUpdateJob.schedule(applicationContext)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("schedule", e.message, null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         // Opening the conversation of a tapped notification (lib/ui/notification_taps.dart).
         openChannel = MethodChannel(messenger, OPEN_CHANNEL).apply {
             setMethodCallHandler { call, result ->
@@ -92,6 +104,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ListUpdateJob.CHANNEL)
+            .setMethodCallHandler(null)
         openChannel?.setMethodCallHandler(null)
         openChannel = null
         smsChannel?.unregister()

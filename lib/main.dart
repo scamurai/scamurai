@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'contacts/contacts_repository.dart';
 import 'filter/protection_mode.dart';
 import 'filter/whitelist.dart';
+import 'lists/list_updates.dart';
+import 'lists/signed_lists.dart';
 import 'setup/app_files.dart';
 import 'setup/default_sms_role.dart';
 import 'setup/pin_store.dart';
@@ -49,12 +51,17 @@ void main() {
       ? AndroidMessageRepository()
       : FakeMessageRepository();
   File appFile(String name) => File('${appFilesDirectory().path}/$name');
-  final whitelist = onPhone
+  final lists = onPhone ? SignedLists.configured(appFilesDirectory()) : null;
+  final whitelist = lists != null
       ? WhitelistController(
           PersonalWhitelistStore(appFile(PersonalWhitelistStore.fileName)),
+          assets: SenderAssets(lists),
         )
       : null;
-  whitelist?.load();
+  if (whitelist != null) {
+    whitelist.load();
+    scheduleListUpdates(lists!, whitelist.load);
+  }
   final checkedMessages = onPhone
       ? CheckedMessagesController(
           CheckedMessages(appFile(CheckedMessages.fileName)),
@@ -98,3 +105,7 @@ void main() {
 /// (`SmsBackgroundEngine.kt` starts it by this name; keep the pragma).
 @pragma('vm:entry-point')
 Future<void> smsBackgroundMain() => runSmsBackground();
+
+/// Android starts this entry point for both startup and periodic downloads.
+@pragma('vm:entry-point')
+Future<void> listUpdateMain() => runListUpdate();

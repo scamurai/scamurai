@@ -36,6 +36,9 @@ dependencies:
   # Hashes the PIN (lib/setup/pin_store.dart).
   crypto: ^3.0.6
 
+  # Verifies the publisher signature on remote lists.
+  cryptography: ^2.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -62,6 +65,7 @@ flutter:
     - LICENSE
     - docs/licenses/flutter-template.txt
     - docs/licenses/material-icons.txt
+    - lib/lists/version.json
     - lib/filter/data/rules.json
     - lib/filter/data/blocked_domains.json
     - lib/filter/data/trusted_senders.json

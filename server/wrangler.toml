@@ -7,6 +7,8 @@ workers_dev = true
 preview_urls = false
 
 [vars]
+# Bind LIST_PUBLIC_KEY separately on each Worker as in signed-lists.md.
+# This is the app's public key. Without it GET and PUT /lists/v1 return 503.
 RDAP_ENABLED = "true"
 
 [[ratelimits]]
@@ -19,6 +21,15 @@ name = "REPORT_RATE_LIMIT"
 namespace_id = "129001"
 simple = { limit = 10, period = 60 }
 
+[[ratelimits]]
+name = "LIST_RATE_LIMIT"
+namespace_id = "66001"
+simple = { limit = 10, period = 60 }
+
+[[durable_objects.bindings]]
+name = "LISTS"
+class_name = "ListStore"
+
 [[durable_objects.bindings]]
 name = "REPORTS"
 class_name = "ReportStore"
@@ -26,3 +37,7 @@ class_name = "ReportStore"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ReportStore"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ListStore"]
