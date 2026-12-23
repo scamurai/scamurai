@@ -26,6 +26,9 @@ void main() {
   });
 
   testWidgets('Arabic: Arabic texts, right-to-left', (tester) async {
+    // Tall enough for every sample conversation.
+    tester.view.physicalSize = const Size(2400, 2700);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       SafeSmsApp(
         repository: FakeMessageRepository(),

@@ -10,6 +10,9 @@ import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
+  // Tall enough for every sample conversation.
+  tester.view.physicalSize = const Size(2400, 2700);
+  addTearDown(tester.view.reset);
   final repo = FakeMessageRepository();
   await tester.pumpWidget(SafeSmsApp(repository: repo));
   await tester.pumpAndSettle();

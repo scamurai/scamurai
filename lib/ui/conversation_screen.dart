@@ -337,7 +337,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final target = indexOf[id];
     if (target == null) return;
     await WidgetsBinding.instance.endOfFrame;
-    for (var step = 0; step < 500; step++) {
+    // Each step is a screen, so this is enough for thousands of messages.
+    for (var step = 0; step < 3000; step++) {
       if (!mounted || token != _jumpToken || !_scroll.hasClients) return;
       final context = _built[id];
       if (context != null && context.mounted) {
