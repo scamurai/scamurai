@@ -91,11 +91,11 @@ void main() {
       'try', () async {
     const channel = MethodChannel('test/release');
     final rows = <Map<Object?, Object?>>[];
-    var reads = true;
+    Future<Object?> Function() read = () async => rows;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           if (call.method == 'messages') {
-            return reads ? rows : throw PlatformException(code: 'provider');
+            return read();
           }
           final args = call.arguments as Map<Object?, Object?>;
           rows.add({...args, 'id': '${rows.length}', 'isIncoming': true});
@@ -110,15 +110,22 @@ void main() {
       readMessages: android.readMessages,
     );
 
-    // Saved, and stopped before it left the hidden store.
+    // An empty inbox is no failure, so this saves the message. Then the app
+    // stopped before it left the hidden store.
     await releaseOnPhone();
     await hidden.add(scam);
-    reads = false;
-    await expectLater(releaseOnPhone(), throwsA(isA<PlatformException>()));
-    expect(rows, hasLength(1));
-    expect(await hidden.all(), hasLength(1));
+    // What a null cursor in SmsStore.kt becomes, and a missing answer.
+    for (final failure in <Future<Object?> Function()>[
+      () async => throw PlatformException(code: 'IllegalStateException'),
+      () async => null,
+    ]) {
+      read = failure;
+      await expectLater(releaseOnPhone(), throwsA(isA<PlatformException>()));
+      expect(rows, hasLength(1));
+      expect(await hidden.all(), hasLength(1));
+    }
 
-    reads = true;
+    read = () async => rows;
     await releaseOnPhone();
     expect(rows, hasLength(1));
     expect(await hidden.all(), isEmpty);
