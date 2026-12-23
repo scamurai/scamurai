@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -154,6 +155,74 @@ void main() {
     expect(deleted, ['other']);
   });
 
+  group('while the cleanup of the launch is running', () {
+    Future<int> clean({Future<void> Function()? beforeDelete}) =>
+        cleanExistingSms(
+          filter: const _BlocksLinks(),
+          hiddenStore: hidden,
+          released: released,
+          readInbox: () => phone.messages(scam.sender),
+          delete: (id) async {
+            await beforeDelete?.call();
+            phone.deleted.add(id);
+          },
+          canReadContacts: () async => true,
+        );
+
+    Future<void> expectOnlyInInbox() async {
+      final inbox = await phone.messages(scam.sender);
+      expect(inbox.where((m) => m.body == scam.body), hasLength(1));
+      expect(await hidden.all(), isEmpty);
+    }
+
+    test('a release during the deletion waits, then saves it once', () async {
+      // In the inbox and not hidden yet.
+      await hidden.remove(scam);
+      await phone.saveIncoming(_message(scam));
+      final deleting = Completer<void>();
+      final resume = Completer<void>();
+      final cleanup = clean(
+        beforeDelete: () {
+          deleting.complete();
+          return resume.future;
+        },
+      );
+      await deleting.future;
+      expect((await hidden.all()).single.body, scam.body);
+
+      final releasing = release();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      resume.complete();
+      await Future.wait([cleanup, releasing]);
+      await expectOnlyInInbox();
+    });
+
+    test('a release after its inbox read is respected', () async {
+      // Hidden and still in the inbox: the last deletion failed.
+      await phone.saveIncoming(_message(scam));
+      final older = BlockedSms(
+        sender: scam.sender,
+        body: 'http://older.example',
+        timestamp: DateTime(2026, 12, 11),
+        verdict: 'malicious',
+      );
+      await phone.saveIncoming(_message(older, id: 'older'));
+      Future<void>? releasing;
+      final removed = await clean(
+        beforeDelete: () {
+          // The cleanup is still busy with the older message.
+          releasing ??= release();
+          return Future<void>.delayed(const Duration(milliseconds: 50));
+        },
+      );
+      await releasing;
+      expect(removed, 1);
+      expect(phone.deleted, {'older'});
+      await hidden.remove(older);
+      await expectOnlyInInbox();
+    });
+  });
+
   test('the released list holds neither text nor sender', () async {
     await release();
     final text = await released.file.readAsString();
@@ -161,8 +230,29 @@ void main() {
   });
 }
 
+Message _message(BlockedSms sms, {String id = 'stored'}) => Message(
+  id: id,
+  address: sms.sender,
+  body: sms.body,
+  timestamp: sms.timestamp,
+  isIncoming: true,
+);
+
 class _Phone extends FakeMessageRepository {
   bool refuses = false;
+
+  /// The ids of the deleted messages.
+  final deleted = <String>{};
+
+  @override
+  Future<List<Message>> messages(
+    String address, {
+    DateTime? before,
+    int limit = messagePageSize,
+  }) async => [
+    for (final m in await super.messages(address, before: before, limit: limit))
+      if (!deleted.contains(m.id)) m,
+  ];
 
   @override
   Future<void> saveIncoming(Message message) async => refuses
