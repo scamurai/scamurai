@@ -110,6 +110,7 @@ Future<void> runSmsBackground() async {
         readInbox: repository.inbox,
         delete: repository.delete,
         canReadContacts: canReadContacts,
+        lookupContact: repository.lookupContact,
       );
     }
     if (call.method != 'onSms') return null;

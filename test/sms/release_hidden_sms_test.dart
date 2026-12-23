@@ -148,6 +148,7 @@ void main() {
       readInbox: () async => inbox,
       delete: (id) async => deleted.add(id),
       canReadContacts: () async => true,
+      lookupContact: (_) async => null,
     );
     // Only this one message was released, not the sender or the text.
     expect(deleted, ['other']);
@@ -165,6 +166,7 @@ void main() {
             phone.deleted.add(id);
           },
           canReadContacts: () async => true,
+          lookupContact: (_) async => null,
         );
 
     Future<void> expectOnlyInInbox() async {

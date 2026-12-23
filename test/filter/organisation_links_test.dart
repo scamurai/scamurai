@@ -126,6 +126,7 @@ void main() {
       readInbox: () async => List.of(phone),
       delete: (id) async => phone.removeWhere((m) => m.id == id),
       canReadContacts: () async => true,
+      lookupContact: (_) async => null,
     );
     expect(removed, 1);
     expect(phone.single.body, old);
