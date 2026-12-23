@@ -13,6 +13,7 @@ import 'message_trust.dart';
 import 'mode_screen.dart';
 import 'notification_taps.dart';
 import 'pin_gate.dart';
+import 'report_button.dart';
 import 'spam_folder_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -50,6 +51,7 @@ class SafeSmsApp extends StatelessWidget {
     this.modeStore,
     this.pinStore,
     this.hiddenMessages,
+    this.reports,
     this.locale,
   });
 
@@ -80,6 +82,9 @@ class SafeSmsApp extends StatelessWidget {
   /// What the spam folder shows; null hides its button.
   final HiddenMessages? hiddenMessages;
 
+  /// Reports websites and blocks senders; null hides the report buttons.
+  final ReportController? reports;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -108,7 +113,7 @@ class SafeSmsApp extends StatelessWidget {
               store: pinStore,
               child: HiddenMessagesScope(
                 messages: hiddenMessages,
-                child: child!,
+                child: ReportScope(controller: reports, child: child!),
               ),
             ),
           ),
