@@ -8,6 +8,7 @@
 | `fake_message_repository.dart` | In-memory version with Hebrew sample conversations, for building screens |
 | `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
 | `incoming_sms_handler.dart` | A1: contact lookup → `SmsFilter.decide()` → store + notify, or hide |
+| `checked_messages.dart` | Which delivered messages passed every link check (`checked_messages.txt` in the app's folder, hashes only), for the "Checked" label |
 | `hidden_store.dart` | Blocked messages (`blocked_sms.jsonl` in the app's folder), every line encrypted with a key in the Android Keystore (`HiddenStoreCipher.kt`) |
 | `hidden_messages.dart` | `HiddenMessages`, what the spam folder reads, and which of its two groups a message is in. Only the background engine can decrypt the store, so it answers the screens through a port inside the app |
 | `release_hidden_sms.dart` | Moves a hidden message back to the phone's SMS store at its original time, and remembers it (`released_sms.txt`, hashes only) so the cleanup does not hide it again |
@@ -17,7 +18,7 @@
 The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
 
 - Reading needs `READ_SMS`; writing (sent messages, safe incoming messages) only works once SafeSMS is the **default SMS app**. Until then reads return an empty list.
-- Contact names come from `READ_CONTACTS`; a non-null name is the "Known contact" label.
+- Contact names come from `READ_CONTACTS`; a non-null name is the "Known contact" label. `lib/ui/message_trust.dart` picks the label of every message.
 - `flutter run --dart-define=FAKE_SMS=true` uses the fake data instead of the phone.
 - **A1** receives SMS (also with the app closed), calls `SmsFilter.decide()`, and passes only `safe` messages to `saveIncoming()`.
 

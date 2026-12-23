@@ -22,7 +22,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | `PersonRow` | A row about one person: picture, name, something across from it such as the time, and lines under it. Read as one button. | `avatar`, `title`, `trailing`, `lines`, `onTap` | Inbox, new message |
 | `ContactAvatar` | The round picture: a letter on blue for a contact, a person on grey for anyone else, or an icon. | `contactName`, `size`, `icon` | Inbox, conversation, new message |
 | `SenderName` | A contact name, or the number when there is no contact. Keeps phone numbers left-to-right. | `address`, `contactName`, `style` | Inbox, search results, conversation |
-| `TrustLabel` | How far a message can be trusted: "Known contact" and "Trusted sender" in blue, "Checked" and "Unknown sender" in dark grey, each with its own icon. | `TrustLevel.knownContact`, `.trustedSender`, `.checked` or `.unknownSender` | Inbox, conversation ("Known contact"; the others come with #63) |
+| `TrustLabel` | How far a message can be trusted: "Known contact" and "Trusted sender" in blue, "Checked" and "Unknown sender" in dark grey, each with its own icon. | `TrustLevel.knownContact`, `.trustedSender`, `.checked` or `.unknownSender` | Inbox, conversation. `trustLevelOf` in `message_trust.dart` picks the level of a message |
 | `SectionHeading` | A bold heading over a group of rows. | the text | Inbox search results |
 | `TappableRow` | Any other row that opens something. A screen reader hears the whole row as one button. | `onTap`, `child` | Inbox search results |
 
@@ -61,7 +61,7 @@ PersonRow(
     contactName: message.contactName,
   ),
   lines: [
-    if (message.contactName != null) const TrustLabel(TrustLevel.knownContact),
+    TrustLabel(trustLevelOf(context, message)),
     Text(message.body, maxLines: 2, overflow: TextOverflow.ellipsis),
   ],
   onTap: () => _open(message),
