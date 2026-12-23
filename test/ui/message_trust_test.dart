@@ -98,15 +98,19 @@ void main() {
   late _Checked checked;
   var minute = 0;
 
-  Message message(String sender, String body, {String? name, bool mine = false}) =>
-      Message(
-        id: '${minute++}',
-        address: sender,
-        body: body,
-        timestamp: DateTime(2026, 12, 23, 9, minute),
-        isIncoming: !mine,
-        contactName: name,
-      );
+  Message message(
+    String sender,
+    String body, {
+    String? name,
+    bool mine = false,
+  }) => Message(
+    id: '${minute++}',
+    address: sender,
+    body: body,
+    timestamp: DateTime(2026, 12, 23, 9, minute),
+    isIncoming: !mine,
+    contactName: name,
+  );
 
   Future<void> pump(WidgetTester tester) async {
     final whitelist = WhitelistController(_Trusted());
@@ -179,10 +183,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'details');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(
-        labels(tester, find.byType(TappableRow).last),
-        [level],
-      );
+      expect(labels(tester, find.byType(TappableRow).last), [level]);
     });
   }
 

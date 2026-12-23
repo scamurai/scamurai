@@ -142,7 +142,10 @@ void main() {
     });
 
     test('not when there is no server', () async {
-      expect(await handle('https://news.example/a', server: null), Verdict.safe);
+      expect(
+        await handle('https://news.example/a', server: null),
+        Verdict.safe,
+      );
       expect(await store.read(), isEmpty);
     });
 
