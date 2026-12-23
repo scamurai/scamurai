@@ -231,17 +231,18 @@ class HiddenStore {
     }
   }
 
-  /// The last use of the file, finished or not.
-  Future<void> _lastChange = Future.value();
+  /// Uses of the file, one after another, so that a message hidden while the
+  /// file is rewritten is not lost.
+  final _uses = _Turns();
+  Future<T> _inTurn<T>(Future<T> Function() use) => _uses.run(use);
 
-  /// Runs [change] after the ones before it, so that a message hidden while
-  /// the file is rewritten is not lost.
-  Future<T> _inTurn<T>(Future<T> Function() change) {
-    final result = _lastChange.then((_) => change());
-    // The caller gets the error of its own change; the next one still runs.
-    _lastChange = result.then((_) {}, onError: (Object _) {});
-    return result;
-  }
+  final _moves = _Turns();
+
+  /// Runs [move], which moves one message between this store and the phone's
+  /// SMS store, after the moves before it. Otherwise the cleanup could delete
+  /// the copy that a release at the same moment relies on, and the message
+  /// would be gone from both. A move must not start another one.
+  Future<T> moveInTurn<T>(Future<T> Function() move) => _moves.run(move);
 
   /// Writes beside the file, then swaps, so a crash never leaves it half-way.
   Future<void> _replace(List<String> lines) async {
@@ -255,4 +256,16 @@ class HiddenStore {
       : (await cipher!.invokeMethod<String>('sealHidden', json))!;
 
   static bool _isPlain(String line) => line.startsWith('{');
+}
+
+/// Runs actions one after another.
+class _Turns {
+  Future<void> _last = Future.value();
+
+  Future<T> run<T>(Future<T> Function() action) {
+    final result = _last.then((_) => action());
+    // The caller gets the error of its own action; the next one still runs.
+    _last = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
 }
