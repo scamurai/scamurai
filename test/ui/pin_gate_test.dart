@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/protection_mode.dart';
 import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/setup/pin_store.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -12,6 +15,9 @@ class _MemoryPinStore implements PinStore {
   String? pin;
   bool locked = false;
 
+  /// Makes [check] wait, like a slow phone.
+  Completer<void>? slow;
+
   @override
   Future<bool> isSet() async => pin != null;
 
@@ -19,11 +25,32 @@ class _MemoryPinStore implements PinStore {
   Future<void> set(String pin) async => this.pin = pin;
 
   @override
-  Future<PinCheck> check(String pin) async => locked
-      ? PinCheck.locked
-      : pin == this.pin
-      ? PinCheck.correct
-      : PinCheck.wrong;
+  Future<PinCheck> check(String pin) async {
+    await slow?.future;
+    if (locked) return PinCheck.locked;
+    return pin == this.pin ? PinCheck.correct : PinCheck.wrong;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The mode in memory; [read] and [write] wait for [slow].
+class _SlowModeStore implements ProtectionModeStore {
+  ProtectionMode mode = ProtectionMode.filter;
+  Completer<void>? slow;
+
+  @override
+  Future<ProtectionMode?> read() async {
+    await slow?.future;
+    return mode;
+  }
+
+  @override
+  Future<void> write(ProtectionMode mode) async {
+    await slow?.future;
+    this.mode = mode;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -45,6 +72,7 @@ void main() {
     WidgetTester tester, {
     String? pin,
     Locale locale = const Locale('he'),
+    ProtectionModeStore? modeStore,
   }) async {
     store = _MemoryPinStore()..pin = pin;
     final whitelist = WhitelistController(_EmptyWhitelistStore());
@@ -55,6 +83,7 @@ void main() {
         repository: FakeMessageRepository(),
         whitelist: whitelist,
         pinStore: store,
+        modeStore: modeStore,
         locale: locale,
       ),
     );
@@ -185,6 +214,91 @@ void main() {
     await tester.tap(find.byTooltip(he.settings));
     await tester.pumpAndSettle();
     expect(find.text(he.pinEnter), findsOneWidget);
+  });
+
+  testWidgets('leaving while the PIN is checked asks for it again', (
+    tester,
+  ) async {
+    await openSettings(tester, pin: '1234');
+    final slow = store.slow = Completer<void>();
+    await type(tester, '1234');
+    await leaveAndReturn(tester);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(he.trustedList), findsNothing);
+    expect(find.text(he.pinEnter), findsOneWidget);
+
+    store.slow = null;
+    await type(tester, '1234');
+    expect(find.text(he.trustedList), findsOneWidget);
+  });
+
+  testWidgets('the same when the PIN was asked on top of the settings', (
+    tester,
+  ) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    await leaveAndReturn(tester);
+    final slow = store.slow = Completer<void>();
+    await type(tester, '1234');
+    await leaveAndReturn(tester);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(he.trustedList), findsNothing);
+    expect(find.text(he.pinEnter), findsOneWidget);
+  });
+
+  testWidgets('a mode that is saved after the user left does not remove the '
+      'PIN', (tester) async {
+    final modes = _SlowModeStore();
+    await openSettings(tester, pin: '1234', modeStore: modes);
+    await type(tester, '1234');
+    await tester.tap(find.text(he.modeSetting));
+    await tester.pumpAndSettle();
+    final slow = modes.slow = Completer<void>();
+    await tester.ensureVisible(find.text(he.modeStrict));
+    await tester.tap(find.text(he.modeStrict));
+    await tester.pump();
+    await leaveAndReturn(tester);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(modes.mode, ProtectionMode.strict);
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text(he.trustedList), findsNothing);
+
+    // After the PIN: the settings, since the mode screen has closed.
+    await type(tester, '1234');
+    expect(find.text(he.trustedList), findsOneWidget);
+    expect(find.text(he.modeStrict), findsNothing);
+  });
+
+  testWidgets('a screen that opens late does not cover the PIN', (
+    tester,
+  ) async {
+    final modes = _SlowModeStore();
+    await openSettings(tester, pin: '1234', modeStore: modes);
+    await type(tester, '1234');
+    final slow = modes.slow = Completer<void>();
+    await tester.tap(find.text(he.modeSetting));
+    await tester.pump();
+    await leaveAndReturn(tester);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text(he.modeStrict), findsNothing);
+  });
+
+  testWidgets('a screen that closes "the top screen" late does not remove '
+      'the PIN', (tester) async {
+    await openSettings(tester, pin: '1234');
+    await type(tester, '1234');
+    await leaveAndReturn(tester);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text(he.trustedList), findsNothing);
+    await type(tester, '1234');
+    expect(find.text(he.trustedList), findsOneWidget);
   });
 
   testWidgets("behind Android's own dialog the screen stays open", (
