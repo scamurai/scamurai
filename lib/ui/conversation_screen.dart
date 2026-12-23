@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
-import 'message_trust.dart';
 import 'report_button.dart';
+import 'scam_link_warning.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trust_sender_bar.dart';
@@ -684,7 +684,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// A received message under its trust label, read as one by a screen
+  /// A received message under its trust label or warning, read as one by a screen
   /// reader.
   Widget _received(Message message, Widget bubble) => MergeSemantics(
     key: const ValueKey('received'),
@@ -693,8 +693,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: TrustLabel(
-            trustLevelOf(context, message, contactName: _contactName),
+          child: MessageTrustLabel(
+            message,
+            contactName: _contactName,
+            fullWarning: true,
           ),
         ),
         bubble,

@@ -119,6 +119,8 @@ class Strings {
     required this.blockFailed,
     required this.senderBlocked,
     required this.unblockSender,
+    required this.scamLinkLabel,
+    required this.scamLinkWarning,
   });
 
   static const appName = 'SafeSMS';
@@ -254,6 +256,10 @@ class Strings {
     blockFailed: 'לא הצלחנו לשמור. נסו שוב.',
     senderBlocked: 'חסמתם את השולח הזה',
     unblockSender: 'בטלו את החסימה',
+    scamLinkLabel: 'קישור לאתר הונאה',
+    scamLinkWarning:
+        'זהירות! בהודעה הזאת יש קישור לאתר הונאה מוכר. '
+        'אל תיכנסו אליו, גם אם אתם מכירים את השולח.',
   );
 
   /// Arabic.
@@ -389,6 +395,10 @@ class Strings {
     blockFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
     senderBlocked: 'لقد حظرت هذا المرسل',
     unblockSender: 'ألغِ الحظر',
+    scamLinkLabel: 'رابط لموقع احتيال',
+    scamLinkWarning:
+        'احذروا! في هذه الرسالة رابط لموقع احتيال معروف. '
+        'لا تدخلوا إليه، حتى لو كنتم تعرفون المرسل.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -731,4 +741,12 @@ class Strings {
 
   /// Trust label of a sender nothing is known about.
   final String unknownSender;
+
+  // A saved contact's message with a link to a known scam website.
+
+  /// Short warning in place of the trust label, in the lists.
+  final String scamLinkLabel;
+
+  /// The warning above the message, in the conversation.
+  final String scamLinkWarning;
 }
