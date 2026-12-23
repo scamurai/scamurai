@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.provider.Telephony
+import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -36,7 +37,7 @@ class MmsStore(private val context: Context) {
     /** The newest message of every conversation that has one. */
     fun latestPerThread(): List<Mms> {
         val latest = LinkedHashMap<Long, Row>()
-        rows().forEach { latest.putIfAbsent(it.thread, it) }
+        rowsOrNone().forEach { latest.putIfAbsent(it.thread, it) }
         return latest.values.mapNotNull { load(it) }
     }
 
@@ -49,15 +50,15 @@ class MmsStore(private val context: Context) {
             where.append(" AND ${Telephony.Mms.DATE} <= ?")
             args.add(((before - 1) / 1000).toString())
         }
-        return rows(where.toString(), args).take(limit).mapNotNull { load(it) }
+        return rowsOrNone(where.toString(), args).take(limit).mapNotNull { load(it) }
     }
 
     /** The newest [limit] messages with [text] in them, in [thread] when given; newest first. */
     fun search(text: String, thread: Long?, limit: Int): List<Mms> {
         val rows = if (thread == null) {
-            rows()
+            rowsOrNone()
         } else {
-            rows("${Telephony.Mms.THREAD_ID} = ?", listOf(thread.toString()))
+            rowsOrNone("${Telephony.Mms.THREAD_ID} = ?", listOf(thread.toString()))
         }
         return rows.asSequence()
             .mapNotNull { load(it) }
@@ -166,7 +167,23 @@ class MmsStore(private val context: Context) {
 
     private class Row(val id: Long, val thread: Long, val date: Long, val subject: String)
 
-    /** Rows of this app's messages that match [where], newest first. */
+    /**
+     * [rows] for the screens: a phone whose store fails on MMS must still
+     * show every SMS.
+     */
+    private fun rowsOrNone(where: String? = null, args: List<String> = emptyList()): List<Row> =
+        try {
+            rows(where, args)
+        } catch (e: RuntimeException) {
+            Log.e("SafeSMS", "Reading the picture messages failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+
+    /**
+     * Rows of this app's messages that match [where], newest first. Throws
+     * when the store cannot be read, so that a stored message is never taken
+     * for a new one.
+     */
     private fun rows(where: String? = null, args: List<String> = emptyList()): List<Row> {
         val ours = "${Telephony.Mms.TRANSACTION_ID} LIKE '$MARK%'"
         val result = ArrayList<Row>()
@@ -181,7 +198,7 @@ class MmsStore(private val context: Context) {
             if (where == null) ours else "$ours AND $where",
             args.toTypedArray(),
             "${Telephony.Mms.DATE} DESC",
-        )?.use { c ->
+        ).let { checkNotNull(it) { "The message store did not answer" } }.use { c ->
             while (c.moveToNext()) {
                 val subject = c.getString(3) ?: ""
                 result.add(
@@ -222,7 +239,7 @@ class MmsStore(private val context: Context) {
             null,
             null,
             "${Telephony.Mms.Part.SEQ}, ${Telephony.Mms.Part._ID}",
-        )?.use { c ->
+        ).let { it ?: return null }.use { c ->
             while (c.moveToNext()) {
                 val type = c.getString(1) ?: ""
                 when {

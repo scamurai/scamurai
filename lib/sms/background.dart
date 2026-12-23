@@ -10,6 +10,7 @@ import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
 import 'android_message_repository.dart';
+import 'checked_messages.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
@@ -78,6 +79,7 @@ Future<void> runSmsBackground() async {
       hiddenStore: hiddenStore,
       repository: repository,
       released: released,
+      readMessages: repository.readMessages,
     ),
   );
   final personalWhitelist = PersonalWhitelistStore(
@@ -95,6 +97,9 @@ Future<void> runSmsBackground() async {
         Whitelist(bundledWhitelist, await personalWhitelist.read()),
     readMode: modeStore.read,
     canReadContacts: canReadContacts,
+    markChecked: CheckedMessages(
+      File('$filesDir/${CheckedMessages.fileName}'),
+    ).add,
     repository: repository,
     hiddenStore: hiddenStore,
     lookupContact: repository.lookupContact,

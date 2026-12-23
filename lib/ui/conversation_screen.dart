@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
 import 'message_picture.dart';
+import 'message_trust.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trust_sender_bar.dart';
@@ -337,7 +338,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final target = indexOf[id];
     if (target == null) return;
     await WidgetsBinding.instance.endOfFrame;
-    for (var step = 0; step < 500; step++) {
+    // Each step is a screen, so this is enough for thousands of messages.
+    for (var step = 0; step < 3000; step++) {
       if (!mounted || token != _jumpToken || !_scroll.hasClients) return;
       final context = _built[id];
       if (context != null && context.mounted) {
@@ -621,26 +623,45 @@ class _ConversationScreenState extends State<ConversationScreen> {
           final hasTail =
               index == 0 || messages[at + 1].isIncoming != message.isIncoming;
           final isMatch = _searching && _matchIds.contains(message.id);
+          final bubble = MessageWithPictures(
+            message: message,
+            repository: widget.repository,
+            bubble: (message) => MessageBubble(
+              message: message,
+              onRetry: widget.repository.resend,
+              hasTail: hasTail,
+              highlight: isMatch ? _query.trim() : null,
+              isCurrentResult: isMatch && _matchIds[_current] == message.id,
+            ),
+          );
           return _Tracked(
             key: ValueKey(message.id),
             id: message.id,
             built: _built,
-            child: MessageWithPictures(
-              message: message,
-              repository: widget.repository,
-              bubble: (message) => MessageBubble(
-                message: message,
-                onRetry: widget.repository.resend,
-                hasTail: hasTail,
-                highlight: isMatch ? _query.trim() : null,
-                isCurrentResult: isMatch && _matchIds[_current] == message.id,
-              ),
-            ),
+            child: message.isIncoming ? _received(message, bubble) : bubble,
           );
         },
       ),
     );
   }
+
+  /// A received message under its trust label, read as one by a screen
+  /// reader.
+  Widget _received(Message message, Widget bubble) => MergeSemantics(
+    key: const ValueKey('received'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: TrustLabel(
+            trustLevelOf(context, message, contactName: _contactName),
+          ),
+        ),
+        bubble,
+      ],
+    ),
+  );
 }
 
 /// Notes in [built] that the bubble of message [id] is built, while it is.

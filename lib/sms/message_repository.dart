@@ -42,7 +42,8 @@ class Message {
   final bool isIncoming;
 
   /// Saved contact name, or null if [address] is not a saved contact.
-  /// Non-null means the "Known contact" trust label (the only one in the MVP).
+  /// Non-null means the "Known contact" trust label; `trustLevelOf` in
+  /// `lib/ui/message_trust.dart` picks the others.
   final String? contactName;
 
   /// True for a sent message that Android could not send.

@@ -126,6 +126,7 @@ void main() {
       hiddenStore: hidden,
       repository: phone,
       released: ReleasedMessages(File('${dir.path}/released')),
+      readMessages: phone.messages,
     );
     expect(phone.saved.single.mms!.content.parts.last.data, onePixel);
     expect(phone.saved.single.timestamp, blocked.timestamp);
@@ -196,6 +197,7 @@ void main() {
       hiddenStore: hidden,
       repository: phone,
       released: ReleasedMessages(File('${dir.path}/released')),
+      readMessages: phone.messages,
     );
     // The app stopped before it deleted the files.
     final name = await arrive(at: now.add(const Duration(minutes: 1)));

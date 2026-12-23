@@ -2,8 +2,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="blocked_sms.jsonl" />
+        <exclude domain="file" path="blocked_sms_fallback" />
+        <exclude domain="file" path="hidden_mms" />
+        <exclude domain="file" path="mms" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="blocked_sms.jsonl" />
+        <exclude domain="file" path="blocked_sms_fallback" />
+        <exclude domain="file" path="hidden_mms" />
+        <exclude domain="file" path="mms" />
     </device-transfer>
 </data-extraction-rules>
