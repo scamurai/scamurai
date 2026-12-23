@@ -14,6 +14,8 @@
 | `mms_receiver.dart` | Picture messages (MMS): download, then the same handler as an SMS. Every message on its way is a few files in the app's `mms` folder, so it is tried again after a failed download and not lost |
 | `mms_pdu.dart` | Reads the binary MMS format (notification, message) and writes the answer to the operator |
 | `release_hidden_sms.dart` | Moves a hidden message back to the phone's SMS store at its original time, and remembers it (`released_sms.txt`, hashes only) so the cleanup does not hide it again |
+| `blocked_senders.dart` | The senders the user blocked (`blocked_senders.json`, only on the phone), and the filter that hides their new messages |
+| `website_report.dart` | Finds the website names in a message and sends them, and nothing else, to the server's `/report` |
 | `existing_sms_cleanup.dart` | Setup cleanup: moves scams already in the phone's SMS store to the hidden store; safe to run again |
 | `background.dart` | Loads the bundled rule filter once and runs the handler in the headless engine |
 
