@@ -193,6 +193,24 @@ void main() {
     expect(find.text(he.reportMessage), findsOneWidget);
   });
 
+  testWidgets('an email or an unreadable link blocks and sends nothing', (
+    tester,
+  ) async {
+    for (final body in [
+      'dana.cohen#work@example.com',
+      'https://[::1]/?a=priv.example.com',
+      'пример.рф/?mail=john.smith.com',
+    ]) {
+      store.keys.clear();
+      await tester.pumpWidget(const SizedBox());
+      await showConversation(tester, [body]);
+      await tap(tester, he.reportMessage);
+      await tap(tester, he.blockConfirm);
+      expect(store.keys, {senderKey(_address)}, reason: body);
+    }
+    expect(reporter.sent, isEmpty);
+  });
+
   testWidgets('says when the block could not be saved', (tester) async {
     store.fails = true;
     await showConversation(tester, ['give me money']);

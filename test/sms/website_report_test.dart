@@ -68,6 +68,52 @@ void main() {
       }
     });
 
+    test('sends nothing from an email or an unreadable link', () {
+      for (final text in [
+        'dana.cohen#work@example.com',
+        'mailto:dana.cohen#work@example.com',
+        'dana.cohen/work@example.com',
+        "o'dana.cohen@example.com",
+        '"dana.cohen"@example.com',
+        'dana.cohen@пример.рф',
+        'https://[::1]/?a=priv.example.com',
+        'https://[::1]/docs,dana.cohen',
+        '[::1]/docs,dana.cohen',
+        'https://dana.cohen,x@example.com/',
+        'пример.рф/?mail=john.smith.com',
+        'https://пример.рф/?mail=john.smith.com',
+        'https://пример.рф/?next=https://private.example',
+        'http://192.168.1.1/a,john.smith',
+        'router/?mail=john.smith.com',
+        'someapp://open/?mail=john.smith.com',
+      ]) {
+        expect(reportableWebsites(text), isEmpty, reason: text);
+      }
+    });
+
+    test('still finds the real link beside them', () {
+      for (final text in [
+        'dana.cohen#work@example.org https://bad.example/a',
+        'dana.cohen#work@example.org,https://bad.example/a',
+        'https://[::1]/docs,dana.cohen bad.example/a',
+        'intent://open/?url=https://bad.example/a,john.smith',
+        'and/or:https://bad.example/a',
+        'לחצו כאן:https://bad.example/a',
+        'ב-https://bad.example/a',
+        '(https://bad.example)',
+        'bad.example:8080/a,john.smith',
+        'bad.example.',
+        'https://bad.example/?mail=dana.cohen@example.org',
+        r'https://bad.example\john.smith',
+      ]) {
+        expect(reportableWebsites(text), ['bad.example'], reason: text);
+      }
+      expect(reportableWebsites('https://a.example,b.example/x'), [
+        'a.example',
+        'b.example',
+      ]);
+    });
+
     test('leaves out what the server refuses', () {
       expect(reportableWebsites('שלום, נתראה מחר ב-10:30'), isEmpty);
       expect(reportableWebsites('http://192.168.1.1/a'), isEmpty);
