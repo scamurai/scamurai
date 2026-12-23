@@ -43,6 +43,8 @@ their license notices. Versions are pinned in [server/package-lock.json](server/
 | [Gradle 9.1.0](https://github.com/gradle/gradle/blob/v9.1.0/LICENSE), [Android Gradle Plugin 9.0.1](https://developer.android.com/build/releases/agp-9-0-0-release-notes), [Kotlin Gradle plugin 2.3.20](https://github.com/JetBrains/kotlin/tree/v2.3.20/license) | Apache-2.0 |
 | [`actions/checkout@v5`](https://github.com/actions/checkout/blob/v5/LICENSE) | MIT |
 | [`subosito/flutter-action@v2`](https://github.com/subosito/flutter-action/blob/v2/LICENSE) | MIT |
+| [`actions/setup-java@v4`](https://github.com/actions/setup-java/blob/v4/LICENSE), [`actions/upload-artifact@v4`](https://github.com/actions/upload-artifact/blob/v4/LICENSE), [`actions/download-artifact@v4`](https://github.com/actions/download-artifact/blob/v4/LICENSE) | MIT |
+| [`reactivecircus/android-emulator-runner@v2`](https://github.com/ReactiveCircus/android-emulator-runner/blob/v2/LICENSE) | Apache-2.0 |
 
 ## Adding dependencies or copied material
 
