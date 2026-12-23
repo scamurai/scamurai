@@ -109,11 +109,8 @@ final _urls = RegExp(
   '(?:[/?#]$_urlCharacters*)?',
   caseSensitive: false,
 );
-final _emails = RegExp(
-  r'''[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@'''
-  '$_domainPattern',
-  caseSensitive: false,
-);
+const _emailName = r'''[a-z0-9.!#$%&'*+/=?^_`{|}~-]+''';
+final _emails = RegExp('$_emailName@$_domainPattern', caseSensitive: false);
 final _linkStarts = RegExp(
   r'''(?:[a-z][a-z0-9+.-]*:[/\\]+|www\.)[^\s<>"'()[\]{},;،]+''',
   caseSensitive: false,
@@ -316,12 +313,41 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
   }
 }
 
+// A mailbox name can contain #, / or ?. Hide the name before splitting
+// words or trimming navigation, or dana.cohen#work@example.com becomes
+// a lookup for dana.cohen. Leave the @ to protect the mail domain too.
+final _mailSeparator = RegExp(r'[@＠﹫]|%40');
+final _mailboxName = RegExp(
+  r'''(^|[\s<>"'()\[\]{},;،]|:(?![0-9]+[/?#\s]))'''
+  r'(mailto:\s*)?'
+  r'("(?:[^"\\]|\\.)*"|(?!//)'
+  '$_emailName)'
+  r'(?:\s*\([^()]*\))?\s*(?:[@＠﹫]|%40)\s*',
+  caseSensitive: false,
+);
+// A web path can contain a handle, or a query can carry a whole email.
+// A mailto URI always identifies a mailbox, even if it starts with www.
+final _webNavigation = RegExp(
+  r'^(?:www\.[\w.-]+(?:[/?]|$)|[\w.-]+(?:/[^?#]*)?\?[^#]*=|[\w.-]+/$)',
+  caseSensitive: false,
+);
+
+String _hideEmailNames(String text) {
+  if (!_mailSeparator.hasMatch(text)) return text;
+  return text.replaceAllMapped(_mailboxName, (match) {
+    if (match[2] == null && _webNavigation.hasMatch(match[3]!)) {
+      return match[0]!;
+    }
+    return '${match[1]}@';
+  });
+}
+
 /// Returns the public parts of the links in [text]. A null result means an
 /// international hostname was present and no network request may be made.
 ({List<Uri> links, bool canTrustAll})? scanLinkHosts(String text) {
   final links = <Uri>[];
   var canTrustAll = true;
-  for (final part in _webParts(text)) {
+  for (final part in _webParts(_hideEmailNames(text))) {
     final (:head, :tail) = part;
     if (head.isEmpty) {
       canTrustAll = false;

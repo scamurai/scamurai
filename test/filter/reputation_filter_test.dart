@@ -99,6 +99,7 @@ void main() {
       final checker = filter();
       for (final address in [
         'пример.рф/x',
+        'пример.рф/?mail=dana.cohen@example.com',
         'https://пример.рф/abc',
         'דוגמה.ישראל',
         'דוגמה.Com',
@@ -207,6 +208,90 @@ void main() {
       }
     });
 
+    test('email aliases never become lookup targets', () async {
+      final checker = filter();
+      for (final address in [
+        'dana.cohen#work@example.com',
+        'dana.cohen/work@example.com',
+        'dana.cohen?work@example.com',
+        'dana.cohen#work@[192.0.2.1]',
+        '"dana.cohen work"@example.com',
+        'dana.cohen#work%40example.com',
+        'dana.cohen%40example.com',
+        'dana.cohen#work＠example.com',
+        'dana.cohen @ example.com',
+        'dana.cohen (work)@example.com',
+        'mailto:www.dana.cohen/work@example.org',
+        'MAILTO:dana.cohen#work@example.org',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(address), Verdict.safe),
+          Verdict.safe,
+          reason: address,
+        );
+        expect(requests, isEmpty, reason: address);
+        final body = '$address https://ok.example/path';
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.safe,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'ok.example'},
+        ], reason: body);
+      }
+    });
+
+    test('adjacent email and web addresses remain separate', () async {
+      final checker = filter();
+      for (final body in [
+        'https://ok.example,dana.cohen#work@example.com',
+        'dana.cohen#work@example.com,https://ok.example/path',
+        'ok.example/@account',
+        'ok.example/pay?email=dana.cohen@example.org',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.safe,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'ok.example'},
+        ], reason: body);
+      }
+      requests.clear();
+      expect(
+        await checker.check(sms('bit.ly/ab?email=a@b.com'), Verdict.safe),
+        Verdict.suspicious,
+      );
+      expect(requests, [
+        {'hostname': 'bit.ly'},
+      ]);
+    });
+
+    test('email in navigation leaves the real web host intact', () async {
+      final checker = filter();
+      for (final body in [
+        'www.example.com/pay?email=dana.cohen@example.org',
+        'www.example.com/@account',
+        'https://www.example.com/?mail=dana.cohen@example.org',
+        'https://www.example.com/#dana.cohen@example.org',
+        'www.example.com/path dana.cohen#work@example.org',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.safe,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'www.example.com'},
+        ], reason: body);
+      }
+    });
+
     test('ordinary dotted text does not trigger a lookup or a hold', () async {
       final checker = filter();
       for (final body in [
@@ -241,6 +326,8 @@ void main() {
         'הקובץ קבלה.docx מחכה https://www.gov.il/x',
         'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
         'https://www.gov.il/x @dan.cohen',
+        'https://www.gov.il:443/report @dan.cohen',
+        'www.gov.il @dan.cohen',
         'נא להביא ת.ז לתור https://www.gov.il/a',
         'נא להביא ת.ז? https://www.gov.il/a',
         'חשבונית.pdf? https://www.gov.il/a',

@@ -203,6 +203,12 @@ does not count as a second hostname. For an app link such as
 `whatsapp://send?text=https://example.com/מסמך`, the phone checks only
 `example.com`. A URL inside a web page's query stays private.
 
+An email name may contain `#`, `/` or `?`. The automatic check keeps
+`dana.cohen#work@example.com` on the phone, including the part before
+`#`. It checks a separate link in the same SMS. If an email appears in
+the path or query of an explicit HTTP(S) or `www.` link, the check sends
+only the website name. Ambiguous bare names stay local.
+
 A dot alone can join two words or introduce a file extension. The phone
 allows ordinary text such as `החשבונית מוכנה.Partner`, `קבלה.docx` and
 `הזינו את ה-OTP.אל תשתפו`. Hebrew or Arabic prefixes on English words
