@@ -46,8 +46,9 @@ const _portName = 'safesms/hidden_messages';
 /// the screens run in another engine of the same process. Both see the same
 /// [IsolateNameServer], so the messages never leave the app's memory.
 ///
-/// A request is the port for the answer and the message to release, or null
-/// to read them all. The answer is null when it failed.
+/// A request is a list with the port for the answer and the message to
+/// release, or null to read them all. The answer is null when it failed. Two
+/// engines can only send each other simple values, lists and maps.
 void serveHiddenMessages(
   HiddenStore store, {
   required Future<void> Function(BlockedSms) release,
@@ -66,12 +67,12 @@ Future<void> _answer(
   Future<void> Function(BlockedSms) release,
 ) async {
   await for (final request in requests) {
-    final (reply, toRelease) = request as (SendPort, Map<String, Object?>?);
+    final [reply as SendPort, toRelease as Map?] = request as List;
     try {
       if (toRelease == null) {
         reply.send([for (final sms in await store.all()) sms.toJson()]);
       } else {
-        await release(BlockedSms.fromJson(toRelease));
+        await release(BlockedSms.fromJson(toRelease.cast<String, Object?>()));
         reply.send(true);
       }
     } on Object catch (e) {
@@ -112,7 +113,7 @@ class BackgroundHiddenMessages implements HiddenMessages {
     }
     final reply = ReceivePort();
     try {
-      port!.send((reply.sendPort, toRelease));
+      port!.send([reply.sendPort, toRelease]);
       final Object? answer = await reply.first.timeout(timeout);
       return answer ?? (throw StateError('The background engine failed'));
     } finally {
