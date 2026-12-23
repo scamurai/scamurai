@@ -98,7 +98,7 @@ class MmsReceiver {
           match[1]!,
     ]..sort();
     var waiting = 0;
-    final seen = <String>{};
+    final seen = <(int, String)>{};
     for (final name in names) {
       try {
         if (await _continue(name, seen)) waiting++;
@@ -113,11 +113,19 @@ class MmsReceiver {
   }
 
   /// Returns true while the message is not here yet.
-  Future<bool> _continue(String name, Set<String> seen) async {
+  Future<bool> _continue(String name, Set<(int, String)> seen) async {
     final [receivedMs, subscription] = [
       for (final part in name.split('_')) int.parse(part),
     ];
     final received = DateTime.fromMillisecondsSinceEpoch(receivedMs);
+    // It could never be stored or hidden. It is not encrypted here, so it
+    // stays no longer than a hidden message. This comes before everything
+    // that can fail, or it would stay for as long as that fails.
+    if (now().difference(received) > HiddenStore.retention) {
+      _log('an undecided MMS was dropped after 30 days');
+      await _finish(name);
+      return false;
+    }
     final MmsNotification? notification;
     try {
       notification = readMmsNotification(
@@ -138,25 +146,19 @@ class MmsReceiver {
     if (url.endsWith('=') && await phone.appendsTransactionId(subscription)) {
       url += notification.transactionId;
     }
-    // The same notification twice.
-    if (!seen.add(url)) {
+    // The same notification twice. On the other SIM the same address can be
+    // another message.
+    if (!seen.add((subscription, url))) {
       await _finish(name);
       return false;
     }
-    final id = sha256.convert(utf8.encode(url)).toString();
+    final id = sha256.convert(utf8.encode('$subscription $url')).toString();
 
     final pdu = _file(name, 'pdu');
     // Stored before the app stopped, or released from the spam folder: it is
     // not judged or notified again.
     final isSaved = await phone.isSaved(id);
     if (!isSaved && await pdu.exists()) {
-      // It could never be stored or hidden. It is not encrypted here, so it
-      // stays no longer than a hidden message.
-      if (now().difference(received) > HiddenStore.retention) {
-        _log('a downloaded MMS was dropped after 30 days');
-        await _finish(name);
-        return false;
-      }
       final bytes = await pdu.readAsBytes();
       final MmsContent content;
       try {

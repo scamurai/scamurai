@@ -64,6 +64,10 @@ TestPart textPart(String text) => (
 TestPart filePart(String type, List<int> data) =>
     (headers: _text(type), data: data);
 
+/// A part whose type is sent as its number in one byte.
+TestPart numberedPart(int type, String text) =>
+    (headers: [0x80 | type], data: utf8.encode(text));
+
 /// A part of [type] whose bytes are written as [encoding].
 TestPart encodedPart(String type, String encoding, String data) => (
   headers: [

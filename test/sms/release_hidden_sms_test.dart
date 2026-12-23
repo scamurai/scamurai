@@ -61,6 +61,25 @@ void main() {
     for (final m in await phone.messages(scam.sender)) m.body,
   ];
 
+  test('a picture message with the same words, time and sender is another '
+      'message', () async {
+    await phone.saveIncoming(
+      Message(
+        id: 'mms-123',
+        address: scam.sender,
+        body: scam.body,
+        timestamp: scam.timestamp,
+        isIncoming: true,
+      ),
+    );
+    await release();
+    expect(await conversation(), ['day 12', scam.body, scam.body, 'day 14']);
+    expect(await hidden.all(), isEmpty);
+    // The SMS itself is still not saved twice.
+    await release();
+    expect(await conversation(), hasLength(4));
+  });
+
   test('goes back to its original time and place', () async {
     await release();
     expect(await conversation(), ['day 12', scam.body, 'day 14']);

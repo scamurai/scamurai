@@ -29,6 +29,9 @@ class Message {
   /// Unique within the repository.
   final String id;
 
+  /// Whether this is a stored picture message; `SmsStore.kt` marks its id.
+  bool get isMms => id.startsWith('mms-');
+
   /// The other side's phone number or sender ID; groups the conversation.
   final String address;
 

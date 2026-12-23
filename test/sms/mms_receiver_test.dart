@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
 import 'package:safesms/filter/protection_mode.dart';
+import 'package:safesms/filter/reputation_filter.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -28,21 +29,24 @@ void main() {
   ProtectionMode? mode;
   String? contact;
 
-  MmsReceiver receiver({SmsFilter filter = const FakeSmsFilter()}) =>
-      MmsReceiver(
-        folder: folder,
-        handler: IncomingSmsHandler(
-          filter: filter,
-          repository: phone,
-          hiddenStore: hidden,
-          lookupContact: (_) async => contact,
-          readMode: () async => mode,
-          notify: (address, title, body) async => notified.add('$title|$body'),
-        ),
-        hiddenStore: hidden,
-        phone: phone,
-        now: () => now,
-      );
+  MmsReceiver receiver({
+    SmsFilter filter = const FakeSmsFilter(),
+    ReputationFilter? reputation,
+  }) => MmsReceiver(
+    folder: folder,
+    handler: IncomingSmsHandler(
+      filter: filter,
+      checkReputation: reputation?.check,
+      repository: phone,
+      hiddenStore: hidden,
+      lookupContact: (_) async => contact,
+      readMode: () async => mode,
+      notify: (address, title, body) async => notified.add('$title|$body'),
+    ),
+    hiddenStore: hidden,
+    phone: phone,
+    now: () => now,
+  );
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('safesms_mms');
@@ -249,6 +253,27 @@ void main() {
         ),
         true,
       ),
+      for (final number in const [
+        0x02, // text/html
+        0x08, // WML
+        0x27, // XML
+        0x28,
+        0x2D, // service indication
+        0x3B, // the two XHTML types
+        0x45,
+      ])
+        'a scam link in a part of type number $number': (
+          numberedPart(number, '$page<a href="$scam">שלום</a>'),
+          true,
+        ),
+      for (final type in const [
+        'application/xhtml+xml',
+        'application/vnd.wap.xhtml+xml',
+      ])
+        'a scam link in $type': (
+          filePart(type, utf8.encode('$page<a href="$scam">שלום</a>')),
+          true,
+        ),
       'a web page without links': (
         filePart('text/html', utf8.encode('$page<p>שלום</p>')),
         false,
@@ -348,6 +373,139 @@ void main() {
     expect(await mms.process(), 0);
     expect(files(), isEmpty);
     expect(await hidden.all(), isEmpty);
+  });
+
+  group('what the server is asked', () {
+    late HttpServer server;
+    late ReputationFilter reputation;
+    late List<Object?> requests;
+
+    setUp(() async {
+      requests = [];
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        requests.add(jsonDecode(await utf8.decoder.bind(request).join()));
+        request.response.write(jsonEncode({'verdict': 'safe'}));
+        await request.response.close();
+      });
+      reputation = ReputationFilter.fromEndpoint(
+        'http://127.0.0.1:${server.port}',
+        timeout: const Duration(seconds: 5),
+        allowLoopbackHttp: true,
+      )!;
+    });
+
+    tearDown(() async {
+      reputation.close();
+      await server.close(force: true);
+    });
+
+    /// Receives a picture with [part]; the filter itself finds nothing.
+    Future<void> receive(TestPart part) async {
+      phone.server['http://mmsc.example/m1'] = mmsMessage([
+        part,
+        filePart('image/png', onePixel),
+      ]);
+      await arrive();
+      final mms = receiver(reputation: reputation);
+      await mms.process();
+      phone.finishDownloads();
+      expect(await mms.process(), 0);
+    }
+
+    test('only the website of an ordinary link', () async {
+      await receive(
+        textPart('https://safe.example/?token=1&document=patient-42.pdf'),
+      );
+      expect(requests, [
+        {'hostname': 'safe.example'},
+      ]);
+      expect(phone.saved, hasLength(1));
+    });
+
+    final start = 'https://safe.example/?token='.padRight(690, 'a');
+    final private = <String, TestPart>{
+      'a long link with a file name in it': textPart(
+        '$start&document=patient-42.pdf&padding='.padRight(1073, 'b'),
+      ),
+      'a link in a web page with a space in it': filePart(
+        'text/html',
+        utf8.encode('<a href="https://safe.example/?d=my patient-42.pdf">'),
+      ),
+      'a file name as a link in a web page': filePart(
+        'text/html',
+        utf8.encode('<a href="patient-42.pdf">x</a>'),
+      ),
+      'a contact card': filePart(
+        'text/x-vcard',
+        utf8.encode('URL:https://safe.example/\nNOTE:patient-42.pdf'),
+      ),
+    };
+    private.forEach((name, part) {
+      test('nothing for $name, which is hidden', () async {
+        await receive(part);
+        expect(requests, isEmpty);
+        expect(phone.saved, isEmpty);
+        expect(await hidden.all(), hasLength(1));
+      });
+    });
+
+    test('nothing for a long text without links, which arrives', () async {
+      await receive(textPart('א' * 1500));
+      expect(requests, isEmpty);
+      expect(phone.saved, hasLength(1));
+    });
+  });
+
+  test('an undecided message is dropped after 30 days, also when the phone '
+      'does not answer', () async {
+    for (final url in ['http://mmsc.example/m1', 'http://mmsc.example/?id=']) {
+      final received = now;
+      final name = await arrive(notification: mmsNotification(url: url));
+      await File(
+        '${folder.path}/$name.pdu',
+      ).writeAsBytes(mmsMessage([textPart('שלום')]));
+      phone.unavailable = true;
+      final mms = receiver();
+      now = received.add(const Duration(days: 29));
+      expect(await mms.process(), 1);
+      expect(files(), hasLength(2));
+      now = received.add(const Duration(days: 31));
+      expect(await mms.process(), 0);
+      expect(files(), isEmpty);
+    }
+    expect(await hidden.all(), isEmpty);
+    expect(phone.saved, isEmpty);
+  });
+
+  test('the same address on two SIMs is two messages, but a repeated '
+      'notification on one SIM is not', () async {
+    phone.server['http://mmsc.example/m1'] = mmsMessage([textPart('שלום')]);
+    Future<void> arriveTwice() async {
+      await arrive(notification: mmsNotification(transactionId: 'A'));
+      await arrive(
+        notification: mmsNotification(transactionId: 'B'),
+        subscription: 2,
+      );
+    }
+
+    await arriveTwice();
+    now = now.add(const Duration(seconds: 1));
+    await arriveTwice();
+    final mms = receiver();
+    await mms.process();
+    expect(phone.downloads, hasLength(2));
+    phone.finishDownloads();
+    expect(await mms.process(), 0);
+    expect(phone.saved, hasLength(2));
+    expect({for (final m in phone.saved) m.mms!.id}, hasLength(2));
+
+    // Repeated once more after it was stored.
+    now = now.add(const Duration(seconds: 1));
+    await arriveTwice();
+    expect(await mms.process(), 0);
+    expect(phone.downloads, hasLength(2));
+    expect(phone.saved, hasLength(2));
   });
 
   for (final secondFirst in [false, true]) {
@@ -501,9 +659,11 @@ class _Phone extends FakeMessageRepository implements MmsPhone {
   final _running = <String, String>{};
   bool refuses = false;
   bool appends = false;
+  bool unavailable = false;
 
   @override
-  Future<bool> appendsTransactionId(int subscription) async => appends;
+  Future<bool> appendsTransactionId(int subscription) async =>
+      unavailable ? throw StateError('no SIM') : appends;
 
   @override
   Future<void> saveIncoming(Message message) async {
@@ -542,6 +702,7 @@ class _Phone extends FakeMessageRepository implements MmsPhone {
   ) async => answers.add('$name $url $subscription');
 
   @override
-  Future<bool> isSaved(String id) async =>
-      saved.any((message) => message.mms?.id == id);
+  Future<bool> isSaved(String id) async => unavailable
+      ? throw StateError('the store cannot be read')
+      : saved.any((message) => message.mms?.id == id);
 }

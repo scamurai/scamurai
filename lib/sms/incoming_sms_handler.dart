@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../filter/link_finder.dart';
 import '../filter/protection_mode.dart';
 import '../filter/sms_filter.dart';
 import '../filter/whitelist.dart';
@@ -116,7 +117,9 @@ class IncomingSmsHandler {
     final localVerdict = toCheck == null && !sms.isContact
         ? Verdict.suspicious
         : filter.decide(sms);
-    final checkedVerdict = await checkReputation?.call(sms, localVerdict);
+    final checkedVerdict = mms == null || mms.content.canLookUpLinks
+        ? await checkReputation?.call(sms, localVerdict)
+        : _withoutLookup(sms, localVerdict);
     var verdict = checkedVerdict ?? localVerdict;
     // Contacts are never checked, and a website that is only on the trusted
     // list (the server did not answer) is not checked either.
@@ -196,6 +199,18 @@ class IncomingSmsHandler {
       );
     }
     return verdict;
+  }
+
+  /// The answer of [checkReputation] when the server may not be asked: as if
+  /// it did not answer, so a link is suspicious.
+  Verdict? _withoutLookup(Sms sms, Verdict localVerdict) {
+    if (checkReputation == null) return null;
+    if (sms.isContact || localVerdict != Verdict.safe) return localVerdict;
+    try {
+      return findLinks(sms.body).isEmpty ? localVerdict : Verdict.suspicious;
+    } on FormatException {
+      return Verdict.suspicious;
+    }
   }
 
   /// Whether strict mode hides [sms] because the user does not know its

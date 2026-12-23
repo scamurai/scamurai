@@ -76,7 +76,7 @@ class MmsContent {
     if (!isReadable) return null;
     final hidden = [
       for (final part in parts)
-        if (!part.isText && part.type.startsWith('text/') || part.isHtml)
+        if (!part.isText && part.type.startsWith('text/') || part.isMarkup)
           part.text,
     ];
     final length = [text, ...hidden].fold(0, (sum, t) => sum + t.length);
@@ -85,13 +85,19 @@ class MmsContent {
       [
         text,
         for (final part in parts)
-          if (part.isHtml)
+          if (part.isMarkup)
             _htmlText(part.text)
           else if (!part.isText && part.type.startsWith('text/'))
             part.text,
       ].where((text) => text.isNotEmpty).join('\n'),
     );
   }
+
+  /// Whether websites in [checkedText] may be looked up on the server: only
+  /// when it is exactly the [text] of the message. In pieces of a long link,
+  /// or in a part that is not shown, something private such as a file name
+  /// can look like a website, and it must not leave the phone.
+  bool get canLookUpLinks => checkedText == text;
 
   /// Longest text that is checked, in characters: ten full pages. The filter
   /// runs in the engine that receives every SMS, so it must not take long.
@@ -134,14 +140,22 @@ class MmsPart {
   /// Whether this is text to read.
   bool get isText => type == 'text/plain';
 
-  /// Whether this is a web page.
-  bool get isHtml =>
-      type == 'text/html' ||
-      type == 'application/xhtml+xml' ||
-      type == 'application/vnd.wap.xhtml+xml';
+  /// Whether this is a web page or similar, with text and links inside tags.
+  bool get isMarkup =>
+      !isLayout &&
+      (type.endsWith('+xml') ||
+          const {
+            'text/html',
+            'text/xml',
+            'application/xml',
+            'text/vnd.wap.wml',
+            'text/vnd.wap.si',
+            'text/vnd.wap.sl',
+          }.contains(type));
 
   /// Whether this only says how a slide show places the other parts.
-  bool get isLayout => type == 'application/smil';
+  bool get isLayout =>
+      type == 'application/smil' || type == 'application/smil+xml';
 
   /// The bytes as text.
   String get text => _decodeText(data, charset);
@@ -344,7 +358,7 @@ bool _readBody(
       contentLocation: headers[_partContentLocation],
     );
     parts.add(part);
-    return !(part.type.startsWith('text/') || part.isHtml) ||
+    return !(part.type.startsWith('text/') || part.isMarkup) ||
         _knownEncodings.contains(encoding) && _isReadableCharset(type.charset);
   }
   if (depth > 4) throw const FormatException('MMS nested too deep');
@@ -627,12 +641,19 @@ const _charsetNumbers = {
   'utf-16': 1015,
 };
 
-/// The content types with a number that an MMS uses.
+/// The content types with a number that an MMS uses, or that can hold text.
+/// The numbers are those of Android's `PduContentTypes`.
 const _knownTypes = {
+  0x01: 'text/*',
   0x02: 'text/html',
   0x03: 'text/plain',
+  0x04: 'text/x-hdml',
+  0x05: 'text/x-ttml',
   0x06: 'text/x-vcalendar',
   0x07: 'text/x-vcard',
+  0x08: 'text/vnd.wap.wml',
+  0x09: 'text/vnd.wap.wmlscript',
+  0x0A: 'text/vnd.wap.wta-event',
   0x0B: 'multipart/*',
   0x0C: 'multipart/mixed',
   0x0F: 'multipart/alternative',
@@ -644,5 +665,15 @@ const _knownTypes = {
   0x22: 'application/vnd.wap.multipart.*',
   0x23: 'application/vnd.wap.multipart.mixed',
   0x26: 'application/vnd.wap.multipart.alternative',
+  0x27: 'application/xml',
+  0x28: 'text/xml',
+  0x2D: 'text/vnd.wap.si',
+  0x2F: 'text/vnd.wap.sl',
+  0x31: 'text/vnd.wap.co',
   0x33: 'application/vnd.wap.multipart.related',
+  0x35: 'text/vnd.wap.connectivity-xml',
+  0x3B: 'application/xhtml+xml',
+  0x3C: 'application/wml+xml',
+  0x3D: 'text/css',
+  0x45: 'application/vnd.wap.xhtml+xml',
 };

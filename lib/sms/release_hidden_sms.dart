@@ -28,7 +28,6 @@ Future<void> releaseHiddenSms(
   readMessages,
   required Future<bool> Function(String id) isMmsSaved,
 }) => hiddenStore.moveInTurn(() async {
-  await released.add(sms);
   final mmsId = sms.mms;
   if (mmsId != null) {
     // By its id: two pictures without text can have the same sender and time.
@@ -49,6 +48,8 @@ Future<void> releaseHiddenSms(
     await hiddenStore.remove(sms);
     return;
   }
+  // Only for an SMS: the cleanup never touches picture messages.
+  await released.add(sms);
   final sameTime = await readMessages(
     sms.sender,
     before: sms.timestamp.add(const Duration(milliseconds: 1)),
@@ -56,6 +57,8 @@ Future<void> releaseHiddenSms(
   final alreadySaved = sameTime.any(
     (message) =>
         message.isIncoming &&
+        // A picture message with the same words is another message.
+        !message.isMms &&
         message.timestamp == sms.timestamp &&
         message.body == sms.body,
   );
