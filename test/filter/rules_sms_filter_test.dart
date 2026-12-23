@@ -156,6 +156,47 @@ void main() {
     }
   });
 
+  test(
+    'offline rules hold international hosts, including trusted subdomains',
+    () {
+      final offline = RulesSmsFilter.fromJson('[]', '[]');
+      for (final text in [
+        'пример.рф/x',
+        'www.דוגמה.com/שלום',
+        'https://مثال.com/track',
+        'https://www.gov.il/a пример.рф:8080/x',
+        'https://xn--bcher-kva.gov.il/x',
+        'https://לgov.il/x',
+        'пример。safe.example/x',
+        'пример．рф',
+        'whatsapp://send?text=https://пример.рф/x',
+      ]) {
+        expect(offline.decide(sms(text)), Verdict.suspicious, reason: text);
+        expect(
+          offline.decide(sms(text, isContact: true)),
+          Verdict.safe,
+          reason: text,
+        );
+      }
+    },
+  );
+
+  test('ordinary text and international navigation remain safe offline', () {
+    final offline = RulesSmsFilter.fromJson('[]', '[]');
+    for (final text in [
+      'היכנסו לgov.il/a.',
+      'https://gov.il/a לפרטים ב-gov.il',
+      'לפרטים.https://gov.il/a',
+      'لديك موعد.للتفاصيل https://gov.il/a',
+      'תודה.Dan https://www.gov.il/x',
+      'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
+      'https://www.gov.il/דף?שם=דנה#صفحة',
+      'https://www.gov.il/?next=https://пример.рф',
+    ]) {
+      expect(offline.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
+
   final tinyRules = jsonEncode([
     {
       'id': 'urgent',

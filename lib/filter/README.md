@@ -1,7 +1,7 @@
 # lib/filter
 
 **Owner: Filter team. Sprint 0 scope: offline rules and a bundled domain list.**
-The engine and link finder use pure Dart, with no platform or network calls.
+The rules and link finder run offline. The optional reputation check runs after them.
 
 | File | Purpose |
 |---|---|
@@ -11,7 +11,8 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `protection_mode.dart` | `ProtectionMode`, strict or filter, and the store that remembers the choice |
 | `whitelist.dart` | `Whitelist`: the bundled trusted senders and websites plus the user's own, and the store that keeps the user's |
 | `organisation_links.dart` | `OrganisationLinks`: a message that names an organisation but links to a website that is not its own |
-| `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
+| `link_finder.dart` | Link hosts and exact/subdomain blocklist matching |
+| `reputation_filter.dart` | Optional hostname lookups for incoming messages |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
 | `data/trusted_senders.json` | Sender names that come trusted, each with its source |
@@ -31,15 +32,17 @@ The engine and link finder use pure Dart, with no platform or network calls.
    to a website that is not its own is `suspicious`, never `malicious`. A link to
    another trusted organisation does not count, because they write about each other.
    Only for new messages: the setup cleanup leaves this check out.
-6. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
+6. In new messages, an international hostname or Punycode label (`xn--`) is
+   `suspicious` even when reputation checks are off. A trusted website cannot
+   undo this decision. The path, query and fragment may use any language.
+7. Otherwise return `safe`. A link, urgency or a brand name alone does not block.
 
 All rules require links plus phrase combinations. They are a baseline,
 not a validated scam detector. They do not authenticate brands or detect every
 scam, including scams without links. Phrase matching can also flag a legitimate
 warning that quotes scam text; review false blocks with F2's dataset. Both
 suspicious and malicious messages are hidden by the App team's handler.
-Unicode domain names, obfuscated links and remotely updated rules are outside
-this first implementation. No backend, online lookup or machine-learning model.
+The offline rules do not resolve internationalised domains or follow redirects.
 
 ## Strict mode
 
@@ -52,9 +55,9 @@ messages from the user's own family.
 
 ## Whitelist
 
-Sender names can be faked, so being on the whitelist never makes a message
-safe: the blocklist and the rules decide first. A trusted website only helps
-when the reputation server does not know it or does not answer in time.
+Sender names can be faked. A trusted sender passes the strict-mode sender
+check, but a local block or a malicious server verdict still wins. A trusted
+website can affect the [final delivery decision](#optional-incoming-link-reputation).
 
 To add a bundled sender, use the name exactly as it appears on a real SMS and
 say where it was seen. Names are compared whole: `israel_post` is trusted,
@@ -192,22 +195,42 @@ For other messages with links, the phone checks up to four distinct hostnames
 concurrently within one 650 ms budget. Each `POST /check` carries only a
 hostname, e.g. `{"hostname":"pay.example.com"}`. Paths, queries, fragments,
 credentials, IP addresses and local-network names stay on the phone.
+
+The reputation check flags non-ASCII hostnames and Punycode labels
+(`xn--`) as `suspicious` before making any requests. Paths, queries and
+fragments can contain any language. A filename such as `gov.il/מסמך.pdf`
+does not count as a second hostname. For an app link such as
+`whatsapp://send?text=https://example.com/מסמך`, the phone checks only
+`example.com`. A URL inside a web page's query stays private.
+
 If punctuation in a path, query or fragment could introduce a second link,
 the phone keeps that text private and treats the message as suspicious.
 For example, `https://www.gov.il/info,https://club.example/visit` sends
 only `www.gov.il`, and trust in the first host cannot clear the message.
 
-The phone checks each link's scheme and port before trusting a host. Only
-HTTPS on the standard port can pass. Shared platforms and short links can
-point to content anyone controls. `hasOnlyCheckableLinks` in
-`whitelist.dart` keeps such a message from getting the Checked label. That
-label needs a safe answer from the server for every link, so a message that is
-delivered only because its website is on the trusted list, while the server
-does not answer, shows Unknown sender. The filter holds these messages as
-suspicious along with unknown, unavailable or excess hosts. A malicious
-result takes precedence.
-Legitimate links with unknown reputation can also be held by this policy.
-Setup cleanup of historical messages still uses the existing offline filter.
+The reputation check treats a bare website as HTTPS. It checks the hostname
+even for `http://`, a nonstandard port such as `:8443`, or a shared site or
+shortener. A malicious answer wins in every case. A safe answer alone only
+clears HTTPS on port 443, with every link verified. Unknown or unavailable
+hosts, extra hosts beyond the limit, and shared sites count as suspicious.
+The reputation check uses the personal trusted list's exclusions for shared
+sites and shorteners, including their subdomains.
+
+The incoming SMS handler then applies the bundled and personal trusted
+website lists. If the local rules passed and the reputation check returned
+`suspicious`, the handler can still deliver a message when it recognises all
+links and trusts every hostname. This fallback checks hosts regardless of
+scheme or port. For example, `http://www.gov.il/visit` and
+`https://www.gov.il:8443/visit` can both pass. An untrusted host does not
+get this exception. Neither an offline block nor a `malicious` answer can be
+overridden. Strict mode still checks the sender before delivery.
+
+The Checked label requires `hasOnlyCheckableLinks` in `whitelist.dart` and
+a safe server result for every link. Trusting a website locally can allow
+delivery when the server does not answer, but it cannot earn that label.
+
+Setup cleanup keeps its previous offline rules. It skips the international
+hostname and organisation checks.
 
 ### Android verification
 

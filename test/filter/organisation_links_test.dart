@@ -47,9 +47,6 @@ void main() {
       'رسالة من البنك: بنك هبوعليم https://hapoalim.example/a',
       'בנק-לאומי: מידע חדש https://leumi-news.example/a',
       'מזרחי־טפחות: מידע חדש https://mizrahi.example/a',
-      // Nobody can say where a link like this goes.
-      'בנק לאומי: מידע חדש https://пример.рф/a',
-      'בנק לאומי https://www.leumi.co.il/a https://пример.рф/a',
       // One real link does not cover for another one.
       'בנק לאומי https://www.leumi.co.il/a https://other.example/b',
     ]) {
@@ -59,6 +56,21 @@ void main() {
       });
     }
   });
+
+  for (final body in [
+    'בנק לאומי: מידע חדש https://пример.рф/a',
+    'בנק לאומי https://www.leumi.co.il/a https://пример.рф/a',
+  ]) {
+    test(
+      'international host is held even without organisation checks: $body',
+      () {
+        expect(links.hasMismatch(body), isTrue);
+        expect(before.decide(sms(body)), Verdict.suspicious);
+        expect(filter.decide(sms(body)), Verdict.suspicious);
+        expect(filter.withoutOrganisations.decide(sms(body)), Verdict.safe);
+      },
+    );
+  }
 
   group('not a mismatch:', () {
     for (final body in [

@@ -5,26 +5,9 @@ import 'dart:typed_data';
 
 import 'link_finder.dart';
 import 'sms_filter.dart';
+import 'whitelist.dart';
 
-/// Shared hosts cannot vouch for the particular page or redirect in an SMS.
-/// A trust label must never mark these links as Checked, even when offline.
-bool isSharedLinkHost(String host) => isBlockedHost(host, const [
-  'bit.ly',
-  'did.li',
-  'tinyurl.com',
-  't.co',
-  'goo.gl',
-  'shorturl.at',
-  'cutt.ly',
-  'is.gd',
-  'sites.google.com',
-  'docs.google.com',
-  'forms.google.com',
-  'forms.gle',
-  'github.io',
-  'replit.app',
-  'wixsite.com',
-]);
+export 'whitelist.dart' show isSharedLinkHost;
 
 /// Refines a locally safe incoming SMS using the optional reputation service.
 /// Local blocks and saved contacts never need a request.
@@ -72,21 +55,12 @@ class ReputationFilter {
   Future<Verdict> check(Sms sms, Verdict localVerdict) async {
     if (sms.isContact || localVerdict != Verdict.safe) return localVerdict;
     final List<Uri> links;
-    var canTrustAll = true;
+    bool canTrustAll;
     try {
-      final text = sms.body.replaceAllMapped(_linkTail, (match) {
-        // A comma or bracket can separate two links or be part of a URL.
-        // Keep the whole tail private, but don't vouch for a possible second
-        // site just because the first one is trusted.
-        final tail = match[2]!;
-        final boundary = tail.indexOf(_linkBoundary);
-        if (boundary >= 0 &&
-            findLinks(tail.substring(boundary + 1)).isNotEmpty) {
-          canTrustAll = false;
-        }
-        return match[1]!;
-      });
-      links = findLinks(text);
+      final scan = scanLinkHosts(sms.body);
+      if (scan == null) return Verdict.suspicious;
+      links = scan.links;
+      canTrustAll = scan.canTrustAll;
     } on FormatException {
       return Verdict.suspicious;
     }
@@ -94,8 +68,7 @@ class ReputationFilter {
     final endpoint = _endpoint;
     if (endpoint == null) return Verdict.suspicious;
 
-    // The server only sees the hostname. Check every link's transport and
-    // shared-host status here, even when another link has the same host.
+    // Check each link's transport before deduplicating the hostnames.
     final hosts = <String>{};
     for (final link in links) {
       if (link.userInfo.isNotEmpty ||
@@ -106,9 +79,7 @@ class ReputationFilter {
         canTrustAll = false;
         continue;
       }
-      if (link.scheme != 'https' ||
-          link.port != 443 ||
-          isSharedLinkHost(link.host)) {
+      if (link.scheme != 'https' || link.port != 443) {
         canTrustAll = false;
       }
       // Still look up these hosts so a malicious verdict takes precedence.
@@ -128,7 +99,8 @@ class ReputationFilter {
       if (malicious.isCompleted) return Verdict.malicious;
       return canTrustAll &&
               hosts.length <= _maxHosts &&
-              results.every((result) => result == Verdict.safe)
+              results.every((result) => result == Verdict.safe) &&
+              !hosts.any(isSharedLinkHost)
           ? Verdict.safe
           : Verdict.suspicious;
     });
@@ -196,19 +168,6 @@ class ReputationFilter {
     );
   }
 }
-
-// Use the same punctuation boundaries as findLinks. An explicit authority
-// must stop before the next link even if the first URL has no path.
-const _linkSeparators =
-    r'''<>"'()\[\]{},;،\u200e\u200f\u202a-\u202e\u2066-\u2069''';
-final _linkBoundary = RegExp('[$_linkSeparators]');
-final _linkTail = RegExp(
-  r'(https?://[^\s/?#'
-  '$_linkSeparators'
-  r']*|'
-  r'\.(?:[a-z]{2,63}|[0-9]{1,3})\.?(?::\d+)?)([/?#]\S*)',
-  caseSensitive: false,
-);
 
 // findLinks accepts ASCII domains and dotted IPv4 literals.
 final _localOrNumericSuffix = RegExp(

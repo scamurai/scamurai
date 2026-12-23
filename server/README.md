@@ -50,8 +50,10 @@ unavailable, which can hold legitimate messages as suspicious.
    the age lookup. A configured Safe Browsing failure or timeout still returns
    `unknown` even for a trusted entry.
 
-The phone additionally requires HTTPS on the standard port and treats shared
-platforms and shorteners as unverified. See the [phone policy](../lib/filter/README.md#optional-incoming-link-reputation).
+The phone treats plain HTTP, nonstandard ports and shared sites as unverified.
+Its trusted website list can still allow delivery for a trusted host, including
+over HTTP or another port. A malicious verdict always wins. See the
+[phone policy](../lib/filter/README.md#optional-incoming-link-reputation).
 All lookups for one SMS share 650 ms. Both provider calls on the server share
 `LOOKUP_TIMEOUT_MS` (450 ms by default, maximum 500). An isolate caches
 Safe Browsing answers by hostname for Google's specified duration and

@@ -4,7 +4,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/reputation_filter.dart';
+import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/filter/whitelist.dart';
+import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/hidden_store.dart';
+import 'package:safesms/sms/incoming_sms_handler.dart';
 
 Sms sms(String body, {bool contact = false}) => Sms(
   sender: '+972500000011',
@@ -53,6 +58,242 @@ void main() {
     addTearDown(result.close);
     return result;
   }
+
+  group('link privacy and trust (#176)', () {
+    setUp(() {
+      respond = (response, _) async => response.write('{"verdict":"safe"}');
+    });
+
+    for (final address in [
+      'пример.рф',
+      'пример.рф:8080',
+      'https://[::1]',
+      'https://[2001:db8::1]:8443',
+      'a.xn--p1ai',
+      'a.xn--p1ai.',
+      'xn--e1afmkfd.xn--p1ai:443',
+      'ב-safe.example',
+      'safe.example:99999999',
+      '3.90',
+    ]) {
+      test(
+        'keeps paths, queries and fragments private after $address',
+        () async {
+          final checker = filter();
+          for (final tail in [
+            '/?mail=john.smith.com',
+            '?a=priv.example.com',
+            '/x,priv.example.com',
+            '#ref=priv.example.com',
+            '/next=https://priv.example.com',
+          ]) {
+            requests.clear();
+            await checker.check(sms('$address$tail'), Verdict.safe);
+            expect(requests, isEmpty, reason: '$address$tail');
+          }
+        },
+      );
+    }
+
+    test('blocks non-English hosts before any network request', () async {
+      final checker = filter();
+      for (final address in [
+        'пример.рф/x',
+        'https://пример.рф/abc',
+        'דוגמה.ישראל',
+        'דוגמה.Com',
+        'пример.Com',
+        'пример。safe.example/x',
+        'пример．рф',
+        'пример｡safe.example',
+        'https://مثال.com/',
+        'https://bücher.example/x',
+        'pay.сom/account', // Cyrillic letter in the suffix.
+        'https://пример/x',
+        'https://xn--bcher-kva.example/x',
+        'a.xn--p1ai',
+        'https://www.gov.il https://exаmple.org/x', // Cyrillic а.
+      ]) {
+        expect(
+          await checker.check(sms(address), Verdict.safe),
+          Verdict.suspicious,
+          reason: address,
+        );
+        expect(requests, isEmpty, reason: address);
+      }
+    });
+
+    test('only the complete ASCII hostname leaves the phone', () async {
+      final checker = filter();
+      for (final text in [
+        'https://Pay.Sub.Example/מסמך/שלי?שם=מיכל#פרטי',
+        'pay.sub.example/وثيقة?next=hidden.example',
+        'https://pay.sub.example/пример.рф',
+        'whatsapp://send?text=https://pay.sub.example/مسار?x=priv.example',
+        '(whatsapp://send?text=https://pay.sub.example/track)',
+        '\u200fwhatsapp://send?text=https://pay.sub.example/track\u200f',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(text), Verdict.safe),
+          Verdict.safe,
+          reason: text,
+        );
+        expect(requests, [
+          {'hostname': 'pay.sub.example'},
+        ], reason: text);
+      }
+    });
+
+    test(
+      'partial, local and app addresses never expose a query value',
+      () async {
+        final checker = filter();
+        for (final text in [
+          'https://[::1/?mail=priv.example.com',
+          '[::1]/?mail=priv.example.com',
+          'https://safe.example(1)/?mail=john.smith.com',
+          'localhost/?mail=priv.example.com',
+          'safe.example..?a=priv.example.com',
+          'whatsapp://send?a=priv.example.com',
+        ]) {
+          requests.clear();
+          await checker.check(sms(text), Verdict.safe);
+          expect(requests, isEmpty, reason: text);
+        }
+      },
+    );
+
+    test('a trusted site cannot clear an unreadable second address', () async {
+      final checker = filter();
+      for (final other in [
+        'https://пример.рф/x',
+        'пример.рф:8080/x',
+        'xn--e1afmkfd.xn--p1ai?x',
+        'https://[::1]/?a=priv.example.com',
+      ]) {
+        for (final body in [
+          'https://www.gov.il/a $other',
+          '$other https://www.gov.il/a',
+        ]) {
+          requests.clear();
+          expect(
+            await checker.check(sms(body), Verdict.safe),
+            Verdict.suspicious,
+            reason: body,
+          );
+          if (other.contains('[::1]')) {
+            expect(requests, [
+              {'hostname': 'www.gov.il'},
+            ], reason: body);
+          } else {
+            expect(requests, isEmpty, reason: body);
+          }
+        }
+      }
+    });
+
+    test('ordinary text beside a safe link does not hide the SMS', () async {
+      final checker = filter();
+      for (final body in [
+        'Questions? support@gmail.com https://www.gov.il/track',
+        'תודה.Dan https://www.gov.il/x',
+        'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
+        'https://www.gov.il/x @dan.cohen',
+        'נא להביא ת.ז לתור https://www.gov.il/a',
+        'נא להביא ת.ז? https://www.gov.il/a',
+        'חשבונית.pdf? https://www.gov.il/a',
+        'לפרטים.https://www.gov.il/a',
+        'لديك موعد.للتفاصيل https://www.gov.il/a',
+      ]) {
+        requests.clear();
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.safe,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'www.gov.il'},
+        ], reason: body);
+      }
+    });
+
+    test('explicit links after text still get the server verdict', () async {
+      final checker = filter();
+      respond = (response, _) async =>
+          response.write('{"verdict":"malicious"}');
+      for (final prefix in ['hello?', 'foo://', 'ת.ז/', '3.90/']) {
+        requests.clear();
+        final body = '${prefix}https://evil.example/x';
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.malicious,
+          reason: body,
+        );
+        expect(requests, [
+          {'hostname': 'evil.example'},
+        ], reason: body);
+      }
+    });
+
+    test(
+      'a trusted hostname cannot undo an unreadable or malicious link',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('reputation_');
+        addTearDown(() => temp.delete(recursive: true));
+        final hidden = HiddenStore(File('${temp.path}/hidden'));
+        final handler = IncomingSmsHandler(
+          filter: RulesSmsFilter.fromJson('[]', '[]'),
+          checkReputation: filter().check,
+          readWhitelist: () async => Whitelist(
+            const BundledWhitelist(domains: {'gov.il'}),
+            const PersonalWhitelist(websites: ['evil.example']),
+          ),
+          repository: FakeMessageRepository(),
+          hiddenStore: hidden,
+          lookupContact: (_) async => null,
+          notify: (_, _, _) async => fail('An unverified link was delivered'),
+        );
+        Future<Verdict> receive(String body) => handler.handle(
+          sender: '+15550176000',
+          body: body,
+          timestamp: DateTime.utc(2026, 12, 23),
+        );
+
+        for (final other in [
+          'https://пример.рф/x',
+          'пример.рф:8080/x',
+          'xn--e1afmkfd.xn--p1ai?x',
+          'https://[::1]/x',
+          'https://xn--bcher-kva.gov.il/x',
+        ]) {
+          expect(
+            await receive('https://www.gov.il/a $other'),
+            Verdict.suspicious,
+            reason: other,
+          );
+        }
+        respond = (response, _) async =>
+            response.write('{"verdict":"malicious"}');
+        for (final prefix in ['ת.ז/', '3.90/']) {
+          expect(
+            await receive('${prefix}https://evil.example/x'),
+            Verdict.malicious,
+            reason: prefix,
+          );
+        }
+        expect(await hidden.all(), hasLength(7));
+      },
+    );
+
+    test('long, unbroken input cannot exhaust the stack', () async {
+      final checker = filter();
+      for (final text in ['1.2/' * 4000, 'a' * 10000]) {
+        expect(await checker.check(sms(text), Verdict.safe), Verdict.safe);
+      }
+      expect(requests, isEmpty);
+    });
+  });
 
   test('reuses the connection across messages', () async {
     final checker = filter();
@@ -190,8 +431,14 @@ void main() {
       'forms.google.com',
       'forms.gle',
       'tenant.github.io',
+      'www.google.com',
+      't.me',
+      'ow.ly',
+      'tenant.pages.dev',
+      'bucket.s3.amazonaws.com',
       'a.BIT.LY.',
     ]) {
+      expect(websiteToTrust(host), isNull, reason: host);
       expect(isSharedLinkHost(host), isTrue, reason: host);
       expect(
         await checker.check(sms('https://$host/forms/view'), Verdict.safe),
@@ -199,7 +446,12 @@ void main() {
         reason: host,
       );
     }
-    for (final host in ['notbit.ly', 'bit.ly.example', 'www.google.com']) {
+    for (final host in [
+      'notbit.ly',
+      'bit.ly.example',
+      'gov.il',
+      'www.gov.il',
+    ]) {
       expect(isSharedLinkHost(host), isFalse, reason: host);
     }
     expect(

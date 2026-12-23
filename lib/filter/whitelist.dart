@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'link_finder.dart';
-import 'reputation_filter.dart';
 import 'sender_trust.dart';
 
 /// The trusted senders and websites that come with the app.
@@ -120,7 +119,8 @@ class Whitelist {
     final hosts = findLinkHosts(text);
     return hosts.isNotEmpty &&
         hosts.every(trustsWebsite) &&
-        !hasUnreadableLink(text);
+        !hasUnreadableLink(text) &&
+        !hasInternationalHostname(text);
   }
 }
 
@@ -134,7 +134,7 @@ String? websiteToTrust(String input) {
   final host = hosts.single.replaceFirst(RegExp(r'^www\.'), '');
   if (_ipAddress.hasMatch(host) || !host.contains('.')) return null;
   if (_sharedSuffix.hasMatch(host)) return null;
-  return isBlockedHost(host, _sharedPlatforms) ? null : host;
+  return isSharedLinkHost(host) ? null : host;
 }
 
 /// Whether a website check says something about every link in [text]: there
@@ -145,10 +145,8 @@ bool hasOnlyCheckableLinks(String text) {
   final hosts = findLinkHosts(text);
   return hosts.isNotEmpty &&
       !hasUnreadableLink(text) &&
-      !hosts.any(
-        (host) =>
-            isSharedLinkHost(host) || isBlockedHost(host, _sharedPlatforms),
-      );
+      !hasInternationalHostname(text) &&
+      !hosts.any(isSharedLinkHost);
 }
 
 /// Keeps the [PersonalWhitelist] in a small file inside the app's own
@@ -264,6 +262,9 @@ final _sharedSuffix = RegExp(
   r'^(?:ac|biz|co|com|edu|gen|go|gob|gov|gv|idf|info|k12|ltd|me|muni|ne|net|'
   r'nom|or|org|plc|sch)\.[a-z]{2}$',
 );
+
+/// Shared platforms cannot vouch for the particular page in a message.
+bool isSharedLinkHost(String host) => isBlockedHost(host, _sharedPlatforms);
 
 /// Link shorteners, and places where anyone can publish a page.
 const _sharedPlatforms = {
