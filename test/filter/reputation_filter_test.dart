@@ -208,17 +208,13 @@ void main() {
       }
     });
 
-    test('email aliases never become lookup targets', () async {
+    test('ordinary email and mailto links stay private and safe', () async {
       final checker = filter();
       for (final address in [
-        'dana.cohen#work@example.com',
-        'dana.cohen/work@example.com',
-        'dana.cohen?work@example.com',
-        'dana.cohen#work@[192.0.2.1]',
+        'dana.cohen@example.com',
+        'dana.cohen+work@example.com',
         '"dana.cohen work"@example.com',
-        'dana.cohen#work%40example.com',
         'dana.cohen%40example.com',
-        'dana.cohen#work＠example.com',
         'dana.cohen @ example.com',
         'dana.cohen (work)@example.com',
         'mailto:www.dana.cohen/work@example.org',
@@ -243,11 +239,55 @@ void main() {
       }
     });
 
+    test('a possible website in an email is held without a lookup', () async {
+      final checker = filter();
+      for (final body in [
+        'dana.cohen#work@example.com',
+        'dana.cohen/work@example.com',
+        'dana.cohen?work@example.com',
+        'dana.cohen#work@[192.0.2.1]',
+        'dana.cohen#work%40example.com',
+        'dana.cohen#work＠example.com',
+        'החבילה ממתינה secure-pay.example/login@il.co',
+        'לתשלום secure-pay.example/pay/id@post.co',
+      ]) {
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.suspicious,
+          reason: body,
+        );
+        expect(requests, isEmpty, reason: body);
+      }
+    });
+
+    test(
+      'a trusted or safe site cannot clear a possible link in an email',
+      () async {
+        final checker = filter();
+        for (final body in [
+          'אישור https://www.gov.il/a secure-pay.example/login@il.co',
+          'https://www.gov.il,dana.cohen#work@example.com',
+          'dana.cohen#work@example.com,https://www.gov.il/path',
+          'www.gov.il/path dana.cohen#work@example.org',
+        ]) {
+          requests.clear();
+          expect(
+            await checker.check(sms(body), Verdict.safe),
+            Verdict.suspicious,
+            reason: body,
+          );
+          expect(requests, [
+            {'hostname': 'www.gov.il'},
+          ], reason: body);
+        }
+      },
+    );
+
     test('adjacent email and web addresses remain separate', () async {
       final checker = filter();
       for (final body in [
-        'https://ok.example,dana.cohen#work@example.com',
-        'dana.cohen#work@example.com,https://ok.example/path',
+        'https://ok.example,dana.cohen@example.com',
+        'dana.cohen@example.com,https://ok.example/path',
         'ok.example/@account',
         'ok.example/pay?email=dana.cohen@example.org',
       ]) {
@@ -278,7 +318,7 @@ void main() {
         'www.example.com/@account',
         'https://www.example.com/?mail=dana.cohen@example.org',
         'https://www.example.com/#dana.cohen@example.org',
-        'www.example.com/path dana.cohen#work@example.org',
+        'www.example.com/path dana.cohen@example.org',
       ]) {
         requests.clear();
         expect(

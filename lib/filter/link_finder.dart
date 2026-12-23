@@ -332,22 +332,32 @@ final _webNavigation = RegExp(
   caseSensitive: false,
 );
 
-String _hideEmailNames(String text) {
-  if (!_mailSeparator.hasMatch(text)) return text;
-  return text.replaceAllMapped(_mailboxName, (match) {
-    if (match[2] == null && _webNavigation.hasMatch(match[3]!)) {
-      return match[0]!;
+// A dotted name before /, ? or # could be a real link whose path
+// happens to end in @example.com. Neither send it nor vouch for it.
+final _possibleLink = RegExp('^$_domainPattern[/?#]', caseSensitive: false);
+
+({String text, bool ambiguous}) _hideEmailNames(String text) {
+  if (!_mailSeparator.hasMatch(text)) return (text: text, ambiguous: false);
+  var ambiguous = false;
+  final redacted = text.replaceAllMapped(_mailboxName, (match) {
+    if (match[2] == null) {
+      // No explicit mailto: scheme.
+      final name = match[3]!;
+      if (_webNavigation.hasMatch(name)) return match[0]!;
+      if (_possibleLink.hasMatch(name)) ambiguous = true;
     }
     return '${match[1]}@';
   });
+  return (text: redacted, ambiguous: ambiguous);
 }
 
 /// Returns the public parts of the links in [text]. A null result means an
 /// international hostname was present and no network request may be made.
 ({List<Uri> links, bool canTrustAll})? scanLinkHosts(String text) {
   final links = <Uri>[];
-  var canTrustAll = true;
-  for (final part in _webParts(_hideEmailNames(text))) {
+  final redacted = _hideEmailNames(text);
+  var canTrustAll = !redacted.ambiguous;
+  for (final part in _webParts(redacted.text)) {
     final (:head, :tail) = part;
     if (head.isEmpty) {
       canTrustAll = false;

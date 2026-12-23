@@ -203,11 +203,15 @@ does not count as a second hostname. For an app link such as
 `whatsapp://send?text=https://example.com/מסמך`, the phone checks only
 `example.com`. A URL inside a web page's query stays private.
 
-An email name may contain `#`, `/` or `?`. The automatic check keeps
-`dana.cohen#work@example.com` on the phone, including the part before
-`#`. It checks a separate link in the same SMS. If an email appears in
-the path or query of an explicit HTTP(S) or `www.` link, the check sends
-only the website name. Ambiguous bare names stay local.
+An email name can include `#`, `/` or `?`. In the online check,
+`dana.cohen#work@example.com` could also be a link to `dana.cohen`.
+The phone holds an ambiguous address as suspicious without sending the
+name. A trusted website beside it cannot clear the message. Ordinary
+addresses such as `dana.cohen@example.com` and explicit `mailto:` links
+stay private and do not cause a hold. The phone still checks separate
+web links and sends only the website name for a clear link such as
+`https://example.com/login@il.co` or `www.example.com/pay?email=a@b.com`.
+The default offline build skips the reputation check.
 
 A dot alone can join two words or introduce a file extension. The phone
 allows ordinary text such as `החשבונית מוכנה.Partner`, `קבלה.docx` and
