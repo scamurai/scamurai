@@ -173,7 +173,7 @@ class MmsReceiver {
         sender: content.sender ?? notification.sender ?? hiddenSender,
         received: received,
       );
-    } else if (!isSaved && !await _isHidden(id)) {
+    } else if (!isSaved && !await _isHere(id)) {
       if (_isExpired(notification, received)) {
         _log('an MMS was never downloaded; the operator deleted it');
         await _finish(name);
@@ -209,7 +209,7 @@ class MmsReceiver {
     required String sender,
     required DateTime received,
   }) async {
-    if (await _isHidden(mms.id)) return;
+    if (await _isHere(mms.id)) return;
     // The phone's MMS store keeps whole seconds, and a released message has to
     // get exactly the time it was hidden with.
     final seconds = received.millisecondsSinceEpoch ~/ 1000;
@@ -220,13 +220,17 @@ class MmsReceiver {
       mms: mms,
     );
     _log('MMS decided: verdict=${verdict.name}');
-    if (!await _isHidden(mms.id) && !await phone.isSaved(mms.id)) {
+    if (!await _isHere(mms.id)) {
       throw StateError('it is neither stored nor hidden');
     }
   }
 
-  Future<bool> _isHidden(String id) async =>
-      (await hiddenStore.all()).any((sms) => sms.mms == id);
+  /// Whether the message is hidden or stored. In this order: a release at the
+  /// same moment stores it before it takes it out of the hidden store, so the
+  /// other way round it could be missed in both.
+  Future<bool> _isHere(String id) async =>
+      (await hiddenStore.all()).any((sms) => sms.mms == id) ||
+      await phone.isSaved(id);
 
   bool _isExpired(MmsNotification notification, DateTime received) {
     final end =

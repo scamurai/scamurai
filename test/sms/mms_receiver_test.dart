@@ -664,6 +664,42 @@ void main() {
     expect(await hidden.readMms(kept.mms!), isNotNull);
   });
 
+  for (final downloaded in [true, false]) {
+    test('a message released during a retry is not hidden or downloaded '
+        'again (${downloaded ? 'with' : 'without'} its download)', () async {
+      final pdu = mmsMessage([
+        textPart('https://il-post-delivery.example/'),
+        filePart('image/png', onePixel),
+      ]);
+      phone.server['http://mmsc.example/m1'] = pdu;
+      final filter = RulesSmsFilter.fromJson(
+        await File('lib/filter/data/rules.json').readAsString(),
+        await File('lib/filter/data/blocked_domains.json').readAsString(),
+      );
+      final name = await arrive();
+      final mms = receiver(filter: filter);
+      await mms.process();
+      phone.finishDownloads();
+      await mms.process();
+      final blocked = (await hidden.all()).single;
+
+      // As if the app stopped before it deleted its files.
+      await arrive();
+      if (downloaded) {
+        await File('${folder.path}/$name.pdu').writeAsBytes(pdu);
+      }
+      phone.afterNotSaved = () => release(blocked);
+      expect(await mms.process(), 0);
+      expect(phone.afterNotSaved, isNull);
+      expect(phone.saved.single.mms!.id, blocked.mms);
+      expect(await hidden.all(), isEmpty);
+      expect(await hidden.readMms(blocked.mms!), isNull);
+      expect(phone.downloads, hasLength(1));
+      expect(notified, isEmpty);
+      expect(files(), isEmpty);
+    });
+  }
+
   group('a hidden picture message from 60 days ago', () {
     final today = DateTime(2026, 12, 23, 9);
     final day29 = today.add(const Duration(days: 29));
@@ -734,6 +770,9 @@ class _Phone extends FakeMessageRepository implements MmsPhone {
   bool appends = false;
   bool unavailable = false;
 
+  /// Runs once, between the answer "not saved" and what follows it.
+  Future<void> Function()? afterNotSaved;
+
   @override
   Future<bool> appendsTransactionId(int subscription) async =>
       unavailable ? throw StateError('no SIM') : appends;
@@ -775,7 +814,12 @@ class _Phone extends FakeMessageRepository implements MmsPhone {
   ) async => answers.add('$name $url $subscription');
 
   @override
-  Future<bool> isSaved(String id) async => unavailable
-      ? throw StateError('the store cannot be read')
-      : saved.any((message) => message.mms?.id == id);
+  Future<bool> isSaved(String id) async {
+    if (unavailable) throw StateError('the store cannot be read');
+    if (saved.any((message) => message.mms?.id == id)) return true;
+    final action = afterNotSaved;
+    afterNotSaved = null;
+    await action?.call();
+    return false;
+  }
 }
