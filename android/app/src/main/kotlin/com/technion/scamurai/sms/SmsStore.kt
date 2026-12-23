@@ -79,8 +79,11 @@ class SmsStore(private val context: Context) {
             // Some phone makers' SMS stores refuse LIMIT; read and stop early.
             query(Telephony.Sms.CONTENT_URI, where.toString(), args.toTypedArray(), order)
         }
+        // Null means that the provider failed. Throw, so that it is not
+        // mistaken for a conversation without messages.
+        checkNotNull(cursor) { "The SMS store could not be read" }
         val result = ArrayList<Map<String, Any?>>()
-        cursor?.use { c ->
+        cursor.use { c ->
             while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
         result.reverse()
