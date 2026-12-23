@@ -7,6 +7,7 @@ import 'package:safesms/filter/organisation_links.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/filter/whitelist.dart';
+import 'package:safesms/sms/cleanup_record.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
@@ -127,6 +128,10 @@ void main() {
       delete: (id) async => phone.removeWhere((m) => m.id == id),
       canReadContacts: () async => true,
       lookupContact: (_) async => null,
+      record: CleanupRecord(
+        File('${dir.path}/${CleanupRecord.fileName}'),
+        rules: const [],
+      ),
     );
     expect(removed, 1);
     expect(phone.single.body, old);

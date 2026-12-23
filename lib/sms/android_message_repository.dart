@@ -77,8 +77,9 @@ class AndroidMessageRepository implements MessageRepository {
       });
 
   /// Every received message in the phone's SMS store, newest first. For the
-  /// setup cleanup (`existing_sms_cleanup.dart`).
-  Future<List<Message>> inbox() => _list('inbox');
+  /// setup cleanup (`existing_sms_cleanup.dart`). Throws when they cannot be
+  /// read, so that the cleanup does not count them as checked.
+  Future<List<Message>> inbox() => _read('inbox');
 
   /// Removes the stored message with [id] from the phone's SMS store.
   Future<void> delete(String id) =>

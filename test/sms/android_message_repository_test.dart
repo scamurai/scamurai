@@ -107,6 +107,17 @@ void main() {
     expect(calls.single.method, 'insertIncoming');
   });
 
+  test('reading all messages for the cleanup fails loudly: unread messages '
+      'must not count as checked', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'IllegalStateException');
+    });
+    await expectLater(
+      AndroidMessageRepository().inbox(),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+
   test('a missing permission gives an empty list, not a crash', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       throw PlatformException(code: 'SecurityException');

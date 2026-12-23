@@ -249,10 +249,14 @@ class SmsStore(private val context: Context) {
     /**
      * Every received message, newest first, for the setup cleanup. Not
      * capped like [conversations]: a scam must not survive by being old.
+     * Throws when the store cannot be read, so that the cleanup does not
+     * count the messages as checked.
      */
     fun inbox(): List<Map<String, Any?>> {
         val result = ArrayList<Map<String, Any?>>()
-        query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
+        val cursor = query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")
+        checkNotNull(cursor) { "The SMS store could not be read" }
+        cursor.use { c ->
             while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
         return result
