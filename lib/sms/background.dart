@@ -8,7 +8,6 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
-import 'android_message_repository.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
 import 'existing_sms_cleanup.dart';
@@ -43,7 +42,6 @@ Future<void> runSmsBackground() async {
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
-  final repository = AndroidMessageRepository();
   Future<void> notify(String address, String title, String body) =>
       _channel.invokeMethod<void>('notify', {
         'address': address,
@@ -70,16 +68,11 @@ Future<void> runSmsBackground() async {
   final released = ReleasedMessages(
     File('$filesDir/${ReleasedMessages.fileName}'),
   );
-  serveHiddenMessages(
-    hiddenStore,
-    release: (sms) => releaseHiddenSms(
-      sms,
-      hiddenStore: hiddenStore,
-      repository: repository,
-      released: released,
-      readMessages: repository.readMessages,
-    ),
+  final repository = BackgroundMessageRepository(
+    hiddenStore: hiddenStore,
+    released: released,
   );
+  serveHiddenMessages(hiddenStore, release: repository.release);
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
