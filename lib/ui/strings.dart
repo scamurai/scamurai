@@ -105,6 +105,20 @@ class Strings {
     required this.releaseConfirm,
     required this.releaseDone,
     required this.releaseFailed,
+    required this.reportMessage,
+    required this.reportQuestion,
+    required this.reportExplanation,
+    required this.reportStaysHere,
+    required this.reportConfirm,
+    required this.reportDone,
+    required this.reportFailed,
+    required this.blockQuestion,
+    required this.blockExplanation,
+    required this.blockConfirm,
+    required this.blockDone,
+    required this.blockFailed,
+    required this.senderBlocked,
+    required this.unblockSender,
   });
 
   static const appName = 'SafeSMS';
@@ -225,6 +239,21 @@ class Strings {
     releaseConfirm: 'כן, להחזיר',
     releaseDone: 'ההודעה חזרה להודעות, לפי השעה שבה התקבלה.',
     releaseFailed: 'לא הצלחנו להחזיר את ההודעה. נסו שוב.',
+    reportMessage: 'דווחו על ההודעה',
+    reportQuestion: 'לדווח על האתר?',
+    reportExplanation: 'שם האתר יישלח לצוות SafeSMS:',
+    reportStaysHere: 'תוכן ההודעה ופרטי השולח לא יישלחו.',
+    reportConfirm: 'כן, לדווח',
+    reportDone: 'הדיווח נשלח. תודה!',
+    reportFailed: 'לא הצלחנו לשלוח את הדיווח. נסו שוב.',
+    blockQuestion: 'לחסום את השולח?',
+    blockExplanation:
+        'אין בהודעה אתר לדווח עליו, ולכן לא יישלח דבר. הודעות חדשות מהשולח הזה יעברו לתיקיית הספאם.',
+    blockConfirm: 'כן, לחסום',
+    blockDone: 'השולח נחסם.',
+    blockFailed: 'לא הצלחנו לשמור. נסו שוב.',
+    senderBlocked: 'חסמתם את השולח הזה',
+    unblockSender: 'בטלו את החסימה',
   );
 
   /// Arabic.
@@ -345,6 +374,21 @@ class Strings {
     releaseConfirm: 'نعم، أعدها',
     releaseDone: 'عادت الرسالة إلى الرسائل، حسب وقت وصولها.',
     releaseFailed: 'تعذّرت إعادة الرسالة. حاول مرة أخرى.',
+    reportMessage: 'أبلغ عن الرسالة',
+    reportQuestion: 'هل تريد الإبلاغ عن الموقع؟',
+    reportExplanation: 'سيُرسل اسم الموقع إلى فريق SafeSMS:',
+    reportStaysHere: 'لن يُرسل نص الرسالة ولا بيانات المرسل.',
+    reportConfirm: 'نعم، أبلغ',
+    reportDone: 'تم إرسال البلاغ. شكرًا!',
+    reportFailed: 'تعذّر إرسال البلاغ. حاول مرة أخرى.',
+    blockQuestion: 'هل تريد حظر المرسل؟',
+    blockExplanation:
+        'لا يوجد في الرسالة موقع للإبلاغ عنه، لذلك لن يُرسل أي شيء. ستنتقل الرسائل الجديدة من هذا المرسل إلى مجلد الرسائل المزعجة.',
+    blockConfirm: 'نعم، احظره',
+    blockDone: 'تم حظر المرسل.',
+    blockFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
+    senderBlocked: 'لقد حظرت هذا المرسل',
+    unblockSender: 'ألغِ الحظر',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -621,6 +665,48 @@ class Strings {
 
   /// Shown when a message could not be released.
   final String releaseFailed;
+
+  /// Button that reports a message.
+  final String reportMessage;
+
+  /// Title of the question before a website is reported.
+  final String reportQuestion;
+
+  /// Under it, followed by the names of the websites.
+  final String reportExplanation;
+
+  /// Under the names: what is not sent.
+  final String reportStaysHere;
+
+  /// Button that agrees to report the website.
+  final String reportConfirm;
+
+  /// Shown after the server confirmed the report.
+  final String reportDone;
+
+  /// Shown when the report could not be sent.
+  final String reportFailed;
+
+  /// Title of the question for a message without a website.
+  final String blockQuestion;
+
+  /// What blocking does, and that nothing is sent.
+  final String blockExplanation;
+
+  /// Button that agrees to block the sender.
+  final String blockConfirm;
+
+  /// Shown after the sender was blocked.
+  final String blockDone;
+
+  /// Shown when blocking or unblocking could not be saved.
+  final String blockFailed;
+
+  /// In a conversation with a sender the user blocked.
+  final String senderBlocked;
+
+  /// Button that stops blocking the sender.
+  final String unblockSender;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>

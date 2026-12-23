@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
 import 'message_trust.dart';
+import 'report_button.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trust_sender_bar.dart';
@@ -64,6 +65,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// True while there may be older messages than the ones loaded.
   bool _hasOlder = false;
   bool _loadingOlder = false;
+
+  /// The received message whose report button the user opened, by a tap.
+  String? _reportOpenFor;
 
   final _scroll = ScrollController();
 
@@ -425,9 +429,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   ),
                 ),
                 if (!_searching && !typing && hasIncoming)
-                  TrustSenderBar(
+                  BlockedSenderBar(
                     address: widget.address,
-                    isContact: _contactName != null,
+                    child: TrustSenderBar(
+                      address: widget.address,
+                      isContact: _contactName != null,
+                    ),
                   ),
                 if (!_searching)
                   ReplyBox(
@@ -633,10 +640,47 @@ class _ConversationScreenState extends State<ConversationScreen> {
             key: ValueKey(message.id),
             id: message.id,
             built: _built,
-            child: message.isIncoming ? _received(message, bubble) : bubble,
+            child: _reportable(
+              message,
+              message.isIncoming ? _received(message, bubble) : bubble,
+            ),
           );
         },
       ),
+    );
+  }
+
+  /// A received message with its report button. Every message has one, but a
+  /// button under each would bury the conversation: it shows under the newest
+  /// received message of someone who is not a contact, and under a message
+  /// the user taps.
+  Widget _reportable(Message message, Widget bubble) {
+    if (!message.isIncoming || ReportScope.maybeOf(context) == null) {
+      return bubble;
+    }
+    final isOpen = _reportOpenFor == message.id;
+    final isNewest =
+        _contactName == null &&
+        _messages?.lastWhere((m) => m.isIncoming).id == message.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Semantics(
+            onTapHint: Strings.of(context).reportMessage,
+            child: GestureDetector(
+              onTap: () =>
+                  setState(() => _reportOpenFor = isOpen ? null : message.id),
+              child: bubble,
+            ),
+          ),
+        ),
+        if (!_searching && (isOpen || isNewest))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ReportButton(sender: message.address, body: message.body),
+          ),
+      ],
     );
   }
 
