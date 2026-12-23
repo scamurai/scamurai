@@ -7,6 +7,7 @@ import 'format.dart';
 import 'pin_gate.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'trust_sender_bar.dart';
 import 'widgets.dart';
 
 /// The spam folder: every hidden message, in two groups. Unknown senders open
@@ -249,7 +250,7 @@ class _HiddenListScreen extends StatelessWidget {
     title: title,
     child: _HiddenLoader(
       messages: messages,
-      builder: (context, all, _) {
+      builder: (context, all, reload) {
         final shown = [
           for (final sms in all)
             if (HiddenGroup.of(sms.verdict) == group) sms,
@@ -262,7 +263,21 @@ class _HiddenListScreen extends StatelessWidget {
         }
         return ListView.builder(
           itemCount: shown.length,
-          itemBuilder: (context, index) => _HiddenRow(shown[index]),
+          itemBuilder: (context, index) => _HiddenRow(
+            shown[index],
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _HiddenMessageScreen(
+                    sms: shown[index],
+                    messages: messages,
+                  ),
+                ),
+              );
+              // It may have been released.
+              await reload();
+            },
+          ),
         );
       },
     ),
@@ -270,9 +285,10 @@ class _HiddenListScreen extends StatelessWidget {
 }
 
 class _HiddenRow extends StatelessWidget {
-  const _HiddenRow(this.sms);
+  const _HiddenRow(this.sms, {required this.onTap});
 
   final BlockedSms sms;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => PersonRow(
@@ -294,37 +310,84 @@ class _HiddenRow extends StatelessWidget {
         style: const TextStyle(fontSize: kBodyTextSize, color: kQuietTextColor),
       ),
     ],
-    onTap: () => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => _HiddenMessageScreen(sms))),
+    onTap: onTap,
   );
 }
 
 /// One hidden message in full. The text is plain, so a link in it cannot be
-/// tapped, and there is no reply box.
-class _HiddenMessageScreen extends StatelessWidget {
-  const _HiddenMessageScreen(this.sms);
+/// tapped, and there is no reply box. Under it, the user can move it back to
+/// the inbox and trust its sender.
+class _HiddenMessageScreen extends StatefulWidget {
+  const _HiddenMessageScreen({required this.sms, required this.messages});
 
   final BlockedSms sms;
+  final HiddenMessages messages;
 
   @override
-  Widget build(BuildContext context) => _TitledPage(
-    // Isolated, so a "+" stays before the number in a right-to-left title.
-    title: isPhoneNumber(sms.sender) ? '\u2066${sms.sender}\u2069' : sms.sender,
-    child: ListView(
-      children: [
-        MessageBubble(
-          message: Message(
-            id: 'hidden',
-            address: sms.sender,
-            body: sms.body,
-            timestamp: sms.timestamp,
-            isIncoming: true,
+  State<_HiddenMessageScreen> createState() => _HiddenMessageScreenState();
+}
+
+class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
+  bool _releasing = false;
+
+  Future<void> _release() async {
+    final sms = widget.sms;
+    final strings = Strings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (HiddenGroup.of(sms.verdict) == HiddenGroup.blockedAsScam) {
+      final agreed = await askYesNo(
+        context,
+        question: strings.releaseQuestion,
+        explanation: strings.releaseWarning,
+        yes: strings.releaseConfirm,
+      );
+      if (!agreed || !mounted) return;
+    }
+    setState(() => _releasing = true);
+    try {
+      await widget.messages.release(sms);
+    } on Object catch (e) {
+      debugPrint('SafeSMS: releasing a message failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text(strings.releaseFailed)));
+      if (mounted) setState(() => _releasing = false);
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(strings.releaseDone)));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sms = widget.sms;
+    return _TitledPage(
+      // Isolated, so a "+" stays before the number in a right-to-left title.
+      title: isPhoneNumber(sms.sender)
+          ? '\u2066${sms.sender}\u2069'
+          : sms.sender,
+      child: ListView(
+        children: [
+          MessageBubble(
+            message: Message(
+              id: 'hidden',
+              address: sms.sender,
+              body: sms.body,
+              timestamp: sms.timestamp,
+              isIncoming: true,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.move_to_inbox),
+              label: Text(Strings.of(context).releaseMessage),
+              onPressed: _releasing ? null : _release,
+            ),
+          ),
+          TrustSenderBar(address: sms.sender, isContact: false),
+        ],
+      ),
+    );
+  }
 }
 
 /// The row in the inbox that opens the spam folder. A row with words: a third
