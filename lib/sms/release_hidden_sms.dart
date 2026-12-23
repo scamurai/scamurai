@@ -14,6 +14,7 @@ import 'mms_pdu.dart';
 /// half-way never loses it, and one that was already saved is not saved
 /// twice. It is remembered in [released] before that, so that
 /// `cleanExistingSms` never sees it without knowing that the user chose it.
+/// The two never move a message at the same moment.
 ///
 /// [readMessages] reads the saved messages of a sender and must throw when it
 /// cannot. The message then stays hidden, because it may already be saved.
@@ -26,7 +27,7 @@ Future<void> releaseHiddenSms(
   required Future<List<Message>> Function(String address, {DateTime? before})
   readMessages,
   required Future<bool> Function(String id) isMmsSaved,
-}) async {
+}) => hiddenStore.moveInTurn(() async {
   await released.add(sms);
   final mmsId = sms.mms;
   if (mmsId != null) {
@@ -70,7 +71,7 @@ Future<void> releaseHiddenSms(
     );
   }
   await hiddenStore.remove(sms);
-}
+});
 
 /// Remembers which messages the user released. The cleanup runs on every
 /// launch and would hide a released scam again without it.

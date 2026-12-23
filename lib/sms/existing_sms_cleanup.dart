@@ -36,8 +36,6 @@ Future<int> cleanExistingSms({
       ReleasedMessages.keyOf(sms.sender, sms.timestamp, sms.body),
   };
   final inbox = await readInbox();
-  // Read after the inbox: a release is remembered before it is saved there.
-  final releasedKeys = await released.read();
   var removed = 0;
   for (final message in inbox) {
     final verdict = filter.decide(
@@ -54,20 +52,25 @@ Future<int> cleanExistingSms({
       message.timestamp,
       message.body,
     );
-    if (releasedKeys.contains(key)) continue;
     try {
-      if (hidden.add(key)) {
-        await hiddenStore.add(
-          BlockedSms(
-            sender: message.address,
-            body: message.body,
-            timestamp: message.timestamp,
-            verdict: verdict.name,
-          ),
-        );
-      }
-      await delete(message.id);
-      removed++;
+      final moved = await hiddenStore.moveInTurn(() async {
+        // Read now, because the user may have just released it. That also
+        // makes [hidden] out of date for this message.
+        if ((await released.read()).contains(key)) return false;
+        if (hidden.add(key)) {
+          await hiddenStore.add(
+            BlockedSms(
+              sender: message.address,
+              body: message.body,
+              timestamp: message.timestamp,
+              verdict: verdict.name,
+            ),
+          );
+        }
+        await delete(message.id);
+        return true;
+      });
+      if (moved) removed++;
     } on Object catch (e) {
       // Keep going: one stubborn message must not protect the rest.
       debugPrint('SafeSMS: cleaning an existing SMS failed: $e');

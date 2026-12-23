@@ -26,6 +26,7 @@ void main() {
   late List<String> notified;
   late DateTime now;
   ProtectionMode? mode;
+  String? contact;
 
   MmsReceiver receiver({SmsFilter filter = const FakeSmsFilter()}) =>
       MmsReceiver(
@@ -34,7 +35,7 @@ void main() {
           filter: filter,
           repository: phone,
           hiddenStore: hidden,
-          lookupContact: (_) async => null,
+          lookupContact: (_) async => contact,
           readMode: () async => mode,
           notify: (address, title, body) async => notified.add('$title|$body'),
         ),
@@ -53,6 +54,7 @@ void main() {
     notified = [];
     now = DateTime.now();
     mode = null;
+    contact = null;
   });
 
   tearDown(() => dir.delete(recursive: true));
@@ -281,6 +283,14 @@ void main() {
     };
     cases.forEach((name, expected) {
       test(name, () async => expect(await isHidden(expected.$1), expected.$2));
+    });
+
+    test('a contact may send what cannot be read', () async {
+      contact = 'דנה';
+      expect(
+        await isHidden(encodedPart('text/plain', 'x-odd', 'abc')),
+        isFalse,
+      );
     });
 
     test('the longest text does not hold up the engine', () async {
