@@ -6,10 +6,11 @@ import 'strings.dart';
 import 'widgets.dart';
 
 /// Shows [child] only after the right PIN. The first time, the user chooses
-/// the PIN. It asks again each time the screen is opened.
+/// the PIN. It asks again each time the screen is opened, and when the app
+/// comes back from the background.
 ///
 /// For any screen that needs the PIN: the settings, and the messages blocked
-/// as scam.
+/// as scam. The screens opened from [child] are covered as well.
 class PinGate extends StatefulWidget {
   /// Protects [child]. [title] is the title of the screen being opened.
   const PinGate({
@@ -32,9 +33,102 @@ class PinGate extends StatefulWidget {
   State<PinGate> createState() => _PinGateState();
 }
 
-enum _Step { loading, choose, repeat, enter, open }
+class _PinGateState extends State<PinGate> with WidgetsBindingObserver {
+  bool _open = false;
 
-class _PinGateState extends State<PinGate> {
+  /// True while the PIN is asked for on top of the open screens.
+  bool _covered = false;
+
+  /// The route this screen is in, to close it with everything over it.
+  ModalRoute<Object?>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Not already when "inactive": the app is then still on the screen, for
+    // example behind one of Android's own dialogs.
+    if (state == AppLifecycleState.paused) _cover();
+  }
+
+  /// Asks for the PIN on top of everything that is open. What is under it
+  /// stays as it was, so the user goes on where they stopped.
+  Future<void> _cover() async {
+    final route = _route;
+    if (!_open || _covered || route == null || !route.isActive) return;
+    _covered = true;
+    final navigator = Navigator.of(context);
+    await navigator.push(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, _, _) => PopScope(
+          canPop: false,
+          // Back without the PIN leaves the protected screens.
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            navigator
+              ..popUntil((other) => other == route)
+              ..pop();
+          },
+          child: _PinScreen(
+            store: widget.store,
+            title: widget.title,
+            onOpen: navigator.pop,
+          ),
+        ),
+      ),
+    );
+    _covered = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => _open
+      ? widget.child
+      : _PinScreen(
+          store: widget.store,
+          title: widget.title,
+          onOpen: () => setState(() => _open = true),
+        );
+}
+
+/// Asks for the PIN, or lets the user choose one when there is none.
+class _PinScreen extends StatefulWidget {
+  const _PinScreen({
+    required this.store,
+    required this.title,
+    required this.onOpen,
+  });
+
+  final PinStore store;
+  final String title;
+
+  /// Called once, after the right PIN.
+  final VoidCallback onOpen;
+
+  @override
+  State<_PinScreen> createState() => _PinScreenState();
+}
+
+enum _Step { loading, choose, repeat, enter }
+
+class _PinScreenState extends State<_PinScreen> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   _Step _step = _Step.loading;
@@ -82,7 +176,7 @@ class _PinGateState extends State<PinGate> {
         _show(_Step.choose, strings.pinMismatch);
       case _Step.repeat || _Step.enter:
         await _useStore(pin, strings);
-      case _Step.loading || _Step.open:
+      case _Step.loading:
         break;
     }
   }
@@ -90,16 +184,16 @@ class _PinGateState extends State<PinGate> {
   Future<void> _useStore(String pin, Strings strings) async {
     final step = _step;
     setState(() => _busy = true);
-    var next = step;
+    var open = false;
     String? error;
     try {
       if (step == _Step.repeat) {
         await widget.store.set(pin);
-        next = _Step.open;
+        open = true;
       } else {
         switch (await widget.store.check(pin)) {
           case PinCheck.correct:
-            next = _Step.open;
+            open = true;
           case PinCheck.wrong:
             error = strings.pinWrong;
           case PinCheck.locked:
@@ -111,8 +205,12 @@ class _PinGateState extends State<PinGate> {
       error = strings.pinFailed;
     }
     if (!mounted) return;
+    if (open) {
+      widget.onOpen();
+      return;
+    }
     _busy = false;
-    _show(next, error);
+    _show(step, error);
   }
 
   void _show(_Step step, String? error) {
@@ -121,12 +219,11 @@ class _PinGateState extends State<PinGate> {
       _step = step;
       _error = error;
     });
-    if (step != _Step.open) _focus.requestFocus();
+    _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_step == _Step.open) return widget.child;
     final strings = Strings.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
