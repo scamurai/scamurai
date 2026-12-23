@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'hidden_store.dart';
 import 'message_repository.dart';
+import 'mms_pdu.dart';
 
 /// Moves [sms] from the [hiddenStore] to the phone's SMS store, with the time
 /// it was received, so it takes its original place in the conversation.
@@ -31,6 +32,8 @@ Future<void> releaseHiddenSms(
         message.body == sms.body,
   );
   if (!alreadySaved) {
+    final id = sms.mms;
+    final pdu = id == null ? null : await hiddenStore.readMms(id);
     await repository.saveIncoming(
       Message(
         id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
@@ -38,6 +41,8 @@ Future<void> releaseHiddenSms(
         body: sms.body,
         timestamp: sms.timestamp,
         isIncoming: true,
+        // Without its file, at least the text comes back.
+        mms: pdu == null ? null : IncomingMms(id: id!, content: readMms(pdu)),
       ),
     );
   }

@@ -75,6 +75,15 @@ class SmsChannel private constructor(
                         call.argument<String>("body")!!,
                         call.argument<Number>("timestamp")!!.toLong(),
                     )
+                    "insertIncomingMms" -> store.insertIncomingMms(
+                        id = call.argument<String>("id")!!,
+                        address = call.argument<String>("address")!!,
+                        timestamp = call.argument<Number>("timestamp")!!.toLong(),
+                        subject = call.argument<String>("subject")!!,
+                        parts = call.argument<List<Map<*, *>>>("parts")!!,
+                    )
+                    "hasMms" -> store.hasMms(call.argument<String>("id")!!)
+                    "picture" -> store.picture(call.argument<String>("id")!!)
                     "inbox" -> store.inbox()
                     "delete" -> store.delete(call.argument<String>("id")!!)
                     "contactName" -> store.contactName(call.argument<String>("address")!!)
@@ -87,7 +96,7 @@ class SmsChannel private constructor(
                         result.notImplemented()
                     } else {
                         result.success(value)
-                        if (call.method == "insertIncoming") announce(value)
+                        if (call.method in STORES) announce(value)
                     }
                 }
             } catch (e: Exception) {
@@ -115,7 +124,10 @@ class SmsChannel private constructor(
 
         /** Methods that only read; they run on [reads]. */
         private val READS =
-            setOf("conversations", "messages", "contactName", "lookupContact", "search")
+            setOf("conversations", "messages", "contactName", "lookupContact", "search", "picture")
+
+        /** Methods that store a received message; the open app is told. */
+        private val STORES = setOf("insertIncoming", "insertIncomingMms")
 
         private val reads: ExecutorService = Executors.newFixedThreadPool(2)
 

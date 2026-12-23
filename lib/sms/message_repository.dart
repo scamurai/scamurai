@@ -5,9 +5,12 @@
 /// Change it only when the App team agrees.
 library;
 
-import '../filter/sms_filter.dart';
+import 'dart:typed_data';
 
-/// One SMS in a conversation, incoming or sent.
+import '../filter/sms_filter.dart';
+import 'mms_pdu.dart';
+
+/// One SMS or picture message (MMS) in a conversation, incoming or sent.
 class Message {
   /// Creates a message.
   const Message({
@@ -18,6 +21,9 @@ class Message {
     required this.isIncoming,
     this.contactName,
     this.failed = false,
+    this.pictures = const [],
+    this.hasOtherFile = false,
+    this.mms,
   });
 
   /// Unique within the repository.
@@ -41,6 +47,28 @@ class Message {
 
   /// True for a sent message that Android could not send.
   final bool failed;
+
+  /// The pictures of an MMS, for [MessageRepository.picture].
+  final List<String> pictures;
+
+  /// True for an MMS with a file the app cannot show, such as a video.
+  final bool hasOtherFile;
+
+  /// Only for [MessageRepository.saveIncoming]: the MMS to store. Null for an
+  /// SMS, and for every message that is read back.
+  final IncomingMms? mms;
+}
+
+/// A received MMS on its way to the phone's message store or hidden store.
+class IncomingMms {
+  /// Creates it.
+  const IncomingMms({required this.id, required this.content});
+
+  /// The same for every copy of the message that the operator sends.
+  final String id;
+
+  /// Its text and pictures.
+  final MmsContent content;
 }
 
 /// How many messages one page of a conversation holds.
@@ -80,6 +108,9 @@ abstract interface class MessageRepository {
   /// Stores a received message the filter judged [Verdict.safe] (called by A1).
   /// Blocked messages never come here; they go to the hidden store.
   Future<void> saveIncoming(Message message);
+
+  /// The bytes of a picture in [Message.pictures], or null when it is gone.
+  Future<Uint8List?> picture(String id);
 
   /// The saved contact name for [address], or null if it is not a saved
   /// contact. Matches the number however it is written (+972 or 05).

@@ -1,0 +1,294 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/fake_sms_filter.dart';
+import 'package:safesms/filter/protection_mode.dart';
+import 'package:safesms/filter/rules_sms_filter.dart';
+import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/hidden_store.dart';
+import 'package:safesms/sms/incoming_sms_handler.dart';
+import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/mms_receiver.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
+
+import 'mms_test_data.dart';
+
+const _sender = '+972500000001';
+
+void main() {
+  late Directory dir;
+  late Directory folder;
+  late _Phone phone;
+  late HiddenStore hidden;
+  late List<String> notified;
+  late DateTime now;
+  ProtectionMode? mode;
+
+  MmsReceiver receiver({SmsFilter filter = const FakeSmsFilter()}) =>
+      MmsReceiver(
+        folder: folder,
+        handler: IncomingSmsHandler(
+          filter: filter,
+          repository: phone,
+          hiddenStore: hidden,
+          lookupContact: (_) async => null,
+          readMode: () async => mode,
+          notify: (address, title, body) async => notified.add('$title|$body'),
+        ),
+        hiddenStore: hidden,
+        phone: phone,
+        now: () => now,
+      );
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('safesms_mms');
+    folder = await Directory(
+      '${dir.path}/${MmsReceiver.folderName}',
+    ).create(recursive: true);
+    phone = _Phone(folder);
+    hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
+    notified = [];
+    now = DateTime.now();
+    mode = null;
+  });
+
+  tearDown(() => dir.delete(recursive: true));
+
+  /// What `MmsDeliverReceiver.kt` does; returns the name of the files.
+  Future<String> arrive({
+    Uint8List? notification,
+    DateTime? at,
+    int subscription = 1,
+  }) async {
+    final name = '${(at ?? now).millisecondsSinceEpoch}_$subscription';
+    await File(
+      '${folder.path}/$name.ind',
+    ).writeAsBytes(notification ?? mmsNotification());
+    return name;
+  }
+
+  List<String> files() =>
+      [for (final file in folder.listSync()) file.uri.pathSegments.last]
+        ..sort();
+
+  test('downloads, stores with the picture, notifies and answers', () async {
+    phone.server['http://mmsc.example/m1'] = mmsMessage([
+      textPart('שבת שלום'),
+      filePart('image/png', onePixel),
+    ]);
+    final name = await arrive(subscription: 3);
+    final mms = receiver();
+
+    expect(await mms.process(), 1);
+    expect(phone.downloads, ['$name http://mmsc.example/m1 3']);
+    expect(phone.saved, isEmpty);
+
+    phone.finishDownloads();
+    expect(await mms.process(), 0);
+    final stored = phone.saved.single;
+    expect(stored.address, _sender);
+    expect(stored.body, 'שבת שלום');
+    expect(stored.mms!.content.parts.last.data, onePixel);
+    expect(stored.timestamp.millisecond, 0);
+    expect(notified, ['$_sender|שבת שלום']);
+    expect(phone.answers, ['$name http://mmsc.example/m1 3']);
+    expect(await hidden.all(), isEmpty);
+    expect(files(), isEmpty);
+  });
+
+  test('a blocklisted link hides the message, and its picture is '
+      'kept until it is released', () async {
+    final filter = RulesSmsFilter.fromJson(
+      await File('lib/filter/data/rules.json').readAsString(),
+      await File('lib/filter/data/blocked_domains.json').readAsString(),
+    );
+    phone.server['http://mmsc.example/m1'] = mmsMessage([
+      textPart('Check https://il-post-delivery.example/'),
+      filePart('image/png', onePixel),
+    ]);
+    await arrive();
+    final mms = receiver(filter: filter);
+    await mms.process();
+    phone.finishDownloads();
+    await mms.process();
+
+    expect(phone.saved, isEmpty);
+    expect(notified, isEmpty);
+    final blocked = (await hidden.all()).single;
+    expect(blocked.verdict, isNot('safe'));
+    expect(blocked.hasFiles, isTrue);
+    expect(files(), isEmpty);
+
+    await releaseHiddenSms(
+      blocked,
+      hiddenStore: hidden,
+      repository: phone,
+      released: ReleasedMessages(File('${dir.path}/released')),
+    );
+    expect(phone.saved.single.mms!.content.parts.last.data, onePixel);
+    expect(phone.saved.single.timestamp, blocked.timestamp);
+    expect(await hidden.all(), isEmpty);
+    expect(await hidden.readMms(blocked.mms!), isNull);
+  });
+
+  test('strict mode hides a picture from an unknown sender', () async {
+    mode = ProtectionMode.strict;
+    phone.server['http://mmsc.example/m1'] = mmsMessage([
+      filePart('image/png', onePixel),
+    ]);
+    await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    await mms.process();
+    expect(phone.saved, isEmpty);
+    expect((await hidden.all()).single.verdict, unknownSenderVerdict);
+  });
+
+  test('a failed download is tried again until the message expires', () async {
+    final received = now;
+    await arrive();
+    final mms = receiver();
+    expect(await mms.process(), 1);
+    phone.failDownloads();
+    expect(await mms.process(), 1);
+    expect(phone.downloads, hasLength(2));
+    // Still running: not started twice, unless it never ends.
+    expect(await mms.process(), 1);
+    expect(phone.downloads, hasLength(2));
+    now = received.add(const Duration(minutes: 6));
+    expect(await mms.process(), 1);
+    expect(phone.downloads, hasLength(3));
+
+    now = received.add(const Duration(days: 4));
+    expect(await mms.process(), 0);
+    expect(files(), isEmpty);
+  });
+
+  test('a repeated notification is answered, not delivered again', () async {
+    phone.server['http://mmsc.example/m1'] = mmsMessage([textPart('שלום')]);
+    final mms = receiver();
+    await arrive(at: now);
+    await arrive(at: now.add(const Duration(milliseconds: 5)));
+    await mms.process();
+    expect(phone.downloads, hasLength(1));
+    phone.finishDownloads();
+    await mms.process();
+    await arrive(at: now.add(const Duration(minutes: 1)));
+    expect(await mms.process(), 0);
+    expect(phone.downloads, hasLength(1));
+    expect(phone.saved, hasLength(1));
+    expect(phone.answers, hasLength(2));
+  });
+
+  test('an unreadable download is fetched again', () async {
+    phone.server['http://mmsc.example/m1'] = Uint8List.fromList([1, 2, 3]);
+    await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    expect(await mms.process(), 1);
+    await mms.process();
+    expect(phone.downloads, hasLength(2));
+    expect(phone.saved, isEmpty);
+  });
+
+  test('when the phone refuses to store it, the message is hidden with '
+      'its picture', () async {
+    phone
+      ..refuses = true
+      ..server['http://mmsc.example/m1'] = mmsMessage([
+        filePart('image/png', onePixel),
+      ]);
+    await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    expect(await mms.process(), 0);
+    final kept = (await hidden.all()).single;
+    expect(kept.verdict, saveFailedVerdict);
+    expect(await hidden.readMms(kept.mms!), isNotNull);
+  });
+
+  test('the picture of a deleted record is deleted too', () async {
+    BlockedSms record(String id, int day) => BlockedSms(
+      sender: _sender,
+      body: '',
+      timestamp: DateTime(2026, 12, day),
+      verdict: 'malicious',
+      mms: id,
+      hasFiles: true,
+    );
+    await hidden.add(record('old', 1));
+    await hidden.add(record('new', 20));
+    await hidden.addMms('old', onePixel);
+    await hidden.addMms('new', onePixel);
+    expect(await hidden.purgeExpired(now: DateTime(2027, 1, 5)), 1);
+    expect(await hidden.readMms('old'), isNull);
+    expect(await hidden.readMms('new'), onePixel);
+  });
+
+  test('a damaged notification and other files are cleaned up', () async {
+    await arrive(notification: Uint8List.fromList([0x8C, 0x82, 0x83]));
+    final answer = File('${folder.path}/5_1.resp');
+    await answer.writeAsString('sent');
+    await answer.setLastModified(now.subtract(const Duration(hours: 1)));
+    expect(await receiver().process(), 0);
+    expect(files(), isEmpty);
+  });
+}
+
+/// The phone and the operator's server.
+class _Phone extends FakeMessageRepository implements MmsPhone {
+  _Phone(this.folder);
+
+  final Directory folder;
+  final server = <String, Uint8List>{};
+  final downloads = <String>[];
+  final answers = <String>[];
+  final saved = <Message>[];
+  final _running = <String, String>{};
+  bool refuses = false;
+
+  @override
+  Future<void> saveIncoming(Message message) async {
+    if (refuses) throw StateError('not the default SMS app');
+    saved.add(message);
+  }
+
+  @override
+  Future<void> download(String name, String url, int subscription) async {
+    downloads.add('$name $url $subscription');
+    File('${folder.path}/$name.part').writeAsBytesSync(const []);
+    _running[name] = url;
+  }
+
+  void finishDownloads() {
+    _running.forEach((name, url) {
+      File('${folder.path}/$name.part').deleteSync();
+      File('${folder.path}/$name.pdu').writeAsBytesSync(server[url]!);
+    });
+    _running.clear();
+  }
+
+  void failDownloads() {
+    for (final name in _running.keys) {
+      File('${folder.path}/$name.part').deleteSync();
+    }
+    _running.clear();
+  }
+
+  @override
+  Future<void> acknowledge(
+    String name,
+    String url,
+    int subscription,
+    Uint8List pdu,
+  ) async => answers.add('$name $url $subscription');
+
+  @override
+  Future<bool> isSaved(String id) async =>
+      saved.any((message) => message.mms?.id == id);
+}

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'message_picture.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'trust_sender_bar.dart';
@@ -624,12 +625,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
             key: ValueKey(message.id),
             id: message.id,
             built: _built,
-            child: MessageBubble(
+            child: MessageWithPictures(
               message: message,
-              onRetry: widget.repository.resend,
-              hasTail: hasTail,
-              highlight: isMatch ? _query.trim() : null,
-              isCurrentResult: isMatch && _matchIds[_current] == message.id,
+              repository: widget.repository,
+              bubble: (message) => MessageBubble(
+                message: message,
+                onRetry: widget.repository.resend,
+                hasTail: hasTail,
+                highlight: isMatch ? _query.trim() : null,
+                isCurrentResult: isMatch && _matchIds[_current] == message.id,
+              ),
             ),
           );
         },

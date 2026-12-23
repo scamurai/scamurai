@@ -284,6 +284,10 @@ class _HiddenListScreen extends StatelessWidget {
   );
 }
 
+/// The text of a hidden message; a picture message may have none.
+String _textOf(BlockedSms sms, Strings strings) =>
+    sms.body.isEmpty && sms.hasFiles ? strings.picture : sms.body;
+
 class _HiddenRow extends StatelessWidget {
   const _HiddenRow(this.sms, {required this.onTap});
 
@@ -304,7 +308,7 @@ class _HiddenRow extends StatelessWidget {
     lines: [
       const SizedBox(height: 2),
       Text(
-        sms.body,
+        _textOf(sms, Strings.of(context)),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: kBodyTextSize, color: kQuietTextColor),
@@ -370,11 +374,13 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
             message: Message(
               id: 'hidden',
               address: sms.sender,
-              body: sms.body,
+              body: _textOf(sms, Strings.of(context)),
               timestamp: sms.timestamp,
               isIncoming: true,
             ),
           ),
+          if (sms.hasFiles)
+            MessageBanner(message: Strings.of(context).hiddenPicture),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: FilledButton.icon(

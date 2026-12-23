@@ -157,6 +157,9 @@ class _FixedTimeRepository implements MessageRepository {
   final List<Message> _messages;
 
   @override
+  Future<Uint8List?> picture(String id) async => null;
+
+  @override
   Future<List<Message>> conversations() async {
     final latest = <String, Message>{};
     for (final m in _messages) {

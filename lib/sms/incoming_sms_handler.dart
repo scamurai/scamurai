@@ -74,10 +74,13 @@ class IncomingSmsHandler {
   /// False means the native side already hid it after its timeout. A scam
   /// then stays hidden as it is. A safe message is still delivered, late,
   /// and its `timeout` record is taken out of the hidden store.
+  ///
+  /// For a picture message, [body] is its text and [mms] the whole message.
   Future<Verdict> handle({
     required String sender,
     required String body,
     required DateTime timestamp,
+    IncomingMms? mms,
     Future<bool> Function()? claim,
   }) async {
     String? name;
@@ -125,7 +128,7 @@ class IncomingSmsHandler {
       }
       _log('safe answer came after the timeout; delivering it late');
       // Deliver first: if taking the record out fails, nothing is lost.
-      await _deliverSafe(sender, body, timestamp, name);
+      await _deliverSafe(sender, body, timestamp, name, mms);
       try {
         await hiddenStore.remove(
           BlockedSms(
@@ -142,7 +145,7 @@ class IncomingSmsHandler {
     }
 
     if (hiddenAs == null) {
-      await _deliverSafe(sender, body, timestamp, name);
+      await _deliverSafe(sender, body, timestamp, name, mms);
     } else {
       await hiddenStore.add(
         BlockedSms(
@@ -150,6 +153,8 @@ class IncomingSmsHandler {
           body: body,
           timestamp: timestamp,
           verdict: hiddenAs,
+          mms: mms?.id,
+          hasFiles: mms?.content.hasFiles ?? false,
         ),
       );
     }
@@ -205,6 +210,7 @@ class IncomingSmsHandler {
     String body,
     DateTime timestamp,
     String? name,
+    IncomingMms? mms,
   ) async {
     final message = Message(
       id: 'incoming-${timestamp.microsecondsSinceEpoch}',
@@ -213,6 +219,7 @@ class IncomingSmsHandler {
       timestamp: timestamp,
       isIncoming: true,
       contactName: name,
+      mms: mms,
     );
     var saved = false;
     for (var attempt = 0; attempt < 2 && !saved; attempt++) {
@@ -231,6 +238,8 @@ class IncomingSmsHandler {
             body: body,
             timestamp: timestamp,
             verdict: saveFailedVerdict,
+            mms: mms?.id,
+            hasFiles: mms?.content.hasFiles ?? false,
           ),
         );
       } on Object catch (e) {

@@ -9,6 +9,7 @@ import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
 import 'highlight.dart';
+import 'message_picture.dart';
 import 'notification_taps.dart';
 import 'settings_screen.dart';
 import 'spam_folder_screen.dart';
@@ -117,6 +118,8 @@ class _InboxScreenState extends State<InboxScreen> {
       timestamp: message.timestamp,
       isIncoming: message.isIncoming,
       contactName: message.contactName ?? previous.contactName,
+      pictures: message.pictures,
+      hasOtherFile: message.hasOtherFile,
     );
     final others = [...conversations]..removeAt(index);
     final newer = others
@@ -505,9 +508,8 @@ class _ConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    final preview = latest.isIncoming
-        ? latest.body
-        : '${strings.youPrefix}${latest.body}';
+    final text = messageText(latest, strings);
+    final preview = latest.isIncoming ? text : '${strings.youPrefix}$text';
     return PersonRow(
       avatar: ContactAvatar(contactName: latest.contactName),
       title: SenderName(

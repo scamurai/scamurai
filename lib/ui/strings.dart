@@ -105,6 +105,11 @@ class Strings {
     required this.releaseConfirm,
     required this.releaseDone,
     required this.releaseFailed,
+    // Picture messages (MMS).
+    required this.picture,
+    required this.pictureFailed,
+    required this.otherFile,
+    required this.hiddenPicture,
   });
 
   static const appName = 'SafeSMS';
@@ -225,6 +230,12 @@ class Strings {
     releaseConfirm: 'כן, להחזיר',
     releaseDone: 'ההודעה חזרה להודעות, לפי השעה שבה התקבלה.',
     releaseFailed: 'לא הצלחנו להחזיר את ההודעה. נסו שוב.',
+    picture: 'תמונה',
+    pictureFailed: 'אי אפשר להציג את התמונה',
+    otherFile: 'קובץ שאי אפשר להציג כאן',
+    hiddenPicture:
+        'בהודעה יש תמונה או קובץ. אפשר לראות אותם רק אחרי שמחזירים את '
+        'ההודעה.',
   );
 
   /// Arabic.
@@ -345,6 +356,11 @@ class Strings {
     releaseConfirm: 'نعم، أعدها',
     releaseDone: 'عادت الرسالة إلى الرسائل، حسب وقت وصولها.',
     releaseFailed: 'تعذّرت إعادة الرسالة. حاول مرة أخرى.',
+    picture: 'صورة',
+    pictureFailed: 'لا يمكن عرض الصورة',
+    otherFile: 'ملف لا يمكن عرضه هنا',
+    hiddenPicture:
+        'في الرسالة صورة أو ملف. لا يمكن رؤيتهما إلا بعد إعادة الرسالة.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -621,6 +637,18 @@ class Strings {
 
   /// Shown when a message could not be released.
   final String releaseFailed;
+
+  /// Stands for a picture where there is only room for words.
+  final String picture;
+
+  /// Shown in place of a picture that cannot be read.
+  final String pictureFailed;
+
+  /// Stands for a video or another file the app cannot show.
+  final String otherFile;
+
+  /// Under a hidden message that has a picture or a file.
+  final String hiddenPicture;
 
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>

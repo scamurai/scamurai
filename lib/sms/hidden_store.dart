@@ -13,6 +13,8 @@ class BlockedSms {
     required this.body,
     required this.timestamp,
     required this.verdict,
+    this.mms,
+    this.hasFiles = false,
   });
 
   /// Builds a record from one line of the hidden store.
@@ -23,6 +25,8 @@ class BlockedSms {
       (json['timestamp'] as num?)?.toInt() ?? 0,
     ),
     verdict: json['verdict'] as String? ?? 'unknown',
+    mms: json['mms'] as String?,
+    hasFiles: json['files'] as bool? ?? false,
   );
 
   /// Phone number or sender ID.
@@ -39,12 +43,20 @@ class BlockedSms {
   /// phone's SMS store refused (not a scam).
   final String verdict;
 
+  /// For a picture message, its id for [HiddenStore.readMms]; null for an SMS.
+  final String? mms;
+
+  /// Whether that message has pictures or other files.
+  final bool hasFiles;
+
   /// One line of the hidden store.
   Map<String, Object?> toJson() => {
     'sender': sender,
     'body': body,
     'timestamp': timestamp.millisecondsSinceEpoch,
     'verdict': verdict,
+    'mms': ?mms,
+    if (hasFiles) 'files': true,
   };
 }
 
@@ -119,6 +131,7 @@ class HiddenStore {
     if (index < 0) return false;
     entries.removeAt(index);
     await _replace([for (final (line, _) in entries) line]);
+    await _deleteMms(sms.mms);
     return true;
   }
 
@@ -171,7 +184,61 @@ class HiddenStore {
     ];
     final deleted = entries.length - kept.length;
     if (deleted > 0) await _replace(kept);
+    await _deleteUnusedMms([
+      for (final (_, json) in entries)
+        if (json == null || !_receivedBefore(json, cutoff)) json,
+    ]);
     return deleted;
+  }
+
+  /// Picture messages are too large for a line, so each is a file here,
+  /// encrypted like the lines. Its record in [file] has its id.
+  Directory get _mmsFolder => Directory('${file.parent.path}/hidden_mms');
+
+  File _mmsFile(String id) => File('${_mmsFolder.path}/$id');
+
+  /// Keeps [pdu], the picture message that the record with [BlockedSms.mms]
+  /// [id] is about, so that releasing it brings back its pictures.
+  Future<void> addMms(String id, Uint8List pdu) => _inTurn(() async {
+    final target = _mmsFile(id);
+    final sealed = await _seal(base64.encode(pdu));
+    await target.parent.create(recursive: true);
+    final copy = File('${target.path}.tmp');
+    await copy.writeAsString(sealed, flush: true);
+    await copy.rename(target.path);
+  });
+
+  /// The picture message kept by [addMms], or null when it is gone or cannot
+  /// be decrypted.
+  Future<Uint8List?> readMms(String id) async {
+    final source = _mmsFile(id);
+    if (!await source.exists()) return null;
+    final sealed = await source.readAsString();
+    final plain = cipher == null
+        ? sealed
+        : (await cipher!.invokeListMethod<String?>('openHidden', [
+            sealed,
+          ]))?.first;
+    return plain == null ? null : base64.decode(plain);
+  }
+
+  Future<void> _deleteMms(String? id) async {
+    if (id == null) return;
+    final kept = _mmsFile(id);
+    if (await kept.exists()) await kept.delete();
+  }
+
+  /// Deletes every picture message that none of the [records] is about. Does
+  /// nothing when one is unreadable (null): it may be that one's.
+  Future<void> _deleteUnusedMms(List<String?> records) async {
+    if (records.contains(null) || !await _mmsFolder.exists()) return;
+    final used = {
+      for (final json in records)
+        BlockedSms.fromJson(jsonDecode(json!) as Map<String, Object?>).mms,
+    };
+    await for (final entry in _mmsFolder.list()) {
+      if (!used.contains(entry.uri.pathSegments.last)) await entry.delete();
+    }
   }
 
   /// How long a blocked message is kept.

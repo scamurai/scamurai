@@ -13,6 +13,7 @@
 | `app.dart` | A3 | `SafeSmsApp`: Hebrew locale, RTL, theme |
 | `inbox_screen.dart` | A3 | Conversations, newest first, live updates, "Known contact" label |
 | `conversation_screen.dart` | A3 | Message bubbles and the reply box |
+| `message_picture.dart` | B | The pictures of an MMS above its bubble, and the words that stand for a picture |
 | `notification_taps.dart` | A1 | Opens the conversation of a tapped notification; clears its notification when the chat is seen |
 | `spam_folder_screen.dart` | B | Spam folder: Unknown senders, and Blocked as scam behind the PIN; releasing a message and trusting its sender |
 | `widgets.dart`, `format.dart`, `strings.dart` | A3 | Shared pieces |

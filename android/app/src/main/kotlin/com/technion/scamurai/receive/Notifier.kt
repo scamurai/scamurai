@@ -45,7 +45,9 @@ object Notifier {
         }
         val key = key(address)
         val lines = unseen.getOrPut(key) { ArrayList() }
-        lines.add(body)
+        // A picture message can have no text.
+        val text = body.ifEmpty { context.getString(R.string.new_message) }
+        lines.add(text)
         while (lines.size > MAX_LINES) lines.removeAt(0)
 
         // One request code per sender, so each notification keeps its own
@@ -59,14 +61,14 @@ object Notifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val style = if (lines.size == 1) {
-            Notification.BigTextStyle().bigText(body)
+            Notification.BigTextStyle().bigText(text)
         } else {
             Notification.InboxStyle().also { inbox -> lines.forEach { inbox.addLine(it) } }
         }
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(title)
-            .setContentText(body)
+            .setContentText(text)
             .setStyle(style)
             .setNumber(lines.size)
             .setContentIntent(open)
