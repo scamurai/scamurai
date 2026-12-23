@@ -200,6 +200,9 @@ void main() {
       'dana.cohen#work@example.com',
       'https://[::1]/?a=priv.example.com',
       'пример.рф/?mail=john.smith.com',
+      '"dana.cohen work"@example.com',
+      'dana.cohen#work@[192.0.2.1]',
+      'נתב?name=dana.cohen',
     ]) {
       store.keys.clear();
       await tester.pumpWidget(const SizedBox());
@@ -209,6 +212,20 @@ void main() {
       expect(store.keys, {senderKey(_address)}, reason: body);
     }
     expect(reporter.sent, isEmpty);
+  });
+
+  testWidgets('a link with an impossible port is shown and reported', (
+    tester,
+  ) async {
+    const body = 'https://example.org:11111111111111111111111/x,dana.cohen';
+    await showConversation(tester, [body]);
+    expect(tester.takeException(), isNull);
+    expect(find.text(body), findsOneWidget);
+    await tap(tester, he.reportMessage);
+    await tap(tester, he.reportConfirm);
+    expect(reporter.sent, [
+      ['example.org'],
+    ]);
   });
 
   testWidgets('says when the block could not be saved', (tester) async {

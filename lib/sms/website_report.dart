@@ -8,76 +8,94 @@ import '../filter/link_finder.dart';
 ///
 /// `findLinks` alone is not enough, because a name it finds may be private:
 /// `john.smith` in `example.com/a,john.smith` or `john.smith#a@example.com`.
-/// So each link and email address is first recognised as a whole, and only
-/// the place of a website name is read. When in doubt a name is left out.
-List<String> reportableWebsites(String text) => _websitesIn(text)
+/// So only the places where a website name belongs are read: after
+/// `https://`, and a word that is nothing but a name. When in doubt a name is
+/// left out; the message can then still be used to block its sender.
+List<String> reportableWebsites(String text) => _chunks
+    .allMatches(text.replaceAll(_emailNamePart, '@'))
+    .expand((chunk) => _websitesIn(chunk[0]!))
     .where((host) => host.length <= 253 && !_notPublic.hasMatch(host))
     .toSet()
     .toList();
 
-Iterable<String> _websitesIn(String text) sync* {
-  for (final part in _parts.allMatches(text)) {
+Iterable<String> _websitesIn(String chunk) sync* {
+  final mayBeEmail = chunk.contains(_at);
+  for (final part in _parts.allMatches(chunk)) {
     final authority = part.namedGroup('authority');
     final appLink = part.namedGroup('app');
-    final word = part.namedGroup('word');
+    final word = part.namedGroup('word') ?? '';
+    // What comes after a word belongs to it, readable or not.
     final tail = part.namedGroup('tail') ?? '';
     if (authority != null) {
       yield* _websitesInAuthority(authority, part[0]!);
     } else if (appLink != null) {
-      yield* _explicitWebsitesIn(appLink);
-    } else if (word != null) {
-      if (word.contains('.')) {
-        // Readable or not, what comes after it belongs to the link.
-        yield* findLinkHosts(word);
-      } else if (_hebrewOrArabic.hasMatch(word) && tail.isNotEmpty) {
-        // The "/" is not a path, as in "לחץ/י:example.com".
-        yield* _websitesIn(tail.substring(1));
-      } else {
-        yield* _explicitWebsitesIn(tail);
+      for (final link in _webLink.allMatches(appLink)) {
+        yield* _websitesInAuthority(link.namedGroup('authority')!, link[0]!);
       }
+    } else if (_hebrewOrArabic.hasMatch(word)) {
+      // The "/" is not a path in "לחץ/י:example.com".
+      final ending = _genderEnding.matchAsPrefix(tail);
+      if (ending != null) yield* _websitesIn(tail.substring(ending.end));
+    } else if (!mayBeEmail) {
+      final name = _onlyAName.firstMatch(word);
+      if (name != null) yield* _host(name[1]!);
     }
   }
 }
-
-/// The links in [text] that start with `http://` or `https://`.
-Iterable<String> _explicitWebsitesIn(String text) => _webLink
-    .allMatches(text)
-    .expand(
-      (link) => _websitesInAuthority(link.namedGroup('authority')!, link[0]!),
-    );
 
 /// The website of [link], whose part before the path is [authority].
 Iterable<String> _websitesInAuthority(String authority, String link) sync* {
   final end = authority.indexOf(_separator);
   if (end < 0) {
-    yield* findLinkHosts('https://$authority');
-  } else if (!authority.startsWith('[') && !authority.contains('@')) {
+    yield* _host(authority.split(_at).last);
+  } else if (!authority.startsWith('[') && !authority.contains(_at)) {
     // Two links with only a comma or bracket between them. With "[" it is an
     // IPv6 address, and with "@" the first part is a user name.
-    yield* findLinkHosts('https://${authority.substring(0, end)}');
+    yield* _host(authority.substring(0, end));
     yield* _websitesIn(link.substring(link.indexOf('://') + 3 + end));
   }
 }
+
+/// The website [name], without its port, or nothing when it is not one.
+Iterable<String> _host(String name) =>
+    findLinkHosts('https://${name.split(':').first}');
 
 // The characters that end a link in `link_finder.dart`.
 const _separators =
     r'''<>"'()\[\]{},;،\u200e\u200f\u202a-\u202e\u2066-\u2069''';
 final _separator = RegExp('[$_separators]');
+final _at = RegExp('@|＠|﹫|%40');
+
+/// The part of an email address before the "@" that may have spaces: a name
+/// in quotes, or a comment in brackets.
+final _emailNamePart = RegExp(
+  r'(?:"(?:\\.|[^"\\])*"|\([^()]*\))\s*(?:@|＠|﹫|%40)',
+);
+
+/// The words of a text. The words around an "@" are one.
+final _chunks = RegExp(r'\S+(?:\s*[@＠﹫]\s*\S*)*');
+
 const _link = r'https?://(?<authority>[^\s/?#\\]*)(?:[/?#\\]\S*)?';
 final _webLink = RegExp(_link, caseSensitive: false);
 
-/// In this order: a web link, a link to an app, an email address, and any
-/// other word with what follows it after a "/", "?" or "#".
+/// In this order: a web link, a link to an app, and any other word with what
+/// follows it after a port, "/", "?" or "#".
 final _parts = RegExp(
   '$_link|'
   r'(?<app>[a-z][a-z0-9+.-]*:[/\\]+\S*)|'
-  r'(?:"[^"\s]*"|[^\s@<>()\[\],;:"،]+)@'
-  '[^\\s@/?#$_separators]+\\.[^\\s@/?#$_separators]+(?:[/?#]\\S*)?|'
   '(?<word>(?:(?!https?://)[^\\s/?#:\\\\$_separators])*)(?::[0-9]+)?'
   r'(?<tail>[/?#\\]\S*)?',
   caseSensitive: false,
 );
+
+/// A whole word that is a website name, also in "ב-example.com" and before
+/// the end of a sentence.
+final _onlyAName = RegExp(
+  r'^(?:[\u0590-\u06FF]+-)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)[.!…]*$',
+  caseSensitive: false,
+);
 final _hebrewOrArabic = RegExp(r'^[\u0590-\u06FF]+$');
+final _genderEnding = RegExp(r'/[\u0590-\u06FF]{1,2}:');
 final _notPublic = RegExp(r'\.(localhost|local|internal|lan|home|onion|\d+)$');
 
 /// Sends the names of reported websites to the server, and nothing else.

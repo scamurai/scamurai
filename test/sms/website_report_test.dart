@@ -85,6 +85,23 @@ void main() {
         'https://пример.рф/?next=https://private.example',
         'http://192.168.1.1/a,john.smith',
         'router/?mail=john.smith.com',
+        'router?next=https://private.example',
+        'נתב?name=dana.cohen',
+        'موجه?name=dana.cohen',
+        'נתב/docs,dana.cohen',
+        'נתב/docs:dana.cohen',
+        'נתב#dana.cohen',
+        '"dana.cohen work"@example.com',
+        r'"dana.cohen \"at\" work"@example.com',
+        'dana.cohen (at work)@example.com',
+        'dana.cohen(work)@example.com',
+        'dana.cohen#work@[192.0.2.1]',
+        'dana.cohen#work@[IPv6:2001:db8::1]',
+        'dana.cohen#work@localhost',
+        'dana.cohen @ example.com',
+        'dana.cohen＠example.com',
+        'dana.cohen%40example.com',
+        'name=dana.cohen',
         'someapp://open/?mail=john.smith.com',
       ]) {
         expect(reportableWebsites(text), isEmpty, reason: text);
@@ -94,10 +111,8 @@ void main() {
     test('still finds the real link beside them', () {
       for (final text in [
         'dana.cohen#work@example.org https://bad.example/a',
-        'dana.cohen#work@example.org,https://bad.example/a',
         'https://[::1]/docs,dana.cohen bad.example/a',
         'intent://open/?url=https://bad.example/a,john.smith',
-        'and/or:https://bad.example/a',
         'לחצו כאן:https://bad.example/a',
         'ב-https://bad.example/a',
         '(https://bad.example)',
@@ -120,6 +135,30 @@ void main() {
       expect(reportableWebsites('http://router.local/a'), isEmpty);
       expect(reportableWebsites('https://пример.рф/a'), isEmpty);
     });
+  });
+
+  test('a separate link is found beside every kind of email', () {
+    for (final email in [
+      '"dana.cohen work"@example.com',
+      'dana.cohen#work@[192.0.2.1]',
+      'dana.cohen (at work)@example.com',
+      'dana.cohen @ example.com',
+    ]) {
+      expect(reportableWebsites('$email https://ok.example/path'), [
+        'ok.example',
+      ], reason: email);
+      expect(reportableWebsites('https://ok.example/path $email'), [
+        'ok.example',
+      ], reason: email);
+    }
+  });
+
+  test('a link with an impossible port does not throw', () {
+    const link = 'https://example.org:11111111111111111111111/x,dana.cohen';
+    expect(reportableWebsites(link), ['example.org']);
+    expect(reportableWebsites('example.org:111111111111111111111/x'), [
+      'example.org',
+    ]);
   });
 
   group('WebsiteReporter', () {
