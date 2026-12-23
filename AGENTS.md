@@ -8,7 +8,10 @@ task. GitHub does not enforce them; you do.
 ## Issues
 
 - Work only on a GitHub issue. One issue, one branch, one PR.
-- Before starting, assign the developer you work for to the issue.
+- Before starting, assign the developer you work for to the issue: use
+  **Assignees** on the issue page, or
+  `gh issue edit <issue> --add-assignee <login>`. If someone else is already
+  assigned, ask them first. We no longer use `/take` and `/drop` comments.
 - The issue's "Done when" list is the specification. Do not guess a product
   decision that it leaves open: stop and ask the developer.
 - Branch `feature/<issue>-<title>` or `bugfix/<issue>-<title>` from `develop`.
