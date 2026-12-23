@@ -174,6 +174,26 @@ void main() {
     }
   });
 
+  test('a mailto link is an address as a whole', () {
+    for (final link in [
+      'mailto:www.dana.cohen/work@example.org',
+      'MailTo:www.dana.cohen/work@example.org',
+      'mailto: www.dana.cohen/work@example.org',
+      'ל-mailto:www.dana.cohen/work@example.org',
+      '<mailto:www.dana.cohen?x@example.org>',
+      'mailto:"www.dana.cohen/ work"@example.org',
+      'sip:www.dana.cohen/work@example.org',
+    ]) {
+      expect(reportableWebsites(link), isEmpty, reason: link);
+      expect(reportableWebsites('$link www.example.com/a'), [
+        'www.example.com',
+      ], reason: link);
+      expect(reportableWebsites('www.example.com/a@b $link'), [
+        'www.example.com',
+      ], reason: link);
+    }
+  });
+
   test('a link with an impossible port does not throw', () {
     const link = 'https://example.org:11111111111111111111111/x,dana.cohen';
     expect(reportableWebsites(link), ['example.org']);

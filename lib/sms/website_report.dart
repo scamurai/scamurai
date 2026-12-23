@@ -12,7 +12,9 @@ import '../filter/link_finder.dart';
 /// `https://`, and a word that is nothing but a name. When in doubt a name is
 /// left out; the message can then still be used to block its sender.
 List<String> reportableWebsites(String text) => _chunks
-    .allMatches(text.replaceAll(_emailNamePart, '@'))
+    .allMatches(
+      text.replaceAll(_emailNamePart, '@').replaceAll(_emailLink, ' '),
+    )
     .expand((chunk) => _websitesIn(chunk[0]!))
     .where((host) => host.length <= 253 && !_notPublic.hasMatch(host))
     .toSet()
@@ -72,6 +74,12 @@ final _at = RegExp('@|＠|﹫|%40');
 /// in quotes, or a comment in brackets.
 final _emailNamePart = RegExp(
   r'(?:"(?:\\.|[^"\\])*"|\([^()]*\))\s*(?:@|＠|﹫|%40)',
+);
+
+/// A link that writes to someone, so all of it is an address.
+final _emailLink = RegExp(
+  r'(?:mailto|sips?|xmpp):\s*\S*',
+  caseSensitive: false,
 );
 
 /// The words of a text. The words around an "@" are one.
