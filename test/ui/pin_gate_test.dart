@@ -326,6 +326,28 @@ void main() {
   });
 
   for (final locale in supportedLanguages) {
+    testWidgets('$locale: on a small phone the instruction stays in view with '
+        'the keyboard open', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 640)
+        ..padding = const FakeViewPadding(top: 24)
+        ..viewPadding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.reset);
+      await openSettings(tester, locale: locale);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+
+      final strings = Strings.forLanguage(locale.languageCode);
+      final view = tester.getRect(find.byType(SingleChildScrollView));
+      final instruction = tester.getRect(find.text(strings.pinChoose));
+      final field = tester.getRect(find.byType(TextField));
+      expect(instruction.top, greaterThanOrEqualTo(view.top));
+      expect(field.top, greaterThanOrEqualTo(instruction.bottom));
+      expect(field.bottom, lessThanOrEqualTo(view.bottom));
+      expect(find.text(strings.pinChooseNote), findsOneWidget);
+    });
+
     testWidgets('$locale: accessible, also with large text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
