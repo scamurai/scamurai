@@ -210,6 +210,10 @@ const _commonEndings = {
   'xyz',
 };
 final _latinLetter = RegExp(r'[A-Za-z]');
+final _cyrillicOrGreek = RegExp(
+  r'[\p{Script=Cyrillic}\p{Script=Greek}]',
+  unicode: true,
+);
 
 bool _isEmailOrHandle(String text, Match match) =>
     match.start > 0 && text[match.start - 1] == '@' ||
@@ -217,7 +221,8 @@ bool _isEmailOrHandle(String text, Match match) =>
 
 // A bare word followed by a dot and a brand or file extension is ambiguous
 // (מוכנה.Partner, קבלה.docx). Require evidence of a hostname before holding
-// it. A mixed label like the Cyrillic lookalike in pay.сom is such evidence.
+// it. Hebrew and Arabic prefixes on English words are common in prose.
+// Latin letters mixed with Cyrillic or Greek can disguise a link (pay.сom).
 bool _bareInternationalHost(String host, {required bool hasUrlSyntax}) {
   if (_punycode.hasMatch(host)) return true;
   if (!_notAscii.hasMatch(host) || _priceOrAbbreviation.hasMatch(host)) {
@@ -229,8 +234,12 @@ bool _bareInternationalHost(String host, {required bool hasUrlSyntax}) {
   return _commonEndings.contains(ending) ||
       _otherEndings.contains(ending) ||
       (labels.length > 2 && _latinLetter.hasMatch(ending)) ||
+      // Never look up an ASCII fragment of a longer name (cher.example
+      // inside bücher.example), even if its ending is uncommon.
+      _urls.hasMatch(host) ||
       labels.any(
-        (label) => _latinLetter.hasMatch(label) && _notAscii.hasMatch(label),
+        (label) =>
+            _latinLetter.hasMatch(label) && _cyrillicOrGreek.hasMatch(label),
       );
 }
 

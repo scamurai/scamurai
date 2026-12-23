@@ -169,6 +169,12 @@ void main() {
         'pay.сom', // Cyrillic с
         'pαy.shop', // Greek α
         'пример.safe.example',
+        'ה-OTP.com',
+        'ה-OTP.אל:8443',
+        'ה-OTP.אל/x',
+        'https://בPartner.נתראה',
+        'bücher.example',
+        'pay.comשלום',
         'xn--bcher-kva.example',
         'מוכנה.Partner/x',
         'מוכנה.Partner/',
@@ -205,6 +211,12 @@ void main() {
       'הקוד שלך מוכן.Google',
       'הקובץ קבלה.docx מחכה',
       'ההזמנה נשלחה.KSP',
+      'הזינו את ה-OTP.אל תשתפו',
+      'הזמנתך ב-KSP.להסרה השיבו 1',
+      'תודה שקנית בPartner.נתראה',
+      'הורידו את ה-App.תודה',
+      'קוד ה-SMS.תקף לשעה',
+      'كود ال-SMS.صالح لساعة',
       'המסמך מצורף.xlsx',
       'تمت العملية.Bank',
     ]) {

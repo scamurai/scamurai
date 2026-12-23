@@ -204,10 +204,14 @@ does not count as a second hostname. For an app link such as
 `example.com`. A URL inside a web page's query stays private.
 
 A dot alone can join two words or introduce a file extension. The phone
-allows ordinary text such as `החשבונית מוכנה.Partner` and `קבלה.docx`.
+allows ordinary text such as `החשבונית מוכנה.Partner`, `קבלה.docx` and
+`הזינו את ה-OTP.אל תשתפו`. Hebrew or Arabic prefixes on English words
+are common in ordinary messages.
 For a bare non-ASCII name, the filter looks for a common website ending
-(such as `.com` or `.il`), an international ending, Punycode, a mixed
-label like `pay.сom` (Cyrillic с), or an extra label before a Latin ending.
+(such as `.com` or `.il`), an international ending, Punycode, an extra
+label before a Latin ending, or Latin letters mixed with Cyrillic or
+Greek in one label (`pay.сom`, `pαy.shop`). It also holds names like
+`bücher.example` locally to avoid looking up just `cher.example`.
 An uncommon ending alone can therefore be ambiguous. A scheme, `www.`,
 a numeric port or navigation makes the address explicit, so
 `https://מוכנה.Partner` and `מוכנה.Partner/x` are still held locally.

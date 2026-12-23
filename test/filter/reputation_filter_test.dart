@@ -106,6 +106,12 @@ void main() {
         'pay.сom',
         'pαy.shop',
         'пример.safe.example',
+        'ה-OTP.com',
+        'ה-OTP.אל:8443',
+        'ה-OTP.אל/x',
+        'https://בPartner.נתראה',
+        'bücher.example',
+        'pay.comשלום',
         'קבלה.docx:8443',
         'מוכנה.Partner/',
         'https://מוכנה.Partner',
@@ -209,6 +215,12 @@ void main() {
         'הקוד שלך מוכן.Google',
         'הקובץ קבלה.docx מחכה',
         'ההזמנה נשלחה.KSP',
+        'הזינו את ה-OTP.אל תשתפו',
+        'הזמנתך ב-KSP.להסרה השיבו 1',
+        'תודה שקנית בPartner.נתראה',
+        'הורידו את ה-App.תודה',
+        'קוד ה-SMS.תקף לשעה',
+        'كود ال-SMS.صالح لساعة',
       ]) {
         expect(
           await checker.check(sms(body), Verdict.safe),
@@ -224,6 +236,7 @@ void main() {
       for (final body in [
         'Questions? support@gmail.com https://www.gov.il/track',
         'תודה.Dan https://www.gov.il/x',
+        'הורידו את ה-App.תודה https://www.gov.il/x',
         'החשבונית מוכנה.Partner https://www.gov.il/x',
         'הקובץ קבלה.docx מחכה https://www.gov.il/x',
         'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
