@@ -9,6 +9,7 @@ import '../sms/hidden_messages.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
+import 'message_trust.dart';
 import 'mode_screen.dart';
 import 'notification_taps.dart';
 import 'pin_gate.dart';
@@ -45,6 +46,7 @@ class SafeSmsApp extends StatelessWidget {
     this.role,
     this.notificationTaps,
     this.whitelist,
+    this.checkedMessages,
     this.modeStore,
     this.pinStore,
     this.hiddenMessages,
@@ -65,6 +67,9 @@ class SafeSmsApp extends StatelessWidget {
 
   /// The trusted senders and websites; null hides their buttons.
   final WhitelistController? whitelist;
+
+  /// Which messages passed the link checks; null means none (sample data).
+  final CheckedMessagesController? checkedMessages;
 
   /// Keeps the protection mode; null means the user is not asked for one.
   final ProtectionModeStore? modeStore;
@@ -94,12 +99,18 @@ class SafeSmsApp extends StatelessWidget {
       // Around the navigator, so every screen finds it.
       builder: (context, child) => WhitelistScope(
         controller: whitelist,
-        child: ModeScope(
-          store: modeStore,
-          canReadContacts: role?.canReadContacts,
-          child: PinScope(
-            store: pinStore,
-            child: HiddenMessagesScope(messages: hiddenMessages, child: child!),
+        child: CheckedMessagesScope(
+          controller: checkedMessages,
+          child: ModeScope(
+            store: modeStore,
+            canReadContacts: role?.canReadContacts,
+            child: PinScope(
+              store: pinStore,
+              child: HiddenMessagesScope(
+                messages: hiddenMessages,
+                child: child!,
+              ),
+            ),
           ),
         ),
       ),

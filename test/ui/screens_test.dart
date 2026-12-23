@@ -32,12 +32,13 @@ void main() {
     expect(find.text('+972500000099'), findsOneWidget);
   });
 
-  testWidgets('known contacts get the label, unknown senders do not', (
+  testWidgets('known contacts and unknown senders each get their label', (
     tester,
   ) async {
     await _pumpApp(tester);
     // Three saved contacts in the fake data: מיכל, יונתן, רחל.
     expect(find.text(Strings.he.knownContact), findsNWidgets(3));
+    expect(find.text(Strings.he.unknownSender), findsNWidgets(2));
   });
 
   testWidgets('no text on the inbox is smaller than 20', (tester) async {
@@ -149,7 +150,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('רחל'), findsOneWidget);
-    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    // In the header and above her one message.
+    expect(find.text(Strings.he.knownContact), findsNWidgets(2));
 
     await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
     await tester.pump();
