@@ -183,6 +183,30 @@ void main() {
     expect(phone.answers, hasLength(2));
   });
 
+  test('a download that was already stored is not judged again', () async {
+    final message = mmsMessage([textPart('SCAM: http://bad.example')]);
+    phone.server['http://mmsc.example/m1'] = message;
+    await arrive();
+    final mms = receiver();
+    await mms.process();
+    phone.finishDownloads();
+    await mms.process();
+    await releaseHiddenSms(
+      (await hidden.all()).single,
+      hiddenStore: hidden,
+      repository: phone,
+      released: ReleasedMessages(File('${dir.path}/released')),
+    );
+    // The app stopped before it deleted the files.
+    final name = await arrive(at: now.add(const Duration(minutes: 1)));
+    await File('${folder.path}/$name.pdu').writeAsBytes(message);
+    expect(await mms.process(), 0);
+    expect(await hidden.all(), isEmpty);
+    expect(phone.saved, hasLength(1));
+    expect(notified, isEmpty);
+    expect(files(), isEmpty);
+  });
+
   test('an unreadable download is fetched again', () async {
     phone.server['http://mmsc.example/m1'] = Uint8List.fromList([1, 2, 3]);
     await arrive();

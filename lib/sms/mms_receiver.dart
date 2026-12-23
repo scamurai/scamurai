@@ -134,7 +134,10 @@ class MmsReceiver {
     final id = sha256.convert(utf8.encode(url)).toString();
 
     final pdu = _file(name, 'pdu');
-    if (await pdu.exists()) {
+    // Stored before the app stopped, or released from the spam folder: it is
+    // not judged or notified again.
+    final isSaved = await phone.isSaved(id);
+    if (!isSaved && await pdu.exists()) {
       final bytes = await pdu.readAsBytes();
       final MmsContent content;
       try {
@@ -149,7 +152,7 @@ class MmsReceiver {
         sender: content.sender ?? notification.sender ?? hiddenSender,
         pdu: bytes,
       );
-    } else if (!await _isHidden(id) && !await phone.isSaved(id)) {
+    } else if (!isSaved && !await _isHidden(id)) {
       if (_isExpired(notification, received)) {
         _log('an MMS was never downloaded; the operator deleted it');
         await _finish(name);

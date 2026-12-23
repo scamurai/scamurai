@@ -78,7 +78,8 @@ class _Picture extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final screen = MediaQuery.sizeOf(context);
-    // The same width as a bubble, and never taller than most of the screen.
+    // The same width as a bubble, and low enough that a tall picture is whole
+    // when the conversation opens, between the header and the reply box.
     final width = screen.width * 0.85 - 32;
     final pixels = (width * MediaQuery.devicePixelRatioOf(context)).round();
     return Align(
@@ -90,7 +91,7 @@ class _Picture extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: width,
-            maxHeight: screen.height * 0.6,
+            maxHeight: screen.height * 0.45,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
