@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/sms_filter.dart';
-import 'package:safesms/sms/android_message_repository.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
+import 'package:safesms/sms/incoming_sms_handler.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/sms/release_hidden_sms.dart';
 
@@ -28,7 +28,7 @@ void main() {
   Future<void> release() => releaseHiddenSms(
     scam,
     hiddenStore: hidden,
-    repository: phone,
+    save: phone.saveIncoming,
     released: released,
     readMessages: phone.messages,
   );
@@ -102,14 +102,12 @@ void main() {
           rows.add({...args, 'id': '${rows.length}', 'isIncoming': true});
           return rows.last;
         });
-    final android = AndroidMessageRepository(channel: channel);
-    Future<void> releaseOnPhone() => releaseHiddenSms(
-      scam,
+    final android = BackgroundMessageRepository(
       hiddenStore: hidden,
-      repository: android,
       released: released,
-      readMessages: android.readMessages,
+      channel: channel,
     );
+    Future<void> releaseOnPhone() => android.release(scam);
 
     // An empty inbox is no failure, so this saves the message. Then the app
     // stopped before it left the hidden store.
@@ -220,6 +218,117 @@ void main() {
       expect(phone.deleted, {'older'});
       await hidden.remove(older);
       await expectOnlyInInbox();
+    });
+  });
+
+  group('a safe answer that comes after the timeout', () {
+    const channel = MethodChannel('test/late');
+    final lateSms = BlockedSms(
+      sender: '+972500000051',
+      body: 'late but safe',
+      timestamp: DateTime(2026, 12, 13, 9),
+      verdict: 'timeout',
+    );
+    late List<Map<Object?, Object?>> rows;
+    late int refusals;
+    late Future<void> Function() beforeInsert;
+    late BackgroundMessageRepository repository;
+    late int notifications;
+
+    setUp(() async {
+      rows = [];
+      refusals = 0;
+      beforeInsert = () async {};
+      notifications = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'messages') return [...rows];
+            await beforeInsert();
+            if (refusals > 0) {
+              refusals--;
+              throw PlatformException(code: 'refused');
+            }
+            final args = call.arguments as Map<Object?, Object?>;
+            rows.add({...args, 'id': '${rows.length}', 'isIncoming': true});
+            return rows.last;
+          });
+      repository = BackgroundMessageRepository(
+        hiddenStore: hidden,
+        released: released,
+        channel: channel,
+      );
+      await hidden.remove(scam);
+      await hidden.add(lateSms);
+    });
+
+    Future<void> deliverLate() =>
+        IncomingSmsHandler(
+          filter: const _BlocksLinks(),
+          repository: repository,
+          hiddenStore: hidden,
+          lookupContact: (_) async => null,
+          notify: (_, _, _) async => notifications++,
+        ).handle(
+          sender: lateSms.sender,
+          body: lateSms.body,
+          timestamp: lateSms.timestamp,
+          claim: () async => false,
+        );
+
+    Future<void> expectOnce() async {
+      expect(rows, hasLength(1));
+      expect(await hidden.all(), isEmpty);
+    }
+
+    test('delivers the message when nobody released it', () async {
+      await deliverLate();
+      await expectOnce();
+      expect(notifications, 1);
+    });
+
+    test('does not save it again after a release', () async {
+      await repository.release(lateSms);
+      await deliverLate();
+      await expectOnce();
+    });
+
+    test('is respected by a release that comes second', () async {
+      await deliverLate();
+      await repository.release(lateSms);
+      await expectOnce();
+    });
+
+    for (final releaseFirst in [true, false]) {
+      test('waits for a release at the same moment, or the other way round '
+          '(release first: $releaseFirst)', () async {
+        final inserting = Completer<void>();
+        final resume = Completer<void>();
+        beforeInsert = () {
+          if (!inserting.isCompleted) inserting.complete();
+          return resume.future;
+        };
+        final first = releaseFirst
+            ? repository.release(lateSms)
+            : deliverLate();
+        await inserting.future;
+        final second = releaseFirst
+            ? deliverLate()
+            : repository.release(lateSms);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        resume.complete();
+        await Future.wait([first, second]);
+        await expectOnce();
+      });
+    }
+
+    test('still delivers it when the release failed', () async {
+      refusals = 1;
+      await expectLater(
+        repository.release(lateSms),
+        throwsA(isA<PlatformException>()),
+      );
+      await deliverLate();
+      await expectOnce();
     });
   });
 
