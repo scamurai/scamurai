@@ -152,6 +152,7 @@ void main() {
       lookupContact: (_) async => null,
       record: CleanupRecord(
         File('${dir.path}/${CleanupRecord.fileName}'),
+        changes: File('${dir.path}/changes'),
         rules: const [],
       ),
     );
@@ -174,6 +175,7 @@ void main() {
           lookupContact: (_) async => null,
           record: CleanupRecord(
             File('${dir.path}/${CleanupRecord.fileName}'),
+            changes: File('${dir.path}/changes'),
             rules: const [],
           ),
         );

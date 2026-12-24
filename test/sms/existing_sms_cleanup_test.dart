@@ -16,6 +16,7 @@ void main() {
 
   CleanupRecord record({String rules = 'rules'}) => CleanupRecord(
     File('${dir.path}/${CleanupRecord.fileName}'),
+    changes: File('${dir.path}/${CleanupRecord.changesFileName}'),
     rules: [rules, 'websites'],
   );
 
@@ -27,6 +28,12 @@ void main() {
     isIncoming: true,
     contactName: name,
   );
+
+  Future<bool> isDone() async => record().isDone(await record().state());
+
+  /// What `DefaultSmsAppReceiver.kt` does.
+  void changeDefaultApp() =>
+      record().changes.writeAsBytesSync([1], mode: FileMode.append);
 
   Future<int> clean({
     Future<void> Function(String id)? delete,
@@ -163,7 +170,6 @@ void main() {
 
     test('again when the record is gone or damaged', () async {
       await clean();
-      // What DefaultSmsAppReceiver.kt does.
       await record().file.delete();
       await clean();
       await record().file.writeAsBytes([0xff, 0x00]);
@@ -174,22 +180,55 @@ void main() {
     test('again after a run that could not finish', () async {
       // No contacts permission.
       await clean(contacts: false);
-      expect(await record().isDone(), isFalse);
+      expect(await isDone(), isFalse);
       // The contacts cannot be read.
       await clean(lookupContact: (_) async => throw StateError('off'));
-      expect(await record().isDone(), isFalse);
+      expect(await isDone(), isFalse);
       // A message could not be deleted.
       await clean(delete: (_) async => throw StateError('no'));
-      expect(await record().isDone(), isFalse);
+      expect(await isDone(), isFalse);
       // The phone's messages cannot be read.
       await expectLater(
         clean(readInbox: () async => throw StateError('no')),
         throwsStateError,
       );
-      expect(await record().isDone(), isFalse);
+      expect(await isDone(), isFalse);
 
       expect(await clean(), 2);
-      expect(await record().isDone(), isTrue);
+      expect(await isDone(), isTrue);
+    });
+
+    test('again when the default SMS app changed', () async {
+      await clean();
+      changeDefaultApp();
+      phone.add(msg('5', 'SCAM: another app received it'));
+      changeDefaultApp();
+      expect(await clean(), 1);
+      expect(await clean(), 0);
+      expect(reads, 2);
+    });
+
+    test('again when the default SMS app changed during the check', () async {
+      final removed = await clean(
+        readInbox: () async {
+          final snapshot = List.of(phone);
+          changeDefaultApp();
+          phone.add(msg('5', 'SCAM: another app received it'));
+          changeDefaultApp();
+          return snapshot;
+        },
+      );
+      expect(removed, 2);
+      expect(await isDone(), isFalse);
+      expect(await clean(), 1);
+      expect(phone.map((m) => m.id), ['1', '3']);
+      expect(await isDone(), isTrue);
+    });
+
+    test('and an inbox that is really empty counts', () async {
+      phone.clear();
+      expect(await clean(), 0);
+      expect(await isDone(), isTrue);
     });
 
     test('and a message released from the spam folder still stays', () async {

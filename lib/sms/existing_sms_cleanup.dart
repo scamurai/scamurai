@@ -17,7 +17,8 @@ import 'release_hidden_sms.dart';
 ///
 /// Does nothing when the [record] says that all messages were already checked
 /// with the current rules. A run that checked and moved everything it had to
-/// is written there; any other run is repeated at the next start.
+/// is written there; any other run is repeated at the next start. [readInbox]
+/// and [delete] must therefore throw when Android refuses them.
 ///
 /// Safe to run again: a message is written to the hidden store before it is
 /// deleted, and one that is already there is not written twice, so stopping
@@ -38,7 +39,8 @@ Future<int> cleanExistingSms({
   required ContactLookup lookupContact,
   required CleanupRecord record,
 }) async {
-  if (await record.isDone()) return 0;
+  final state = await record.state();
+  if (await record.isDone(state)) return 0;
   if (!await canReadContacts()) {
     debugPrint('SafeSMS: setup cleanup skipped, contacts are not readable');
     return 0;
@@ -102,7 +104,7 @@ Future<int> cleanExistingSms({
   );
   if (complete) {
     try {
-      await record.markDone();
+      await record.markDone(state);
     } on Object catch (e) {
       debugPrint('SafeSMS: remembering the setup cleanup failed: $e');
     }

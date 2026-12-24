@@ -104,6 +104,7 @@ Future<void> runSmsBackground() async {
 
   final cleanupRecord = CleanupRecord(
     File('$filesDir/${CleanupRecord.fileName}'),
+    changes: File('$filesDir/${CleanupRecord.changesFileName}'),
     rules: [assets[0], assets[1]],
   );
 

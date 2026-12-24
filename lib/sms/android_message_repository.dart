@@ -81,9 +81,13 @@ class AndroidMessageRepository implements MessageRepository {
   /// read, so that the cleanup does not count them as checked.
   Future<List<Message>> inbox() => _read('inbox');
 
-  /// Removes the stored message with [id] from the phone's SMS store.
-  Future<void> delete(String id) =>
-      _channel.invokeMethod<void>('delete', {'id': id});
+  /// Removes the stored message with [id] from the phone's SMS store. Throws
+  /// when it is still there: Android can refuse without an error.
+  Future<void> delete(String id) async {
+    if (await _channel.invokeMethod<bool>('delete', {'id': id}) != true) {
+      throw StateError('The message is still in the SMS store');
+    }
+  }
 
   @override
   Stream<Message> get newMessages => _controller.stream;

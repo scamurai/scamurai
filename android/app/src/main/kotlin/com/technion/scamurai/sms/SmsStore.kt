@@ -1,10 +1,14 @@
 package com.technion.scamurai.sms
 
+import android.Manifest
+import android.app.AppOpsManager
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
@@ -259,15 +263,37 @@ class SmsStore(private val context: Context) {
         cursor.use { c ->
             while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
+        checkReadable()
         return result
     }
 
     /**
-     * Removes the stored message with [id] and returns how many rows went
-     * (0 if it was already gone). Default SMS app only.
+     * Removes the stored message with [id]. False when it is still there:
+     * without write access Android deletes nothing and reports no error.
+     * Throws when the store cannot be read to find out. Default SMS app only.
      */
-    fun delete(id: String): Int =
-        resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
+    fun delete(id: String): Boolean {
+        val uri = Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id)
+        if (resolver.delete(uri, null, null) > 0) return true
+        val cursor = query(uri, null, null, Telephony.Sms._ID)
+        checkNotNull(cursor) { "The SMS store could not be read" }
+        val gone = cursor.use { it.count == 0 }
+        checkReadable()
+        return gone
+    }
+
+    /**
+     * Throws when Android keeps the messages from this app. A query then
+     * finds nothing and reports no error, like a phone without messages.
+     */
+    private fun checkReadable() {
+        val granted = context.checkSelfPermission(Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+        val mode = context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_READ_SMS, Process.myUid(), context.packageName)
+        val refused = mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_ERRORED
+        check(granted && !refused) { "Android does not let the app read the SMS store" }
+    }
 
     /** Saved contact name for [address], or null, also without contacts. */
     fun contactName(address: String): String? =
