@@ -4,6 +4,9 @@ Use the Technion course Play Console account and the Internal Testing track for 
 
 The published MVP is documented in the repository README. For current sources, use Flutter `3.44.0` and its bundled Dart `3.12.0`, Android Studio’s bundled JDK 21, SDK Platform 36, Build-Tools 36.0.0, and the side-by-side NDK `28.2.13676358`. Use the installed SDK’s Android SDK Manager for missing packages and review the Android SDK terms there. With no signing configuration, `flutter run` and `flutter build apk --debug` use normal debug signing.
 
+For a GitHub release from a version tag, use the [tagged APK workflow](tagged-apk.md).
+It uses the same upload certificate and verifies the APK on an emulator.
+
 ## Create or locate the upload key
 
 Check **App integrity** on the app in Play Console first. If an upload certificate is registered, locate the original keystore and compare its certificate fingerprint. If the original key is unavailable, ask the course account owner about the Play upload-key reset process. If there is no registered upload key, run the following in your own macOS terminal. `keytool` prompts for the keystore password and optionally a separate key password. Enter both at the prompts with terminal echo disabled by `keytool`. Press Return at the key-password prompt if you choose to reuse the store password.
