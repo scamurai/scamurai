@@ -37,7 +37,8 @@ class Message {
 
   /// Saved contact name, or null if [address] is not a saved contact.
   /// Non-null means the "Known contact" trust label; `trustLevelOf` in
-  /// `lib/ui/message_trust.dart` picks the others.
+  /// `lib/ui/message_trust.dart` picks the others. A known scam website in
+  /// [body] shows a warning instead (`lib/ui/scam_link_warning.dart`).
   final String? contactName;
 
   /// True for a sent message that Android could not send.

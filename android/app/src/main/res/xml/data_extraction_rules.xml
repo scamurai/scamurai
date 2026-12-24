@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="cleanup_done.txt" />
         <exclude domain="file" path="blocked_sms.jsonl" />
         <exclude domain="file" path="blocked_sms_fallback" />
+        <exclude domain="file" path="waiting_sms" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="cleanup_done.txt" />
         <exclude domain="file" path="blocked_sms.jsonl" />
         <exclude domain="file" path="blocked_sms_fallback" />
+        <exclude domain="file" path="waiting_sms" />
     </device-transfer>
 </data-extraction-rules>

@@ -280,6 +280,42 @@ void main() {
     expect(find.text('odd'), findsOneWidget);
   });
 
+  testWidgets('leaving during a release closes the message, not the PIN', (
+    tester,
+  ) async {
+    pins.pin = '1234';
+    await openFolder(tester);
+    await open(tester, he.blockedAsScam);
+    await type(tester, '1234');
+    await open(tester, 'never checked');
+    hidden.slow = Completer();
+    await open(tester, he.releaseMessage);
+    await open(tester, he.releaseConfirm);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    hidden.slow!.complete();
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text('odd'), findsNothing);
+
+    await type(tester, '1234');
+    expect(find.byType(MessageBubble), findsNothing);
+    expect(find.text('odd'), findsOneWidget);
+    expect(find.text('never checked'), findsNothing);
+  });
+
   testWidgets('a failed release is said, and can be tried again', (
     tester,
   ) async {

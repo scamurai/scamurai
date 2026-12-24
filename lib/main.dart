@@ -22,6 +22,7 @@ import 'ui/app.dart';
 import 'ui/message_trust.dart';
 import 'ui/notification_taps.dart';
 import 'ui/report_button.dart';
+import 'ui/scam_link_warning.dart';
 import 'ui/strings.dart';
 import 'ui/whitelist_scope.dart';
 
@@ -62,6 +63,7 @@ void main() {
         )
       : null;
   checkedMessages?.load();
+  final scamWebsites = ScamWebsitesController()..load();
   runApp(
     SafeSmsApp(
       repository: repository,
@@ -70,6 +72,7 @@ void main() {
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
       whitelist: whitelist,
       checkedMessages: checkedMessages,
+      scamWebsites: scamWebsites,
       modeStore: onPhone
           ? ProtectionModeStore(appFile(ProtectionModeStore.fileName))
           : null,

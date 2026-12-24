@@ -119,6 +119,8 @@ class Strings {
     required this.blockFailed,
     required this.senderBlocked,
     required this.unblockSender,
+    required this.scamLinkLabel,
+    required this.scamLinkWarning,
   });
 
   static const appName = 'SafeSMS';
@@ -212,8 +214,8 @@ class Strings {
     pinField: 'קוד סודי',
     pinChoose: 'בחרו קוד של 4 ספרות',
     pinChooseNote:
-        'הקוד שומר על ההגדרות ועל ההודעות החסומות. רשמו אותו במקום בטוח, '
-        'כי אי אפשר לשחזר אותו.',
+        'אי אפשר לשחזר את הקוד. רשמו אותו במקום בטוח. הוא שומר על ההגדרות '
+        'ועל ההודעות החסומות.',
     pinRepeat: 'הקלידו את הקוד שוב',
     pinMismatch: 'הקודים לא זהים. בחרו קוד מחדש.',
     pinEnter: 'הקלידו את הקוד הסודי',
@@ -254,6 +256,10 @@ class Strings {
     blockFailed: 'לא הצלחנו לשמור. נסו שוב.',
     senderBlocked: 'חסמתם את השולח הזה',
     unblockSender: 'בטלו את החסימה',
+    scamLinkLabel: 'קישור לאתר הונאה',
+    scamLinkWarning:
+        'זהירות! בהודעה הזאת יש קישור לאתר הונאה מוכר. '
+        'אל תיכנסו אליו, גם אם אתם מכירים את השולח.',
   );
 
   /// Arabic.
@@ -347,8 +353,8 @@ class Strings {
     pinField: 'الرمز السري',
     pinChoose: 'اختر رمزًا من 4 أرقام',
     pinChooseNote:
-        'يحمي الرمز الإعدادات والرسائل المحظورة. اكتبه في مكان آمن، لأنه '
-        'لا يمكن استعادته.',
+        'لا يمكن استعادة الرمز. اكتبه في مكان آمن. فهو يحمي الإعدادات '
+        'والرسائل المحظورة.',
     pinRepeat: 'أدخل الرمز مرة أخرى',
     pinMismatch: 'الرمزان غير متطابقين. اختر رمزًا من جديد.',
     pinEnter: 'أدخل الرمز السري',
@@ -389,6 +395,10 @@ class Strings {
     blockFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
     senderBlocked: 'لقد حظرت هذا المرسل',
     unblockSender: 'ألغِ الحظر',
+    scamLinkLabel: 'رابط لموقع احتيال',
+    scamLinkWarning:
+        'احذروا! في هذه الرسالة رابط لموقع احتيال معروف. '
+        'لا تدخلوا إليه، حتى لو كنتم تعرفون المرسل.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -597,7 +607,8 @@ class Strings {
   /// Title when the user chooses a PIN.
   final String pinChoose;
 
-  /// Under it: what the PIN is for, and that it cannot be recovered.
+  /// Under the PIN field: that the PIN cannot be recovered, said first since a
+  /// small phone shows only the start above the keyboard, and what it is for.
   final String pinChooseNote;
 
   /// Title when the user types the new PIN again.
@@ -731,4 +742,12 @@ class Strings {
 
   /// Trust label of a sender nothing is known about.
   final String unknownSender;
+
+  // A saved contact's message with a link to a known scam website.
+
+  /// Short warning in place of the trust label, in the lists.
+  final String scamLinkLabel;
+
+  /// The warning above the message, in the conversation.
+  final String scamLinkWarning;
 }

@@ -9,9 +9,10 @@ Only **A1** edits native code here: the receiver classes every default SMS app n
 | Class | Why it exists |
 |---|---|
 | `receive/SmsDeliverReceiver` | Gets every SMS (`SMS_DELIVER`, default app only) and hands it to Dart. Logs `SMS decided: verdict=… in …ms` |
-| `receive/SmsBackgroundEngine` | Headless Flutter engine running `smsBackgroundMain` (in `lib/main.dart`), so Dart decides even with the app closed. If Dart fails or takes over 8 s, the SMS is hidden. Dart must `claim` a message before storing or hiding it, so a late answer does not handle it twice: a late scam stays hidden once, a late safe message is delivered and leaves the hidden store |
+| `receive/SmsBackgroundEngine` | Headless Flutter engine running `smsBackgroundMain` (in `lib/main.dart`), so Dart decides even with the app closed. If Dart fails or takes over 8 s, the SMS is hidden. Dart must `claim` a message before storing or hiding it, so a late answer does not handle it twice: a late scam stays hidden once, a late safe message is delivered and leaves the hidden store. An engine that does not get ready is started again. A message waiting for a decision is also a file in `waiting_sms/`, so it is not lost when Android closes the app |
 | `receive/HiddenStoreCipher` | Encrypts each line of the hidden store with an AES-256-GCM key kept in the Android Keystore. Used by Dart (`sealHidden` / `openHidden`) and by the native fallback. Debug builds add `debug/DumpHiddenReceiver` so `tool/device_test.dart` can read the store |
 | `receive/Notifier` | Notification for safe messages only |
+| `receive/DefaultSmsAppReceiver` | When SafeSMS becomes the default SMS app, or stops being it, counts it in `default_sms_app_changes`, so that the setup cleanup checks all messages again |
 | `receive/MmsDeliverReceiver`, `receive/HeadlessSmsSendService` | Required by Android for the default SMS role; do nothing in sprint 0 |
 | `sms/SmsChannel`, `sms/SmsStore` (A2) | Read / send / insert SMS for Dart on the `safesms/sms` channel |
 

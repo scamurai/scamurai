@@ -1,11 +1,10 @@
 package com.technion.scamurai.receive
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.technion.scamurai.sms.ReadAccess
 import com.technion.scamurai.sms.SmsChannel
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,8 +19,9 @@ import java.util.concurrent.Executors
  * so every incoming SMS is decided in Dart even when the app is closed.
  *
  * Started on the first SMS and kept for the life of the process. Messages
- * that arrive before Dart says it is ready wait in a queue. Everything here
- * runs on the main thread.
+ * that arrive before Dart says it is ready wait in a queue. If it does not get
+ * ready, the engine is started again and the queue goes to the new one.
+ * Everything here runs on the main thread.
  */
 object SmsBackgroundEngine {
     private const val TAG = "SafeSMS"
@@ -43,12 +43,44 @@ object SmsBackgroundEngine {
     /** Ending of a complete file in [FALLBACK_FOLDER]. */
     const val FALLBACK_ENDING = ".line"
 
+    /**
+     * Folder of the messages that wait for a decision, one file each, written
+     * like those in [FALLBACK_FOLDER]. A file is deleted when its message is
+     * decided, so one that is left means that Android closed the app before
+     * that; see [recoverWaiting].
+     */
+    private const val WAITING_FOLDER = "waiting_sms"
+
+    /**
+     * An engine that is not ready after this has failed. Longer than any slow
+     * start, because the messages keep waiting for it.
+     */
+    private const val START_LIMIT_MS = 20_000L
+
+    /**
+     * Pauses before starting a failed engine again. After the last one it
+     * waits for the next SMS or for the app to be opened.
+     */
+    private val RETRY_DELAYS_MS = longArrayOf(500L, 3_000L, 15_000L)
+
+    /**
+     * Dart checks messages hidden before this again. Later ones are still in
+     * [pending] or [claims] when they need it.
+     */
+    private val processStartedAt = System.currentTimeMillis()
+
     private val main = Handler(Looper.getMainLooper())
+
+    /** Writes [WAITING_FOLDER], in order, off the main thread. */
+    private val waitingFiles = Executors.newSingleThreadExecutor()
+    private var recovered = false
+    private var failedStarts = 0
 
     /** Keystore work for the hidden store, off the main thread. */
     private val crypto = Executors.newSingleThreadExecutor()
     private var engine: FlutterEngine? = null
     private var channel: MethodChannel? = null
+    private var smsChannel: SmsChannel? = null
     private var ready = false
     private val pending = ArrayList<Pair<Map<String, Any>, (String) -> Unit>>()
     private val pendingCleanups = ArrayList<MethodChannel.Result>()
@@ -60,7 +92,8 @@ object SmsBackgroundEngine {
     /**
      * Sends [sms] (sender, body, timestamp) to Dart and calls [done] exactly
      * once with the verdict name, or "error"/"timeout". On error or timeout
-     * the message is written to the hidden store, never shown.
+     * the message is written to the hidden store, never shown. The next
+     * process checks it again (`lib/sms/undecided_messages.dart`).
      *
      * A message has one outcome: Dart "claims" it just before storing or
      * hiding it. After a timeout the claim is refused: Dart leaves a scam
@@ -73,6 +106,9 @@ object SmsBackgroundEngine {
     fun deliver(context: Context, sms: Map<String, Any>, done: (String) -> Unit) {
         val app = context.applicationContext
         val id = nextId++
+        recoverWaiting(app)
+        val waiting = File(File(app.filesDir, WAITING_FOLDER), "$processStartedAt-$id$FALLBACK_ENDING")
+        waitingFiles.execute { keep(waiting, sms, "timeout") }
         var finished = false
         var claimed = false
         var released = false
@@ -86,7 +122,12 @@ object SmsBackgroundEngine {
             if (!finished) {
                 finished = true
                 claims.remove(id)
-                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
+                val undecided = verdict == "error" || verdict == "timeout"
+                // If hiding it fails, the waiting file is the only copy. The
+                // next process recovers it.
+                if (!undecided || hideFallback(app, sms, verdict)) {
+                    waitingFiles.execute { waiting.delete() }
+                }
                 release(verdict)
             }
         }
@@ -96,13 +137,9 @@ object SmsBackgroundEngine {
         }
         main.postDelayed({ if (claimed) release("late") else finish("timeout") }, TIMEOUT_MS)
 
-        try {
-            start(app)
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not start the background engine", e)
-            finish("error")
-            return
-        }
+        // If this fails, the message waits for the next try. The timeout hides
+        // it meanwhile.
+        warmUp(app)
         val message = sms + ("id" to id)
         if (ready) send(message, finish) else pending.add(message to finish)
     }
@@ -141,28 +178,75 @@ object SmsBackgroundEngine {
         try {
             start(context.applicationContext)
         } catch (e: Exception) {
-            Log.e(TAG, "Could not warm up the background engine", e)
+            Log.e(TAG, "Could not start the background engine", e)
+            retryStart(context.applicationContext)
+        }
+    }
+
+    /**
+     * The engine [failed] before it was ready: drops it and starts a new one
+     * after a pause. What waits in [pending] goes to the new one.
+     */
+    private fun startFailed(app: Context, failed: FlutterEngine) {
+        if (engine !== failed || ready) return
+        Log.e(TAG, "The background engine did not get ready")
+        engine = null
+        channel = null
+        smsChannel?.unregister()
+        smsChannel = null
+        failed.destroy()
+        retryStart(app)
+    }
+
+    private fun retryStart(app: Context) {
+        val delay = RETRY_DELAYS_MS.getOrNull(failedStarts++) ?: return
+        main.postDelayed({ warmUp(app) }, delay)
+    }
+
+    /**
+     * Messages that were waiting when Android closed the app: moves them to
+     * the hidden store, where Dart finds them and checks them again. Runs once
+     * in a process, before it writes such a file itself.
+     */
+    private fun recoverWaiting(app: Context) {
+        if (recovered) return
+        recovered = true
+        val left = File(app.filesDir, WAITING_FOLDER).listFiles().orEmpty()
+            .filter { it.name.endsWith(FALLBACK_ENDING) }
+        if (left.isEmpty()) return
+        val folder = File(app.filesDir, FALLBACK_FOLDER).apply { mkdirs() }
+        for (file in left) {
+            if (!file.renameTo(File(folder, file.name))) Log.e(TAG, "Could not recover a waiting message")
         }
     }
 
     private fun start(app: Context) {
         if (engine != null) return
+        recoverWaiting(app)
         val loader = FlutterInjector.instance().flutterLoader()
         loader.startInitialization(app)
         loader.ensureInitializationComplete(app, null)
 
         val newEngine = FlutterEngine(app)
         val messenger = newEngine.dartExecutor.binaryMessenger
-        SmsChannel.register(app, messenger)
+        val newSmsChannel = SmsChannel.register(app, messenger)
 
         val newChannel = MethodChannel(messenger, CHANNEL)
         newChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "ready" -> {
                     ready = true
+                    failedStarts = 0
                     result.success(null)
                     flush()
                 }
+                // Later, because this engine is still waiting for the answer.
+                "startFailed" -> {
+                    Log.e(TAG, "Dart could not start: ${call.arguments}")
+                    result.success(null)
+                    main.post { startFailed(app, newEngine) }
+                }
+                "processStartedAt" -> result.success(processStartedAt)
                 // False once the message was hidden by the timeout; Dart then
                 // only delivers it if it is safe (IncomingSmsHandler.handle).
                 "claim" -> result.success(claims[call.arguments as Int]?.invoke() ?: false)
@@ -177,10 +261,7 @@ object SmsBackgroundEngine {
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
                 // The setup cleanup must not run blind to contacts.
-                "canReadContacts" -> result.success(
-                    app.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-                        PackageManager.PERMISSION_GRANTED,
-                )
+                "canReadContacts" -> result.success(ReadAccess.contacts(app))
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {
@@ -195,6 +276,8 @@ object SmsBackgroundEngine {
         )
         engine = newEngine
         channel = newChannel
+        smsChannel = newSmsChannel
+        main.postDelayed({ startFailed(app, newEngine) }, START_LIMIT_MS)
     }
 
     /** Runs [work] on the crypto thread and answers [result] on the main thread. */
@@ -232,14 +315,26 @@ object SmsBackgroundEngine {
         })
     }
 
-    /** Fail closed: if Dart could not decide, keep the message hidden. */
-    private fun hideFallback(app: Context, sms: Map<String, Any>, reason: String) {
-        try {
+    /**
+     * Fail closed: if Dart could not decide, keep the message hidden. False
+     * when it could not be written.
+     */
+    private fun hideFallback(app: Context, sms: Map<String, Any>, reason: String): Boolean {
+        val name = "${System.currentTimeMillis()}-${System.nanoTime()}$FALLBACK_ENDING"
+        return keep(File(File(app.filesDir, FALLBACK_FOLDER), name), sms, reason)
+    }
+
+    /**
+     * Writes [sms] to [file] as an encrypted record of the hidden store, and
+     * says whether that worked.
+     */
+    private fun keep(file: File, sms: Map<String, Any>, verdict: String): Boolean {
+        return try {
             val line = JSONObject()
                 .put("sender", sms["sender"])
                 .put("body", sms["body"])
                 .put("timestamp", sms["timestamp"])
-                .put("verdict", reason)
+                .put("verdict", verdict)
                 .put("hiddenAt", System.currentTimeMillis())
                 .toString()
             // Keeping the message matters more than sealing it right now: if
@@ -251,13 +346,14 @@ object SmsBackgroundEngine {
                 Log.e(TAG, "Could not encrypt a hidden message; keeping it plain for now", e)
                 line
             }
-            // Dart takes only complete files, so rename when it is written.
-            val folder = File(app.filesDir, FALLBACK_FOLDER).apply { mkdirs() }
-            val name = "${System.currentTimeMillis()}-${System.nanoTime()}"
-            val draft = File(folder, "$name.tmp").apply { writeText(stored) }
-            check(draft.renameTo(File(folder, name + FALLBACK_ENDING))) { "rename failed" }
+            // Only complete files are read, so rename when it is written.
+            file.parentFile?.mkdirs()
+            val draft = File(file.path + ".tmp").apply { writeText(stored) }
+            check(draft.renameTo(file)) { "rename failed" }
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Could not write the hidden store", e)
+            false
         }
     }
 }

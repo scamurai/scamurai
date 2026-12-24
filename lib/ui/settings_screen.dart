@@ -72,14 +72,26 @@ class SettingsScreen extends StatelessWidget {
     ProtectionModeStore store,
   ) async {
     final navigator = Navigator.of(context);
+    final settings = ModalRoute.of(context);
     final current = await store.read();
-    if (!navigator.mounted) return;
+    // Not on top of the PIN, if the user left the app meanwhile.
+    if (!navigator.mounted || settings?.isCurrent == false) return;
     await navigator.push(
       MaterialPageRoute<void>(
         builder: (context) => ModeScreen(
           store: store,
           current: current,
-          onChosen: (_) => Navigator.of(context).pop(),
+          onChosen: (_) {
+            // Its own screen and not the top one: that is the PIN, if the
+            // user left the app while the choice was being saved.
+            final route = ModalRoute.of(context);
+            if (route == null || !route.isActive) return;
+            if (route.isCurrent) {
+              navigator.pop();
+            } else {
+              navigator.removeRoute(route);
+            }
+          },
         ),
       ),
     );
