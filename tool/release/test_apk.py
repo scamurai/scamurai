@@ -60,16 +60,27 @@ class ApkTest(unittest.TestCase):
             with self.subTest(certs=certs, info=info), self.assertRaises(ValueError):
                 apk.inspect_apk(certs, info, apk.UPLOAD_SHA256)
 
+    def test_requires_a_flutter_version_before_packaging(self):
+        for version in ['{}', '{"frameworkVersion": " "}', '{"frameworkVersion": null}']:
+            with self.subTest(version=version), patch(
+                "subprocess.check_output", side_effect=[CERTS, BADGING, version]
+            ):
+                with self.assertRaisesRegex(ValueError, "Flutter framework version"):
+                    apk.package_apk()
+                self.assertFalse(apk.OUTPUT.exists())
+
     def test_packages_only_the_checked_apk_and_metadata(self):
         apk.APK.parent.mkdir(parents=True)
         apk.APK.write_bytes(b"test-release")
-        with patch("subprocess.check_output", side_effect=[CERTS, BADGING, "Flutter 3.44.0\n"]):
+        version = '\n{"frameworkVersion": "3.44.0"}\n'
+        with patch("subprocess.check_output", side_effect=[CERTS, BADGING, version]) as run:
             apk.package_apk()
+        run.assert_called_with(["flutter", "--version", "--machine"], text=True)
         files = {file.name: file.read_bytes() for file in apk.OUTPUT.iterdir()}
         checksums = files.pop("SHA256SUMS").decode()
         self.assertEqual(set(files), {"Scamurai.apk", "BUILD_INFO.txt"})
         self.assertEqual(files["Scamurai.apk"], apk.APK.read_bytes())
-        for field in ["v0.2.0", "a" * 40, "1.0.0+42", apk.UPLOAD_SHA256, "Flutter 3.44.0"]:
+        for field in ["v0.2.0", "a" * 40, "1.0.0+42", apk.UPLOAD_SHA256, "Flutter: 3.44.0\n"]:
             self.assertIn(field, files["BUILD_INFO.txt"].decode())
         self.assertEqual(set(checksums.splitlines()), {
             f"{sha256(contents).hexdigest()}  {name}" for name, contents in files.items()

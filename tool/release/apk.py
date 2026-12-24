@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -51,7 +52,10 @@ def package_apk(expected=UPLOAD_SHA256):
         [tools / "apksigner", "verify", "--print-certs", APK], text=True)
     badging = subprocess.check_output([tools / "aapt", "dump", "badging", APK], text=True)
     code, name = inspect_apk(certs, badging, expected)
-    flutter = subprocess.check_output(["flutter", "--version"], text=True).splitlines()[0]
+    version = subprocess.check_output(["flutter", "--version", "--machine"], text=True)
+    flutter = json.loads(version).get("frameworkVersion")
+    if not isinstance(flutter, str) or not flutter.strip():
+        raise ValueError("Missing Flutter framework version")
     OUTPUT.mkdir(parents=True, exist_ok=False)
     apk = OUTPUT / "Scamurai.apk"
     shutil.copyfile(APK, apk)
@@ -61,7 +65,7 @@ def package_apk(expected=UPLOAD_SHA256):
         f"Commit: {os.environ['GITHUB_SHA']}\n"
         f"Android: com.technion.scamurai {name}+{code}\n"
         f"Upload certificate SHA-256: {expected}\n"
-        f"Flutter: {flutter}\n", encoding="utf-8")
+        f"Flutter: {flutter.strip()}\n", encoding="utf-8")
     with (OUTPUT / "SHA256SUMS").open("w", encoding="ascii") as sums:
         for path in (apk, info):
             sums.write(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
