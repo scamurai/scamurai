@@ -335,6 +335,8 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
     final sms = widget.sms;
     final strings = Strings.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     if (HiddenGroup.of(sms.verdict) == HiddenGroup.blockedAsScam) {
       final agreed = await askYesNo(
         context,
@@ -354,7 +356,14 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
       return;
     }
     messenger.showSnackBar(SnackBar(content: Text(strings.releaseDone)));
-    if (mounted) Navigator.of(context).pop();
+    if (route == null || !route.isActive) return;
+    // Its own screen and not the top one: that is the PIN, if the user left
+    // the app meanwhile.
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   @override
