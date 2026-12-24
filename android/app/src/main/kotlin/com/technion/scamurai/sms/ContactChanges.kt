@@ -22,8 +22,19 @@ object ContactChanges {
     @Volatile private var watching = false
     private var failureLogged = false
 
-    /** Goes up every time a contact is added, edited or deleted. */
+    /**
+     * Goes up every time a contact is added, edited or deleted, and when the
+     * user returns to the app.
+     */
     val version: Long get() = counter.get()
+
+    /**
+     * The user is back in the app, perhaps from saving a contact. Android
+     * can hold back changes from an app in the background, so do not wait.
+     */
+    fun mayHaveChanged() {
+        counter.incrementAndGet()
+    }
 
     /**
      * Starts watching the contacts, once. Safe to call again and again: it

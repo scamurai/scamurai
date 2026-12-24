@@ -11,6 +11,7 @@ import com.technion.scamurai.contacts.ContactsChannel
 import com.technion.scamurai.lists.ListUpdateJob
 import com.technion.scamurai.receive.Notifier
 import com.technion.scamurai.receive.SmsBackgroundEngine
+import com.technion.scamurai.sms.ContactChanges
 import com.technion.scamurai.sms.SmsChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,6 +34,12 @@ class MainActivity : FlutterActivity() {
             launchAddress = intent?.getStringExtra(Notifier.EXTRA_ADDRESS)
         }
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        // Before Dart hears of it and reads the names again.
+        ContactChanges.mayHaveChanged()
+        super.onResume()
     }
 
     /** A notification tapped while the app is already open. */

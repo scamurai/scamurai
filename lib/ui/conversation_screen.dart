@@ -63,6 +63,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
 
+  /// Reads the name again when the user returns to the app: they may have
+  /// just saved the sender as a contact.
+  late final AppLifecycleListener _lifecycle;
+
   /// True while there may be older messages than the ones loaded.
   bool _hasOlder = false;
   bool _loadingOlder = false;
@@ -109,6 +113,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _subscription = widget.repository.newMessages
         .where((m) => sameAddress(m.address, widget.address))
         .listen(_add);
+    _lifecycle = AppLifecycleListener(onResume: _readContactName);
     _load();
     widget.onSeen?.call(widget.address);
   }
@@ -117,6 +122,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void dispose() {
     widget.onSeen?.call(widget.address);
     _subscription?.cancel();
+    _lifecycle.dispose();
     _searchDelay?.cancel();
     _scroll.dispose();
     _searchController.dispose();
@@ -188,6 +194,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return;
       }
     }
+    await _readContactName();
+  }
+
+  Future<void> _readContactName() async {
     final name = await widget.repository.contactName(widget.address);
     if (name != null && mounted) setState(() => _contactName = name);
   }

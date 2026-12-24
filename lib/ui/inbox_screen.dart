@@ -49,6 +49,10 @@ class _InboxScreenState extends State<InboxScreen> {
   StreamSubscription<Message>? _subscription;
   StreamSubscription<String>? _tapSubscription;
 
+  /// Reads the names again when the user returns to the app: they may have
+  /// just saved a sender as a contact.
+  late final AppLifecycleListener _lifecycle;
+
   /// Number of the newest [_load]; older loads drop their result.
   int _loadGeneration = 0;
 
@@ -83,6 +87,7 @@ class _InboxScreenState extends State<InboxScreen> {
       });
     }
     _subscription = widget.repository.newMessages.listen(_onNewMessage);
+    _lifecycle = AppLifecycleListener(onResume: _load);
     _load();
   }
 
@@ -90,6 +95,7 @@ class _InboxScreenState extends State<InboxScreen> {
   void dispose() {
     _subscription?.cancel();
     _tapSubscription?.cancel();
+    _lifecycle.dispose();
     _searchDelay?.cancel();
     _searchController.dispose();
     super.dispose();

@@ -398,13 +398,13 @@ class SmsStore(private val context: Context) {
     private inner class PhoneBook(private val bySuffix: Map<String, List<Pair<String, String>>>) {
         /**
          * Name of the contact whose number is [address], also when written
-         * another way (+972 54… vs 054…). Sender names with letters ("Bank")
+         * another way (+972 54…, 972 54… or 054…). Sender names with letters ("Bank")
          * are never a contact's number.
          */
         fun nameFor(address: String): String? {
             if (address.any { it.isLetter() }) return null
             return bySuffix[suffixOf(address)]
-                ?.firstOrNull { (number, _) -> PhoneNumberUtils.compare(context, address, number) }
+                ?.firstOrNull { (number, _) -> compareNumbers(address, number) }
                 ?.second
         }
     }
@@ -426,7 +426,20 @@ class SmsStore(private val context: Context) {
 
     private fun isSameNumber(one: String, other: String): Boolean =
         one.none { it.isLetter() } && other.none { it.isLetter() } &&
-            PhoneNumberUtils.compare(context, one, other)
+            compareNumbers(one, other)
+
+    /**
+     * Android's comparison of two phone numbers, which does not see that
+     * 972 54… without the plus is +972 54…. Operators send picture messages
+     * that way, and people save contacts that way.
+     */
+    private fun compareNumbers(one: String, other: String): Boolean =
+        PhoneNumberUtils.compare(context, withPlus(one), withPlus(other))
+
+    private fun withPlus(number: String): String {
+        val plain = number.filterNot { it.isWhitespace() || it in "-()." }
+        return if (ISRAELI_WITHOUT_PLUS.matches(plain)) "+$plain" else number
+    }
 
     private fun exactThreadIdFor(address: String): Long? {
         // Only the newest row's thread id is needed, not every message.
@@ -457,7 +470,7 @@ class SmsStore(private val context: Context) {
                 val thread = c.getLong(0)
                 if (!seen.add(thread)) continue
                 val other = c.getString(1) ?: continue
-                if (PhoneNumberUtils.compare(context, address, other)) return thread
+                if (compareNumbers(address, other)) return thread
             }
         }
         return null
@@ -524,6 +537,8 @@ class SmsStore(private val context: Context) {
 
         /** Digits compared first when matching a sender to a contact. */
         const val SUFFIX_DIGITS = 7
+
+        val ISRAELI_WITHOUT_PLUS = Regex("972[1-9][0-9]{7,8}")
 
         /** Cached value for an address that is not a saved contact. */
         val NO_CONTACT = String(charArrayOf())
