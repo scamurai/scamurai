@@ -171,7 +171,9 @@ class MmsReceiver {
       }
       await _decide(
         IncomingMms(id: id, content: content, pdu: bytes),
-        sender: content.sender ?? notification.sender ?? hiddenSender,
+        sender: _withPlus(
+          content.sender ?? notification.sender ?? hiddenSender,
+        ),
         received: received,
       );
     } else if (!isSaved && !await _isHere(id)) {
@@ -262,6 +264,13 @@ class MmsReceiver {
       }
     }
   }
+
+  /// Israeli operators can send 972541234567 for +972541234567. Without the
+  /// plus Android matches it to no contact and no conversation.
+  static String _withPlus(String sender) =>
+      _israeliWithoutPlus.hasMatch(sender) ? '+$sender' : sender;
+
+  static final _israeliWithoutPlus = RegExp(r'^972[1-9][0-9]{7,8}$');
 
   static final _notificationFile = RegExp(r'^(\d+_-?\d+)\.ind$');
 

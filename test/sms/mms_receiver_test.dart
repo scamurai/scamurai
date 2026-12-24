@@ -114,6 +114,26 @@ void main() {
     expect(files(), isEmpty);
   });
 
+  for (final (sent, address) in [
+    ('972500000001/TYPE=PLMN', _sender),
+    ('0500000001/TYPE=PLMN', '0500000001'),
+    ('97250/TYPE=PLMN', '97250'),
+    ('13125550123/TYPE=PLMN', '13125550123'),
+  ]) {
+    test('the sender $sent is $address', () async {
+      phone.server['http://mmsc.example/m1'] = mmsMessage([
+        textPart('שבת שלום'),
+      ], sender: sent);
+      await arrive();
+      final mms = receiver();
+      await mms.process();
+      phone.finishDownloads();
+      await mms.process();
+      expect(phone.saved.single.address, address);
+      expect(notified, ['$address|שבת שלום']);
+    });
+  }
+
   test('a blocklisted link hides the message, and its picture is '
       'kept until it is released', () async {
     final filter = RulesSmsFilter.fromJson(
