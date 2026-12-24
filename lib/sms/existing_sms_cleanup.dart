@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../filter/sms_filter.dart';
+import 'cleanup_record.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart' show ContactLookup;
 import 'message_repository.dart';
@@ -13,6 +14,11 @@ import 'release_hidden_sms.dart';
 ///
 /// [readInbox] returns the received messages on the phone and [delete]
 /// removes one by its [Message.id]. Returns how many were removed.
+///
+/// Does nothing when the [record] says that all messages were already checked
+/// with the current rules. A run that checked and moved everything it had to
+/// is written there; any other run is repeated at the next start. [readInbox]
+/// and [delete] must therefore throw when Android refuses them.
 ///
 /// Safe to run again: a message is written to the hidden store before it is
 /// deleted, and one that is already there is not written twice, so stopping
@@ -31,7 +37,10 @@ Future<int> cleanExistingSms({
   required Future<void> Function(String id) delete,
   required Future<bool> Function() canReadContacts,
   required ContactLookup lookupContact,
+  required CleanupRecord record,
 }) async {
+  final state = await record.state();
+  if (await record.isDone(state)) return 0;
   if (!await canReadContacts()) {
     debugPrint('SafeSMS: setup cleanup skipped, contacts are not readable');
     return 0;
@@ -42,6 +51,7 @@ Future<int> cleanExistingSms({
   };
   final inbox = await readInbox();
   var removed = 0;
+  var complete = true;
   for (final message in inbox) {
     final verdict = filter.decide(
       Sms(
@@ -61,6 +71,7 @@ Future<int> cleanExistingSms({
       if (await lookupContact(message.address) != null) continue;
     } on Object catch (e) {
       debugPrint('SafeSMS: setup cleanup stopped, reading contacts failed: $e');
+      complete = false;
       break;
     }
     try {
@@ -84,11 +95,19 @@ Future<int> cleanExistingSms({
       if (moved) removed++;
     } on Object catch (e) {
       // Keep going: one stubborn message must not protect the rest.
+      complete = false;
       debugPrint('SafeSMS: cleaning an existing SMS failed: $e');
     }
   }
   debugPrint(
     'SafeSMS: setup cleanup removed $removed of ${inbox.length} messages',
   );
+  if (complete) {
+    try {
+      await record.markDone(state);
+    } on Object catch (e) {
+      debugPrint('SafeSMS: remembering the setup cleanup failed: $e');
+    }
+  }
   return removed;
 }

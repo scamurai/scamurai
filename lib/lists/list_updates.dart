@@ -5,6 +5,7 @@ import 'dart:ui' show IsolateNameServer;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
 import '../setup/app_files.dart';
 import 'signed_lists.dart';
@@ -43,19 +44,23 @@ Future<void> runListUpdate() async {
   }
 }
 
-/// Supply the same sender names to the screens as to the background SMS engine.
+/// Supply the screens with the same senders and scam sites as the SMS engine.
 /// Personal entries and bundled trusted websites still use their usual stores.
-class SenderAssets extends AssetBundle {
-  SenderAssets(this.lists);
+class SignedListAssets extends AssetBundle {
+  SignedListAssets(this.lists);
 
   final Future<SignedLists?> lists;
 
   @override
   Future<ByteData> load(String key) async {
-    if (key == BundledWhitelist.sendersAsset) {
+    if (key == BundledWhitelist.sendersAsset ||
+        key == RulesSmsFilter.blocklistAsset) {
       final snapshot = await (await lists)?.current();
       if (snapshot != null) {
-        return ByteData.sublistView(utf8.encode(snapshot.sendersJson));
+        final json = key == BundledWhitelist.sendersAsset
+            ? snapshot.sendersJson
+            : snapshot.domainsJson;
+        return ByteData.sublistView(utf8.encode(json));
       }
     }
     return rootBundle.load(key);

@@ -11,6 +11,7 @@ The engine and link finder use pure Dart, with no platform or network calls.
 | `protection_mode.dart` | `ProtectionMode`, strict or filter, and the store that remembers the choice |
 | `whitelist.dart` | `Whitelist`: the bundled trusted senders and websites plus the user's own, and the store that keeps the user's |
 | `organisation_links.dart` | `OrganisationLinks`: a message that names an organisation but links to a website that is not its own |
+| `scam_websites.dart` | `ScamWebsites`: whether a delivered message links to a listed domain, for the warning on a contact's message |
 | `link_finder.dart` | Link hosts; exact/subdomain blocklist matching |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
@@ -21,7 +22,9 @@ The engine and link finder use pure Dart, with no platform or network calls.
 
 ## Decisions
 
-1. A saved contact is always `safe`, even if it matches a rule or domain.
+1. A saved contact is always `safe`, even if it matches a rule or domain. The
+   screens show a warning on a contact's message that links to a listed domain
+   (`scam_websites.dart`).
 2. A listed host or its subdomain is `malicious`. Similar-looking suffixes do not match.
 3. Every `allOf` group must have at least one matching phrase. Matching ignores
    case, repeated whitespace and invisible text-formatting characters. Each rule

@@ -11,6 +11,7 @@ import '../filter/whitelist.dart';
 import '../lists/signed_lists.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
+import 'cleanup_record.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
@@ -101,19 +102,25 @@ Future<void> runSmsBackground() async {
     notify: notify,
   );
 
-  // Each call gets a consistent pair even if a download finishes while
-  // the handler is checking contacts or reading the personal whitelist.
+  // Build the filter, its cleanup record and the handler from one snapshot.
   int? version;
   late RulesSmsFilter activeFilter;
+  late CleanupRecord cleanupRecord;
   late IncomingSmsHandler handler;
   Future<void> loadLists() async {
     final snapshot = await lists?.current();
     final next = snapshot?.version ?? 0;
     if (version != null && next <= version!) return;
+    final domains = snapshot?.blocklistFor(assets[1]) ?? assets[1];
     activeFilter = RulesSmsFilter.fromJson(
       assets[0],
-      snapshot?.domainsJson ?? assets[1],
+      domains,
       organisations: organisations,
+    );
+    cleanupRecord = CleanupRecord(
+      File('$filesDir/${CleanupRecord.fileName}'),
+      changes: File('$filesDir/${CleanupRecord.changesFileName}'),
+      rules: [assets[0], domains],
     );
     handler = makeHandler(
       activeFilter,
@@ -136,6 +143,7 @@ Future<void> runSmsBackground() async {
         delete: repository.delete,
         canReadContacts: canReadContacts,
         lookupContact: repository.lookupContact,
+        record: cleanupRecord,
       );
     }
     final args = call.arguments as Map<Object?, Object?>;

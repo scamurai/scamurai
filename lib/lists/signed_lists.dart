@@ -17,6 +17,11 @@ class ListSnapshot {
   final int version;
   final String domainsJson;
   final String sendersJson;
+
+  /// Keep the original asset text when only the sender list changed.
+  /// The inbox cleanup uses the exact rule file text to detect changes.
+  String blocklistFor(String bundled) =>
+      domainsJson == jsonEncode(jsonDecode(bundled)) ? bundled : domainsJson;
 }
 
 /// One writer (the Android update job), independent readers in the UI and SMS

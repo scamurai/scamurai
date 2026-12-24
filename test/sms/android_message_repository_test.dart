@@ -1,7 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/android_message_repository.dart';
+import 'package:safesms/sms/cleanup_record.dart';
+import 'package:safesms/sms/existing_sms_cleanup.dart';
+import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -107,6 +114,137 @@ void main() {
     expect(calls.single.method, 'insertIncoming');
   });
 
+  test('reading all messages for the cleanup fails loudly: unread messages '
+      'must not count as checked', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'IllegalStateException');
+    });
+    await expectLater(
+      AndroidMessageRepository().inbox(),
+      throwsA(isA<PlatformException>()),
+    );
+  });
+
+  test('a message that Android did not delete is an error', () async {
+    Object? answer = true;
+    messenger.setMockMethodCallHandler(channel, (_) async => answer);
+    final repository = AndroidMessageRepository();
+    await repository.delete('1');
+    answer = false;
+    await expectLater(repository.delete('1'), throwsStateError);
+    answer = null;
+    await expectLater(repository.delete('1'), throwsStateError);
+  });
+
+  group('the cleanup of the next start finishes the job after Android '
+      'silently refused', () {
+    late Directory dir;
+    late HiddenStore hidden;
+    late bool canRead;
+    late bool canDelete;
+    late bool canReadContacts;
+    late bool isContact;
+    late int reads;
+    late List<Map<String, Object?>> stored;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('safesms_refused');
+      hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
+      canRead = canDelete = canReadContacts = true;
+      isContact = false;
+      reads = 0;
+      stored = [row('1'), row('2')];
+      // Answers like SmsStore.kt.
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'inbox') {
+          if (!canRead) throw PlatformException(code: 'IllegalStateException');
+          reads++;
+          final name = isContact && canReadContacts ? 'מיכל' : null;
+          return [
+            for (final r in stored) {...r, 'contactName': name},
+          ];
+        }
+        if (call.method == 'lookupContact') {
+          if (!canReadContacts) {
+            throw PlatformException(code: 'IllegalStateException');
+          }
+          return isContact ? 'מיכל' : null;
+        }
+        if (call.method == 'delete') {
+          if (!canDelete) return false;
+          final id = (call.arguments as Map<Object?, Object?>)['id'];
+          stored = [...stored.where((r) => r['id'] != id)];
+          return true;
+        }
+        return null;
+      });
+    });
+
+    tearDown(() => dir.delete(recursive: true));
+
+    Future<int> clean({bool permission = true}) {
+      final repository = AndroidMessageRepository();
+      return cleanExistingSms(
+        filter: const _HidesTwo(),
+        hiddenStore: hidden,
+        released: ReleasedMessages(File('${dir.path}/released')),
+        readInbox: repository.inbox,
+        delete: repository.delete,
+        canReadContacts: () async => permission,
+        lookupContact: repository.lookupContact,
+        record: CleanupRecord(
+          File('${dir.path}/${CleanupRecord.fileName}'),
+          changes: File('${dir.path}/${CleanupRecord.changesFileName}'),
+          rules: const [],
+        ),
+      );
+    }
+
+    test('to delete', () async {
+      canDelete = false;
+      expect(await clean(), 0);
+      expect(stored, hasLength(2));
+      canDelete = true;
+      expect(await clean(), 1);
+      expect(stored.single['id'], '1');
+      expect(await hidden.all(), hasLength(1));
+    });
+
+    for (final permission in [true, false]) {
+      test('to read the contacts (seen only by the lookup: $permission): '
+          'the message of a saved contact stays', () async {
+        isContact = true;
+        canReadContacts = false;
+        expect(await clean(permission: permission), 0);
+        expect(stored, hasLength(2));
+        expect(await hidden.all(), isEmpty);
+        final before = reads;
+
+        canReadContacts = true;
+        expect(await clean(), 0);
+        expect(await clean(), 0);
+        expect(reads, before + 1);
+        expect(stored, hasLength(2));
+        expect(await hidden.all(), isEmpty);
+      });
+    }
+
+    test('nothing: a phone without contacts is still cleaned once', () async {
+      expect(await clean(), 1);
+      expect(await clean(), 0);
+      expect(reads, 1);
+    });
+
+    test('to read', () async {
+      canRead = false;
+      await expectLater(clean(), throwsA(isA<PlatformException>()));
+      canRead = true;
+      expect(await clean(), 1);
+      expect(stored.single['id'], '1');
+      expect(await hidden.all(), hasLength(1));
+    });
+  });
+
   test('a missing permission gives an empty list, not a crash', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       throw PlatformException(code: 'SecurityException');
@@ -171,4 +309,12 @@ void main() {
       'limit': 50,
     });
   });
+}
+
+class _HidesTwo implements SmsFilter {
+  const _HidesTwo();
+
+  @override
+  Verdict decide(Sms sms) =>
+      sms.body.endsWith('2') ? Verdict.malicious : Verdict.safe;
 }

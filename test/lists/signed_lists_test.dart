@@ -8,6 +8,8 @@ import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/lists/list_updates.dart';
 import 'package:safesms/lists/signed_lists.dart';
+import 'package:safesms/sms/cleanup_record.dart';
+import 'package:safesms/ui/scam_link_warning.dart';
 
 class _UnreadableFile extends Fake implements File {
   _UnreadableFile(this.path);
@@ -96,7 +98,7 @@ void main() {
         timestamp: DateTime(2026),
       );
       expect(filter.decide(message), Verdict.malicious);
-      final assets = SenderAssets(Future.value(reader));
+      final assets = SignedListAssets(Future.value(reader));
       final trusted = BundledWhitelist.fromJson(
         await assets.loadString(BundledWhitelist.sendersAsset),
         '[]',
@@ -122,6 +124,61 @@ void main() {
         Verdict.malicious,
       );
       expect(requests, List.filled(3, 'GET /lists/v1 '));
+    },
+  );
+
+  test(
+    'inbox cleanup follows the active domains, not sender changes',
+    () async {
+      const bundled = '[\n  "old.example"\n]\n';
+      CleanupRecord record(ListSnapshot? snapshot) => CleanupRecord(
+        File('${temp.path}/${CleanupRecord.fileName}'),
+        changes: File('${temp.path}/${CleanupRecord.changesFileName}'),
+        rules: ['[]', snapshot?.blocklistFor(bundled) ?? bundled],
+      );
+      final initial = record(null);
+      await initial.markDone(await initial.state());
+      response = await signed(2, domains: ['old.example']);
+      expect(await lists.refresh(), isTrue);
+      final equivalent = record(await lists.current());
+      expect(await equivalent.isDone(await equivalent.state()), isTrue);
+
+      response = await signed(3);
+      expect(await lists.refresh(), isTrue);
+      final changed = record(await lists.current());
+      expect(await changed.isDone(await changed.state()), isFalse);
+      await changed.markDone(await changed.state());
+
+      response = await signed(4, senders: []);
+      expect(await lists.refresh(), isTrue);
+      final sendersOnly = record(await lists.current());
+      expect(await sendersOnly.isDone(await sendersOnly.state()), isTrue);
+    },
+  );
+
+  test(
+    'contact warnings follow signed updates and ignore stale lists',
+    () async {
+      final reader = SignedLists(cache, url, publicKey, 1);
+      final warnings = ScamWebsitesController(
+        assets: SignedListAssets(Future.value(reader)),
+      );
+      addTearDown(warnings.dispose);
+      const body = 'Visit https://new.example/x';
+      response = await signed(2, domains: ['old.example']);
+      expect(await lists.refresh(), isTrue);
+      await warnings.load();
+      expect(warnings.isLinkedIn(body), isFalse);
+
+      response = await signed(3);
+      expect(await lists.refresh(), isTrue);
+      await warnings.load();
+      expect(warnings.isLinkedIn(body), isTrue);
+
+      response = await signed(2, domains: ['old.example']);
+      expect(await lists.refresh(), isFalse);
+      await warnings.load();
+      expect(warnings.isLinkedIn(body), isTrue);
     },
   );
 

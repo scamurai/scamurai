@@ -141,5 +141,13 @@ adb emu sms send 0500000666 'after https://signed-scam.example/x'
 ```
 
 The first SMS should reach the inbox. The second should appear only in
-Blocked as scam. Job 6600 checks at startup and job 6601 requests an hourly
-refresh. Android may defer these jobs when connectivity or power is limited.
+Blocked as scam. A saved contact's message stays in the inbox and gains a
+warning when the updated list includes its link.
+
+Reopen the app after the update. The inbox scan should move the first SMS
+from the unknown sender to Blocked as scam. Reopen again with the same
+domains to confirm that the app skips the scan. A change to trusted senders
+alone should also skip it.
+
+Job 6600 checks at startup and job 6601 requests an hourly refresh. Android
+may defer these jobs when connectivity or power is limited.

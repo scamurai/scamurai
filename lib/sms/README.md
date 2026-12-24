@@ -15,6 +15,7 @@
 | `blocked_senders.dart` | The senders the user blocked (`blocked_senders.json`, only on the phone), and the filter that hides their new messages |
 | `website_report.dart` | Finds the website names in a message and sends them, and nothing else, to the server's `/report` |
 | `existing_sms_cleanup.dart` | Setup cleanup: moves scams already in the phone's SMS store to the hidden store; safe to run again |
+| `cleanup_record.dart` | Remembers that the cleanup checked every message, with which rules, and after which change of the default SMS app (`cleanup_done.txt`), so it does not run at every start |
 | `background.dart` | Loads the bundled rule filter once and runs the handler in the headless engine |
 
 The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).

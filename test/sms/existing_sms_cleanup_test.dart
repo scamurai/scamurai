@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/cleanup_record.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
@@ -11,6 +12,13 @@ void main() {
   late Directory dir;
   late HiddenStore hidden;
   late List<Message> phone;
+  late int reads;
+
+  CleanupRecord record({String rules = 'rules'}) => CleanupRecord(
+    File('${dir.path}/${CleanupRecord.fileName}'),
+    changes: File('${dir.path}/${CleanupRecord.changesFileName}'),
+    rules: [rules, 'websites'],
+  );
 
   Message msg(String id, String body, {String? name}) => Message(
     id: id,
@@ -21,21 +29,36 @@ void main() {
     contactName: name,
   );
 
+  Future<bool> isDone() async => record().isDone(await record().state());
+
+  /// What `DefaultSmsAppReceiver.kt` does.
+  void changeDefaultApp() =>
+      record().changes.writeAsBytesSync([1], mode: FileMode.append);
+
   Future<int> clean({
     Future<void> Function(String id)? delete,
     bool contacts = true,
     Future<String?> Function(String address)? lookupContact,
+    Future<List<Message>> Function()? readInbox,
+    String rules = 'rules',
   }) => cleanExistingSms(
     canReadContacts: () async => contacts,
     lookupContact: lookupContact ?? (_) async => null,
     filter: const _Filter(),
     hiddenStore: hidden,
     released: ReleasedMessages(File('${dir.path}/released')),
-    readInbox: () async => List.of(phone),
+    readInbox:
+        readInbox ??
+        () async {
+          reads++;
+          return List.of(phone);
+        },
+    record: record(rules: rules),
     delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
   );
 
   setUp(() async {
+    reads = 0;
     dir = await Directory.systemTemp.createTemp('safesms_cleanup');
     hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
     phone = [
@@ -63,7 +86,9 @@ void main() {
 
   test('running twice neither duplicates nor loses messages', () async {
     await clean();
+    await record().file.delete();
     expect(await clean(), 0);
+    expect(reads, 2);
     expect(phone, hasLength(2));
     expect(await hidden.all(), hasLength(2));
   });
@@ -124,6 +149,105 @@ void main() {
     await Directory(hidden.file.path).create();
     expect(await clean(), 0);
     expect(phone, hasLength(4));
+  });
+
+  group('all messages are checked', () {
+    test('once: the next start does not even read them', () async {
+      expect(await clean(), 2);
+      phone.add(msg('5', 'SCAM: not looked at'));
+      expect(await clean(), 0);
+      expect(reads, 1);
+      expect(phone, hasLength(3));
+    });
+
+    test('again when the rules changed, and then not again', () async {
+      await clean();
+      phone.add(msg('5', 'SCAM: the new rules find it'));
+      expect(await clean(rules: 'new rules'), 1);
+      expect(await clean(rules: 'new rules'), 0);
+      expect(reads, 2);
+    });
+
+    test('again when the record is gone or damaged', () async {
+      await clean();
+      await record().file.delete();
+      await clean();
+      await record().file.writeAsBytes([0xff, 0x00]);
+      await clean();
+      expect(reads, 3);
+    });
+
+    test('again after a run that could not finish', () async {
+      // No contacts permission.
+      await clean(contacts: false);
+      expect(await isDone(), isFalse);
+      // The contacts cannot be read.
+      await clean(lookupContact: (_) async => throw StateError('off'));
+      expect(await isDone(), isFalse);
+      // A message could not be deleted.
+      await clean(delete: (_) async => throw StateError('no'));
+      expect(await isDone(), isFalse);
+      // The phone's messages cannot be read.
+      await expectLater(
+        clean(readInbox: () async => throw StateError('no')),
+        throwsStateError,
+      );
+      expect(await isDone(), isFalse);
+
+      expect(await clean(), 2);
+      expect(await isDone(), isTrue);
+    });
+
+    test('again when the default SMS app changed', () async {
+      await clean();
+      changeDefaultApp();
+      phone.add(msg('5', 'SCAM: another app received it'));
+      changeDefaultApp();
+      expect(await clean(), 1);
+      expect(await clean(), 0);
+      expect(reads, 2);
+    });
+
+    test('again when the default SMS app changed during the check', () async {
+      final removed = await clean(
+        readInbox: () async {
+          final snapshot = List.of(phone);
+          changeDefaultApp();
+          phone.add(msg('5', 'SCAM: another app received it'));
+          changeDefaultApp();
+          return snapshot;
+        },
+      );
+      expect(removed, 2);
+      expect(await isDone(), isFalse);
+      expect(await clean(), 1);
+      expect(phone.map((m) => m.id), ['1', '3']);
+      expect(await isDone(), isTrue);
+    });
+
+    test('and an inbox that is really empty counts', () async {
+      phone.clear();
+      expect(await clean(), 0);
+      expect(await isDone(), isTrue);
+    });
+
+    test('and a message released from the spam folder still stays', () async {
+      await clean();
+      final released = ReleasedMessages(File('${dir.path}/released'));
+      final scam = (await hidden.all()).first;
+      await released.add(scam);
+      await hidden.remove(scam);
+      phone.add(msg('2', scam.body));
+      expect(await clean(rules: 'new rules'), 0);
+      expect(phone.map((m) => m.id), contains('2'));
+    });
+
+    test('a record that cannot be saved does not fail the run', () async {
+      await Directory(record().file.path).create();
+      expect(await clean(), 2);
+      expect(await clean(), 0);
+      expect(reads, 2);
+    });
   });
 }
 
