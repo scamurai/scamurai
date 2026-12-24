@@ -88,7 +88,8 @@ class _HomeGateState extends State<HomeGate> with WidgetsBindingObserver {
     if (held && _held == false) return _finishSetup();
     setState(() => _held = held);
     // Already the default app at launch: the role may have been given in the
-    // phone's settings, so clean up behind the inbox.
+    // phone's settings, so clean up behind the inbox. Does nothing when all
+    // messages were already checked with the current rules.
     if (held) await _clean();
   }
 
