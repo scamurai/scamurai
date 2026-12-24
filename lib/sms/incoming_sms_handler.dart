@@ -82,8 +82,9 @@ class IncomingSmsHandler {
   ///
   /// [claim] is asked once, just before the message is stored or hidden.
   /// False means the native side already hid it after its timeout. A scam
-  /// then stays hidden as it is. A safe message is still delivered, late,
-  /// and its `timeout` record is taken out of the hidden store.
+  /// then stays hidden as it is. A safe message is still delivered late.
+  /// If both the inbox and the backup fail, this throws before notifying
+  /// or removing the timeout record so the native side can recover the SMS.
   Future<Verdict> handle({
     required String sender,
     required String body,
@@ -209,16 +210,8 @@ class IncomingSmsHandler {
     }
   }
 
-  /// Stores and notifies a safe message. A safe message must never end up
-  /// hidden, so failures here do not escape (an escaping error would make the
-  /// native side hide the message as "error"):
-  ///
-  /// - saving is tried twice; if it still fails, the message is kept in the
-  ///   [HiddenStore] as `save_failed` so it can be recovered, and the
-  ///   notification still shows its text;
-  /// - a failed notification is only logged; the message is already stored;
-  /// - if a [checked] message cannot be remembered, it is delivered all the
-  ///   same and shows "Unknown sender".
+  /// Notify only after the inbox or the `save_failed` backup has a copy.
+  /// A failed notification or missing [checked] label does not undo delivery.
   Future<void> _deliverSafe(
     String sender,
     String body,
@@ -256,18 +249,16 @@ class IncomingSmsHandler {
       }
     }
     if (!saved) {
-      try {
-        await hiddenStore.add(
-          BlockedSms(
-            sender: sender,
-            body: body,
-            timestamp: timestamp,
-            verdict: saveFailedVerdict,
-          ),
-        );
-      } on Object catch (e) {
-        _log('keeping an unsaved safe SMS failed: $e');
-      }
+      // Let a failed backup reach Android. It writes an error record for a
+      // claimed SMS, or keeps the existing timeout for a late one.
+      await hiddenStore.add(
+        BlockedSms(
+          sender: sender,
+          body: body,
+          timestamp: timestamp,
+          verdict: saveFailedVerdict,
+        ),
+      );
     }
     try {
       await notify(sender, name ?? sender, body);
