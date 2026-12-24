@@ -84,6 +84,22 @@ void main() {
     expect(list.trustsLinksIn('no link'), isFalse);
   });
 
+  test('a trusted link cannot clear a hidden dotted name beside @', () {
+    final list = Whitelist(bundled, const PersonalWhitelist());
+    for (final body in [
+      'https://gov.il/a *secure-pay.example/login@il.co',
+      'https://gov.il/a OK (secure-pay.example/login) @support',
+      'gov.il @support',
+      'https://gov.il/a "dana.cohen work"@example.com',
+    ]) {
+      expect(list.trustsLinksIn(body), isFalse, reason: body);
+      expect(hasOnlyCheckableLinks(body), isFalse, reason: body);
+    }
+    const ordinary = 'https://gov.il/a dana.cohen+work@example.com';
+    expect(list.trustsLinksIn(ordinary), isTrue);
+    expect(hasOnlyCheckableLinks(ordinary), isTrue);
+  });
+
   test('a link the app cannot read is never trusted', () {
     final list = Whitelist(bundled, const PersonalWhitelist());
     for (final text in [

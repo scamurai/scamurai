@@ -49,16 +49,20 @@ List<Uri> findLinks(String text) {
 /// Words with a dot, like `ת.ז`, are not links: without `https://` or `www.`,
 /// a word counts only when it ends like a website address.
 bool hasUnreadableLink(String text) {
+  // The trusted-site fallback and the "Checked" label must respect the
+  // same uncertainty as the reputation check, even beside a trusted URL.
+  final redacted = _hideEmailNames(text);
+  if (redacted.ambiguous) return true;
   // An address in a path or query is not a second link. Keep the bare
   // hostname so attached prefixes and malformed addresses are still checked.
-  final rest = text.replaceAllMapped(_urls, (match) {
+  final rest = redacted.text.replaceAllMapped(_urls, (match) {
     final value = match[0]!;
     if (match[1] != null) return findLinks(value).isEmpty ? value : ' ';
     final tail = value.indexOf(_delimiter);
     return tail < 0 ? value : value.substring(0, tail);
   });
   if (hasUnreadableUrl(rest)) return true;
-  final readable = findLinkHosts(text);
+  final readable = findLinkHosts(redacted.text);
   return _dottedWords.allMatches(rest).any((match) {
     if (_isEmailOrHandle(rest, match)) return false;
     final address = match[0]!.replaceFirst(_attachedPrefix, '');
@@ -318,7 +322,9 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
 // a lookup for dana.cohen. Leave the @ to protect the mail domain too.
 final _mailSeparator = RegExp(r'[@＠﹫]|%40');
 final _mailboxName = RegExp(
-  r'''(^|[\s<>"'()\[\]{},;،]|:(?![0-9]+[/?#\s]))'''
+  r'(^|\s|'
+  '${_linkBoundary.pattern}'
+  r'|:(?![0-9]+[/?#\s]))'
   r'(mailto:\s*)?'
   r'("(?:[^"\\]|\\.)*"|(?!//)'
   '$_emailName)'
@@ -332,21 +338,33 @@ final _webNavigation = RegExp(
   caseSensitive: false,
 );
 
-// A dotted name before /, ? or # could be a real link whose path
-// happens to end in @example.com. Neither send it nor vouch for it.
-final _possibleLink = RegExp('^$_domainPattern[/?#]', caseSensitive: false);
+// Redact broadly for privacy, but only trust an ordinary, complete mailbox.
+// Accept the same wrappers and direction marks as links. A colon can end
+// a sentence, but a port or a suffix such as @example.com_bad is ambiguous.
+final _ordinaryMailbox = RegExp(
+  r'(?:mailto:)?[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@'
+  '$_domainPattern'
+  r'(?=\.?(?:$|[\s!?؟…]|:(?:\s|$)|'
+  '${_linkBoundary.pattern}))',
+  caseSensitive: false,
+);
+final _possibleLink = RegExp(_domainPattern, caseSensitive: false);
 
 ({String text, bool ambiguous}) _hideEmailNames(String text) {
   if (!_mailSeparator.hasMatch(text)) return (text: text, ambiguous: false);
   var ambiguous = false;
   final redacted = text.replaceAllMapped(_mailboxName, (match) {
-    if (match[2] == null) {
-      // No explicit mailto: scheme.
-      final name = match[3]!;
-      if (_webNavigation.hasMatch(name)) return match[0]!;
-      if (_possibleLink.hasMatch(name)) ambiguous = true;
+    final boundary = match[1]!;
+    final start = match.start + boundary.length;
+    if (_ordinaryMailbox.matchAsPrefix(text, start) == null) {
+      if (match[2] == null && _webNavigation.hasMatch(match[3]!)) {
+        return match[0]!;
+      }
+      // A link can appear anywhere in the removed text, even in a comment
+      // such as "OK (secure-pay.example/login) @support".
+      if (_possibleLink.hasMatch(match[0]!)) ambiguous = true;
     }
-    return '${match[1]}@';
+    return '$boundary@';
   });
   return (text: redacted, ambiguous: ambiguous);
 }

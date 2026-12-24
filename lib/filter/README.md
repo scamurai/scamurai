@@ -203,13 +203,21 @@ does not count as a second hostname. For an app link such as
 `whatsapp://send?text=https://example.com/מסמך`, the phone checks only
 `example.com`. A URL inside a web page's query stays private.
 
-An email name can include `#`, `/` or `?`. In the online check,
-`dana.cohen#work@example.com` could also be a link to `dana.cohen`.
-The phone holds an ambiguous address as suspicious without sending the
-name. A trusted website beside it cannot clear the message. Ordinary
-addresses such as `dana.cohen@example.com` and explicit `mailto:` links
-stay private and do not cause a hold. The phone still checks separate
-web links and sends only the website name for a clear link such as
+The online check keeps ordinary email addresses such as
+`dana.cohen+work@example.com` and `mailto:dana.cohen@example.com` private.
+It expects a simple name, an adjacent `@` and a complete domain. A handle
+such as `@dan.cohen` also stays private.
+
+A dotted name inside a more unusual address, quotation or comment can
+hide a link. For example, `dana.cohen#work@example.com` could link to
+`dana.cohen`, and `OK (secure-pay.example/login) @support` contains a
+link before a handle. The phone keeps that text local and holds the
+message as suspicious. This also affects addresses with spaces such as
+`dana.cohen @ example.com`. A separate trusted link cannot clear these
+messages or earn them a “Checked” label.
+
+The phone still checks separate web links and sends only the website name for
+a clear link such as
 `https://example.com/login@il.co` or `www.example.com/pay?email=a@b.com`.
 The default offline build skips the reputation check.
 

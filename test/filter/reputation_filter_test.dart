@@ -213,12 +213,15 @@ void main() {
       for (final address in [
         'dana.cohen@example.com',
         'dana.cohen+work@example.com',
-        '"dana.cohen work"@example.com',
-        'dana.cohen%40example.com',
-        'dana.cohen @ example.com',
-        'dana.cohen (work)@example.com',
-        'mailto:www.dana.cohen/work@example.org',
-        'MAILTO:dana.cohen#work@example.org',
+        'mailto:dana.cohen@example.org',
+        'MAILTO:dana.cohen+work@example.org',
+        'dana.cohen_1%home-office@example.co.il.',
+        'dana.cohen@example.com: thanks',
+        'דוא"ל dana.cohen@example.com\u200f',
+        '\u2066dana.cohen@example.com\u2069',
+        'dana.cohen@example.com\u2069',
+        'dana.cohen@example.com؟',
+        '@dan.cohen',
       ]) {
         requests.clear();
         expect(
@@ -239,9 +242,52 @@ void main() {
       }
     });
 
+    for (final body in [
+      'החבילה ממתינה secure-pay.example @support',
+      'לתשלום secure-pay.example @ il.co',
+      'לתשלום *secure-pay.example/login@il.co',
+      'לתשלום "secure-pay.example/login" @il.co',
+      'OK (secure-pay.example/login) @support',
+    ]) {
+      test('holds a link beside @ without a lookup: $body', () async {
+        final checker = filter();
+        expect(
+          await checker.check(sms(body), Verdict.safe),
+          Verdict.suspicious,
+        );
+        expect(requests, isEmpty);
+        expect(hasOnlyCheckableLinks(body), isFalse);
+
+        final besideTrusted = 'https://www.gov.il/a $body';
+        expect(
+          await checker.check(sms(besideTrusted), Verdict.safe),
+          Verdict.suspicious,
+        );
+        expect(requests, [
+          {'hostname': 'www.gov.il'},
+        ]);
+      });
+    }
+
     test('a possible website in an email is held without a lookup', () async {
       final checker = filter();
       for (final body in [
+        '"dana.cohen work"@example.com',
+        'dana.cohen%40example.com',
+        'dana.cohen @ example.com',
+        'dana.cohen (work)@example.com',
+        'mailto:www.dana.cohen/work@example.org',
+        'MAILTO:dana.cohen#work@example.org',
+        'secure-pay.example@support',
+        'secure-pay.example@ il.co',
+        'secure-pay.example@il.co_invalid',
+        'secure-pay.example@il.co..bad',
+        'secure-pay.example@il.co:8443',
+        'MAILTO: secure-pay.example@il.co',
+        'secure-pay.example＠il.co',
+        'secure-pay.example﹫il.co',
+        '\u2066dana.cohen#work@example.com\u2069',
+        '\u200fdana.cohen#work@example.com',
         'dana.cohen#work@example.com',
         'dana.cohen/work@example.com',
         'dana.cohen?work@example.com',
