@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/format.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/widgets.dart';
 
 import '../sms/mms_test_data.dart';
 
@@ -46,16 +48,23 @@ void main() {
     }
   }
 
-  testWidgets('a picture shows in the conversation, with words for it', (
-    tester,
-  ) async {
-    await open(tester, message());
+  testWidgets('a picture without a text shows in the conversation with only '
+      'its time, and with a word in the inbox', (tester) async {
+    final sent = message();
+    await open(tester, sent);
     expect(find.text(Strings.he.picture), findsOneWidget);
 
     await openConversation(tester);
     expect(find.byType(RawImage), findsOneWidget);
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
-    expect(find.bySemanticsLabel(Strings.he.picture), findsOneWidget);
+    expect(find.text(Strings.he.picture), findsNothing);
+    expect(find.byType(MessageBubble), findsNothing);
+    expect(
+      tester.getTopLeft(find.text(formatClock(sent.timestamp))).dy,
+      greaterThan(tester.getBottomLeft(find.byType(RawImage)).dy),
+    );
+    // For a screen reader.
+    expect(find.bySemanticsLabel(RegExp(Strings.he.picture)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -80,6 +89,13 @@ void main() {
   testWidgets('a video is mentioned', (tester) async {
     await open(tester, message(pictures: const [], hasOtherFile: true));
     await openConversation(tester);
+    expect(find.text(Strings.he.otherFile), findsOneWidget);
+  });
+
+  testWidgets('a video next to a picture is mentioned', (tester) async {
+    await open(tester, message(hasOtherFile: true));
+    await openConversation(tester);
+    expect(find.byType(RawImage), findsOneWidget);
     expect(find.text(Strings.he.otherFile), findsOneWidget);
   });
 }

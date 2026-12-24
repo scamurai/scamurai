@@ -4,12 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
+import 'format.dart';
 import 'strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// The words that stand for [message]: its text or, without any, what it has
-/// instead, such as "Picture".
+/// The words that stand for [message] in the inbox: its text or, without any,
+/// what it has instead, such as "Picture".
 String messageText(Message message, Strings strings) {
   if (message.body.isNotEmpty) return message.body;
   if (message.pictures.isNotEmpty) return strings.picture;
@@ -17,7 +18,8 @@ String messageText(Message message, Strings strings) {
 }
 
 /// The pictures of [message], as wide as its bubble, and [bubble] under them.
-/// Only [bubble] for a message without files.
+/// Only [bubble] for a message without files, and only the time under a
+/// picture that came without words.
 class MessageWithPictures extends StatelessWidget {
   /// Creates the message.
   const MessageWithPictures({
@@ -43,27 +45,66 @@ class MessageWithPictures extends StatelessWidget {
       return bubble(message);
     }
     final strings = Strings.of(context);
-    final text = messageText(message, strings);
+    final hasBubble = message.body.isNotEmpty || message.hasOtherFile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final id in message.pictures)
           _Picture(MmsPicture(repository, id), incoming: message.isIncoming),
-        bubble(
-          Message(
-            id: message.id,
-            address: message.address,
-            // Say it also when there is a text or a picture to look at.
-            body: message.hasOtherFile && text != strings.otherFile
-                ? '$text\n(${strings.otherFile})'
-                : text,
-            timestamp: message.timestamp,
-            isIncoming: message.isIncoming,
-            contactName: message.contactName,
-            failed: message.failed,
+        if (hasBubble)
+          bubble(
+            Message(
+              id: message.id,
+              address: message.address,
+              // Say it also when there is a text or a picture to look at.
+              body: [
+                message.body,
+                if (message.hasOtherFile)
+                  message.body.isEmpty
+                      ? strings.otherFile
+                      : '(${strings.otherFile})',
+              ].where((line) => line.isNotEmpty).join('\n'),
+              timestamp: message.timestamp,
+              isIncoming: message.isIncoming,
+              contactName: message.contactName,
+              failed: message.failed,
+            ),
+          )
+        else
+          _Time(message),
+      ],
+    );
+  }
+}
+
+/// When a picture without words came, where its bubble would show it.
+class _Time extends StatelessWidget {
+  const _Time(this.message);
+
+  final Message message;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = message.timestamp;
+    final day = formatMessageTime(
+      time,
+      yesterday: Strings.of(context).yesterday,
+    );
+    final clock = formatClock(time);
+    return Align(
+      alignment: message.isIncoming
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(34, 3, 34, 12),
+        child: Text(
+          day == clock ? clock : '$day $clock',
+          style: const TextStyle(
+            fontSize: kMinTextSize,
+            color: kIncomingTimeColor,
           ),
         ),
-      ],
+      ),
     );
   }
 }
