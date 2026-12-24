@@ -8,6 +8,8 @@ The [MIT License](LICENSE) covers Scamurai’s original software and associated 
 |---|---|
 | Flutter 3.44.0 framework, `flutter_localizations`, and `flutter_test` | BSD-3-Clause. [Flutter license](https://github.com/flutter/flutter/blob/3.44.0/LICENSE). `flutter_test` is development-only. |
 | Flutter engine, Android embedding, and `sky_engine` | The Flutter engine has its own dependency notices. Keep the generated `assets/flutter_assets/NOTICES.Z` in the APK and distribute the readable Flutter notices from the submission package. [Flutter licensing FAQ](https://docs.flutter.dev/resources/faq#which-software-licenses-apply-to-flutter-and-its-dependencies). |
+| [`cryptography` 2.9.0](https://pub.dev/packages/cryptography/versions/2.9.0/license) | Apache-2.0. Verifies signed list updates using Ed25519. |
+| `ffi` 2.2.0, `typed_data` 1.4.0 | BSD-3-Clause, Dart project authors. Transitive dependencies of `cryptography`. |
 | [`crypto` 3.0.8](https://pub.dev/packages/crypto/versions/3.0.8/license) | BSD-3-Clause, by the Dart team. Hashes the PIN. |
 | `async`, `boolean_selector`, `characters`, `collection`, `flutter_lints`, `intl`, `leak_tracker`, `leak_tracker_flutter_testing`, `leak_tracker_testing`, `lints`, `matcher`, `meta`, `path`, `source_span`, `stack_trace`, `stream_channel`, `string_scanner`, `term_glyph`, `test_api`, `vm_service` | BSD-3-Clause. Each pinned package supplies its own copyright notice in its package `LICENSE`. |
 | [`vector_math` 2.2.0](https://pub.dev/packages/vector_math/versions/2.2.0/license) | BSD-3-Clause with a zlib notice for included code. Preserve both notices. |
@@ -42,6 +44,7 @@ their license notices. Versions are pinned in [server/package-lock.json](server/
 |---|---|
 | [Gradle 9.1.0](https://github.com/gradle/gradle/blob/v9.1.0/LICENSE), [Android Gradle Plugin 9.0.1](https://developer.android.com/build/releases/agp-9-0-0-release-notes), [Kotlin Gradle plugin 2.3.20](https://github.com/JetBrains/kotlin/tree/v2.3.20/license) | Apache-2.0 |
 | [`actions/checkout@v5`](https://github.com/actions/checkout/blob/v5/LICENSE) | MIT |
+| [`actions/setup-node@v4`](https://github.com/actions/setup-node/blob/v4/LICENSE) | MIT |
 | [`subosito/flutter-action@v2`](https://github.com/subosito/flutter-action/blob/v2/LICENSE) | MIT |
 | [`actions/setup-java@v4`](https://github.com/actions/setup-java/blob/v4/LICENSE), [`actions/upload-artifact@v4`](https://github.com/actions/upload-artifact/blob/v4/LICENSE), [`actions/download-artifact@v4`](https://github.com/actions/download-artifact/blob/v4/LICENSE) | MIT |
 | [`reactivecircus/android-emulator-runner@v2`](https://github.com/ReactiveCircus/android-emulator-runner/blob/v2/LICENSE) | Apache-2.0 |
