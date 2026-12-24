@@ -249,21 +249,38 @@ class SmsStore(private val context: Context) {
     /**
      * Every received message, newest first, for the setup cleanup. Not
      * capped like [conversations]: a scam must not survive by being old.
+     * Throws when the store cannot be read, so that the cleanup does not
+     * count the messages as checked.
      */
     fun inbox(): List<Map<String, Any?>> {
         val result = ArrayList<Map<String, Any?>>()
-        query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
+        val cursor = query(Telephony.Sms.Inbox.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")
+        checkNotNull(cursor) { "The SMS store could not be read" }
+        cursor.use { c ->
             while (c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
+        checkReadable()
         return result
     }
 
     /**
-     * Removes the stored message with [id] and returns how many rows went
-     * (0 if it was already gone). Default SMS app only.
+     * Removes the stored message with [id]. False when it is still there:
+     * without write access Android deletes nothing and reports no error.
+     * Throws when the store cannot be read to find out. Default SMS app only.
      */
-    fun delete(id: String): Int =
-        resolver.delete(Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id), null, null)
+    fun delete(id: String): Boolean {
+        val uri = Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, id)
+        if (resolver.delete(uri, null, null) > 0) return true
+        val cursor = query(uri, null, null, Telephony.Sms._ID)
+        checkNotNull(cursor) { "The SMS store could not be read" }
+        val gone = cursor.use { it.count == 0 }
+        checkReadable()
+        return gone
+    }
+
+    /** Throws when Android refuses the messages: a query then finds nothing. */
+    private fun checkReadable() =
+        check(ReadAccess.sms(context)) { "Android does not let the app read the SMS store" }
 
     /** Saved contact name for [address], or null, also without contacts. */
     fun contactName(address: String): String? =
@@ -326,6 +343,8 @@ class SmsStore(private val context: Context) {
                     bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
                 }
                 PhoneBook(bySuffix)
+                    // Refused contacts look like no contacts at all.
+                    .takeIf { ReadAccess.contacts(context) }
             }
         } catch (e: SecurityException) {
             null
