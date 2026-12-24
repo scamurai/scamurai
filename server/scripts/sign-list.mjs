@@ -5,15 +5,26 @@ import trustedSites from '../../lib/filter/data/trusted_websites.json' with { ty
 import { reportHostname } from '../src/reports.mjs';
 
 function asset(path) {
-  return JSON.parse(readFileSync(new URL('../../lib/' + path, import.meta.url), 'utf8'));
+  return readFileSync(new URL('../../lib/' + path, import.meta.url), 'utf8');
+}
+
+// Android parses the bundled file as decimal text. JSON.parse alone would
+// allow 2.0 or 2e0 to be published while disabling updates in the same APK.
+export function parseVersion(text) {
+  const value = text.trim();
+  const version = Number(value);
+  if (!Number.isSafeInteger(version) || version < 1 || String(version) !== value) {
+    throw new Error('Expected a positive decimal integer in lib/lists/version.json');
+  }
+  return version;
 }
 
 // Only the reviewed files from the checked-out branch are published.
 export function readList() {
   return {
-    version: asset('lists/version.json'),
-    blockedDomains: asset('filter/data/blocked_domains.json'),
-    trustedSenders: asset('filter/data/trusted_senders.json'),
+    version: parseVersion(asset('lists/version.json')),
+    blockedDomains: JSON.parse(asset('filter/data/blocked_domains.json')),
+    trustedSenders: JSON.parse(asset('filter/data/trusted_senders.json')),
   };
 }
 
@@ -76,7 +87,25 @@ export async function publishList(endpoint, body, request = fetch) {
   // The Worker checks versions atomically, including concurrent runs and retries.
   if (response.status === 409) throw new Error('Increase lib/lists/version.json for each update');
   if (!response.ok) throw new Error(`Publishing the signed list failed (HTTP ${response.status})`);
-  return (await response.json()).version;
+  const { version } = await response.json();
+
+  // Check the same public download the phone uses, even on an idempotent retry.
+  const download = await request(url, {
+    method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000),
+  });
+  if (download.status !== 200 || !download.body) {
+    throw new Error(`Reading the published list failed (HTTP ${download.status})`);
+  }
+  const expected = Buffer.from(body);
+  let offset = 0;
+  for await (const chunk of download.body) {
+    if (!expected.subarray(offset, offset + chunk.length).equals(chunk)) {
+      throw new Error('Worker served a different signed list');
+    }
+    offset += chunk.length;
+  }
+  if (offset !== expected.length) throw new Error('Worker served a truncated signed list');
+  return version;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

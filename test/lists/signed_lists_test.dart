@@ -104,8 +104,24 @@ void main() {
       expect(trusted.senders, {'Example'});
       response = await signed(3, domains: ['next.example']);
       expect(await lists.refresh(), isTrue);
-      expect((await reader.current())!.version, 3);
-      expect(requests, ['GET /lists/v1 ', 'GET /lists/v1 ']);
+      final changed = (await reader.current())!;
+      expect(changed.version, 3);
+      expect(
+        RulesSmsFilter.fromJson('[]', changed.domainsJson).decide(message),
+        Verdict.safe,
+      );
+
+      // Roll back the contents by signing the original entries at a new version.
+      response = await signed(4);
+      expect(await lists.refresh(), isTrue);
+      final restored = (await reader.current())!;
+      expect(restored.version, 4);
+      expect(restored.domainsJson, snapshot.domainsJson);
+      expect(
+        RulesSmsFilter.fromJson('[]', restored.domainsJson).decide(message),
+        Verdict.malicious,
+      );
+      expect(requests, List.filled(3, 'GET /lists/v1 '));
     },
   );
 

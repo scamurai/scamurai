@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { test } from 'node:test';
-import { publishList, readList, signList } from '../scripts/sign-list.mjs';
+import { parseVersion, publishList, readList, signList } from '../scripts/sign-list.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const pem = privateKey.export({ format: 'pem', type: 'pkcs8' });
 const rawKey = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
 const source = readList();
+
+test('the version asset uses the same positive decimal format Android reads', () => {
+  assert.equal(parseVersion('42\n'), 42);
+  for (const value of ['2.0', '2e0', '02', '0x2', '"2"', '', '0', '-1', '9007199254740992']) {
+    assert.throws(() => parseVersion(value), /version.json/);
+  }
+});
 
 test('the signature covers the version and both lists, including non-ASCII names', () => {
   const list = {
@@ -46,14 +53,20 @@ test('rejects invalid source data and collisions with trusted hosts', () => {
 test('publishes only the signed envelope to the list endpoint and fails on conflicts', async () => {
   const endpoint = 'https://worker.example/lists/v1';
   const body = signList(source, pem, rawKey);
+  const methods = [];
   const version = await publishList(endpoint, body, async (url, options) => {
     assert.equal(url.href, endpoint);
-    assert.equal(options.method, 'PUT');
+    methods.push(options.method);
+    assert.equal(options.redirect, 'error');
+    if (options.method === 'GET') {
+      assert.equal(options.body, undefined);
+      return new Response(body);
+    }
     assert.deepEqual(options.headers, { 'content-type': 'application/json' });
     assert.equal(options.body, body);
-    assert.equal(options.redirect, 'error');
     return Response.json({ version: source.version });
   });
+  assert.deepEqual(methods, ['PUT', 'GET']);
   assert.equal(version, source.version);
   for (const bad of ['http://worker.example/lists/v1', endpoint + '?x=y', endpoint + '/other']) {
     await assert.rejects(publishList(bad, body, () => assert.fail()), /LIST_ENDPOINT/);
@@ -61,5 +74,20 @@ test('publishes only the signed envelope to the list endpoint and fails on confl
   for (const status of [409, 503]) {
     await assert.rejects(publishList(endpoint, body, async () => new Response(null, { status })),
       status === 409 ? /version.json/ : /HTTP 503/);
+  }
+});
+
+test('publication fails if phones cannot download the exact signed file', async () => {
+  const endpoint = 'https://worker.example/lists/v1';
+  const body = signList(source, pem, rawKey);
+  for (const download of [
+    new Response(null, { status: 404 }),
+    new Response(body.slice(0, -1)),
+    new Response(body + ' '),
+    new Response('!' + body.slice(1)),
+  ]) {
+    const request = async (_, { method }) =>
+      method === 'PUT' ? Response.json({ version: source.version }) : download;
+    await assert.rejects(publishList(endpoint, body, request), /Reading|different|truncated/);
   }
 });

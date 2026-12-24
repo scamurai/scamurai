@@ -10,8 +10,12 @@ Incoming SMS checks only read local files. They never wait for a download.
    `lib/filter/data/trusted_senders.json`. Preserve the source information.
    The signer rejects URLs and domains that would block trusted websites.
 2. Increase the integer in `lib/lists/version.json` in the same change.
-   Both lists share this rules version. To undo a mistake, restore the old
-   entries and publish them with a **higher** version.
+   Write it as plain decimal digits, for example `2`. Android reads this
+   file as an integer when the app starts. Both lists share this version.
+   To undo a mistake, restore the old entries and publish them with a
+   **higher** version. If a test build also enables `REPUTATION_ENDPOINT`,
+   redeploy the corrected data for `/check` too. That separate service uses
+   the blocklist from its deployment.
 3. After review and merge into `develop`, run **Publish signed list** manually
    on `develop` to test against the staging Worker. Use a staging build with
    an earlier list version to check the update.
@@ -19,6 +23,9 @@ Incoming SMS checks only read local files. They never wait for a download.
    production publication. Running the workflow manually on `master` also
    publishes the reviewed version. Retrying the exact same file is safe.
    A changed file at the same version or an older version gets HTTP 409.
+   After each successful upload, the workflow downloads the public file
+   and checks every byte against the signed copy. If this check fails,
+   inspect the GET response and the current version before retrying.
 
 ## Configure each environment once
 
