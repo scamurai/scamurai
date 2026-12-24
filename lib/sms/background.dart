@@ -8,12 +8,13 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
-import 'android_message_repository.dart';
+import 'blocked_senders.dart';
 import 'checked_messages.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
+import 'release_hidden_sms.dart';
 
 /// Channel to `SmsBackgroundEngine.kt`.
 const _channel = MethodChannel('safesms/background');
@@ -41,7 +42,6 @@ Future<void> runSmsBackground() async {
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
-  final repository = AndroidMessageRepository();
   Future<void> notify(String address, String title, String body) =>
       _channel.invokeMethod<void>('notify', {
         'address': address,
@@ -65,7 +65,14 @@ Future<void> runSmsBackground() async {
     // Same: receiving SMS comes first; the purge runs again on the next start.
     debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
   }
-  serveHiddenMessages(hiddenStore);
+  final released = ReleasedMessages(
+    File('$filesDir/${ReleasedMessages.fileName}'),
+  );
+  final repository = BackgroundMessageRepository(
+    hiddenStore: hiddenStore,
+    released: released,
+  );
+  serveHiddenMessages(hiddenStore, release: repository.release);
   final personalWhitelist = PersonalWhitelistStore(
     File('$filesDir/${PersonalWhitelistStore.fileName}'),
   );
@@ -75,7 +82,11 @@ Future<void> runSmsBackground() async {
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
   final handler = IncomingSmsHandler(
-    filter: activeFilter,
+    // Not for the cleanup below: blocking a sender hides new messages only.
+    filter: BlockedSendersFilter(
+      activeFilter,
+      BlockedSendersStore(File('$filesDir/${BlockedSendersStore.fileName}')),
+    ),
     checkReputation: reputation?.check,
     readWhitelist: () async =>
         Whitelist(bundledWhitelist, await personalWhitelist.read()),
@@ -95,9 +106,11 @@ Future<void> runSmsBackground() async {
       return cleanExistingSms(
         filter: activeFilter.withoutOrganisations,
         hiddenStore: hiddenStore,
+        released: released,
         readInbox: repository.inbox,
         delete: repository.delete,
         canReadContacts: canReadContacts,
+        lookupContact: repository.lookupContact,
       );
     }
     if (call.method != 'onSms') return null;

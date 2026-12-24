@@ -10,6 +10,7 @@ import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -133,9 +134,11 @@ void main() {
     final removed = await cleanExistingSms(
       filter: cleanup,
       hiddenStore: hidden,
+      released: ReleasedMessages(File('${dir.path}/released')),
       readInbox: () async => List.of(phone),
       delete: (id) async => phone.removeWhere((m) => m.id == id),
       canReadContacts: () async => true,
+      lookupContact: (_) async => null,
     );
     expect(removed, 1);
     expect(phone.single.body, old);

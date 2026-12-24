@@ -12,13 +12,17 @@ import 'setup/default_sms_role.dart';
 import 'setup/pin_store.dart';
 import 'sms/android_message_repository.dart';
 import 'sms/background.dart';
+import 'sms/blocked_senders.dart';
 import 'sms/checked_messages.dart';
 import 'sms/fake_message_repository.dart';
 import 'sms/hidden_messages.dart';
 import 'sms/message_repository.dart';
+import 'sms/website_report.dart';
 import 'ui/app.dart';
 import 'ui/message_trust.dart';
 import 'ui/notification_taps.dart';
+import 'ui/report_button.dart';
+import 'ui/scam_link_warning.dart';
 import 'ui/strings.dart';
 import 'ui/whitelist_scope.dart';
 
@@ -59,6 +63,7 @@ void main() {
         )
       : null;
   checkedMessages?.load();
+  final scamWebsites = ScamWebsitesController()..load();
   runApp(
     SafeSmsApp(
       repository: repository,
@@ -67,11 +72,27 @@ void main() {
       notificationTaps: onPhone ? AndroidNotificationTaps() : null,
       whitelist: whitelist,
       checkedMessages: checkedMessages,
+      scamWebsites: scamWebsites,
       modeStore: onPhone
           ? ProtectionModeStore(appFile(ProtectionModeStore.fileName))
           : null,
       pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
       hiddenMessages: onPhone ? const BackgroundHiddenMessages() : null,
+      reports: onPhone
+          ? ReportController(
+              WebsiteReporter(
+                // A release can allow reports, which the user confirms, and
+                // still leave the automatic website check off.
+                const String.fromEnvironment(
+                  'REPORT_ENDPOINT',
+                  defaultValue: String.fromEnvironment('REPUTATION_ENDPOINT'),
+                ),
+                // For a live test against a server on the computer.
+                allowLoopbackHttp: kDebugMode,
+              ),
+              BlockedSendersStore(appFile(BlockedSendersStore.fileName)),
+            )
+          : null,
     ),
   );
 }

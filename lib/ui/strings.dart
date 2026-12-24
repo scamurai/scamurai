@@ -99,6 +99,28 @@ class Strings {
     required this.blockedAsScamNote,
     required this.hiddenCountOf,
     required this.noHiddenMessages,
+    required this.releaseMessage,
+    required this.releaseQuestion,
+    required this.releaseWarning,
+    required this.releaseConfirm,
+    required this.releaseDone,
+    required this.releaseFailed,
+    required this.reportMessage,
+    required this.reportQuestion,
+    required this.reportExplanation,
+    required this.reportStaysHere,
+    required this.reportConfirm,
+    required this.reportDone,
+    required this.reportFailed,
+    required this.blockQuestion,
+    required this.blockExplanation,
+    required this.blockConfirm,
+    required this.blockDone,
+    required this.blockFailed,
+    required this.senderBlocked,
+    required this.unblockSender,
+    required this.scamLinkLabel,
+    required this.scamLinkWarning,
   });
 
   static const appName = 'SafeSMS';
@@ -211,6 +233,33 @@ class Strings {
     blockedAsScamNote: 'הודעות שעלולות להיות מסוכנות. נפתח עם קוד.',
     hiddenCountOf: 'הודעות: {n}',
     noHiddenMessages: 'אין כאן הודעות',
+    releaseMessage: 'החזירו להודעות',
+    releaseQuestion: 'להחזיר את ההודעה?',
+    releaseWarning:
+        'ההודעה נחסמה כי היא עלולה להיות הונאה. החזירו אותה רק אם אתם '
+        'בטוחים שהיא אמיתית. אם יש ספק, שאלו קודם מישהו שאתם סומכים עליו.',
+    releaseConfirm: 'כן, להחזיר',
+    releaseDone: 'ההודעה חזרה להודעות, לפי השעה שבה התקבלה.',
+    releaseFailed: 'לא הצלחנו להחזיר את ההודעה. נסו שוב.',
+    reportMessage: 'דווחו על ההודעה',
+    reportQuestion: 'לדווח על האתר?',
+    reportExplanation: 'שם האתר יישלח לצוות SafeSMS:',
+    reportStaysHere: 'תוכן ההודעה ופרטי השולח לא יישלחו.',
+    reportConfirm: 'כן, לדווח',
+    reportDone: 'הדיווח נשלח. תודה!',
+    reportFailed: 'לא הצלחנו לשלוח את הדיווח. נסו שוב.',
+    blockQuestion: 'לחסום את השולח?',
+    blockExplanation:
+        'אין בהודעה אתר לדווח עליו, ולכן לא יישלח דבר. הודעות חדשות מהשולח הזה יעברו לתיקיית הספאם.',
+    blockConfirm: 'כן, לחסום',
+    blockDone: 'השולח נחסם.',
+    blockFailed: 'לא הצלחנו לשמור. נסו שוב.',
+    senderBlocked: 'חסמתם את השולח הזה',
+    unblockSender: 'בטלו את החסימה',
+    scamLinkLabel: 'קישור לאתר הונאה',
+    scamLinkWarning:
+        'זהירות! בהודעה הזאת יש קישור לאתר הונאה מוכר. '
+        'אל תיכנסו אליו, גם אם אתם מכירים את השולח.',
   );
 
   /// Arabic.
@@ -323,6 +372,33 @@ class Strings {
     blockedAsScamNote: 'رسائل قد تكون خطيرة. تُفتح برمز.',
     hiddenCountOf: 'الرسائل: {n}',
     noHiddenMessages: 'لا توجد رسائل هنا',
+    releaseMessage: 'أعدها إلى الرسائل',
+    releaseQuestion: 'هل تريد إعادة الرسالة؟',
+    releaseWarning:
+        'حُظرت هذه الرسالة لأنها قد تكون احتيالًا. أعدها فقط إذا كنت متأكدًا '
+        'أنها حقيقية. إذا كان لديك شك، اسأل أولًا شخصًا تثق به.',
+    releaseConfirm: 'نعم، أعدها',
+    releaseDone: 'عادت الرسالة إلى الرسائل، حسب وقت وصولها.',
+    releaseFailed: 'تعذّرت إعادة الرسالة. حاول مرة أخرى.',
+    reportMessage: 'أبلغ عن الرسالة',
+    reportQuestion: 'هل تريد الإبلاغ عن الموقع؟',
+    reportExplanation: 'سيُرسل اسم الموقع إلى فريق SafeSMS:',
+    reportStaysHere: 'لن يُرسل نص الرسالة ولا بيانات المرسل.',
+    reportConfirm: 'نعم، أبلغ',
+    reportDone: 'تم إرسال البلاغ. شكرًا!',
+    reportFailed: 'تعذّر إرسال البلاغ. حاول مرة أخرى.',
+    blockQuestion: 'هل تريد حظر المرسل؟',
+    blockExplanation:
+        'لا يوجد في الرسالة موقع للإبلاغ عنه، لذلك لن يُرسل أي شيء. ستنتقل الرسائل الجديدة من هذا المرسل إلى مجلد الرسائل المزعجة.',
+    blockConfirm: 'نعم، احظره',
+    blockDone: 'تم حظر المرسل.',
+    blockFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
+    senderBlocked: 'لقد حظرت هذا المرسل',
+    unblockSender: 'ألغِ الحظر',
+    scamLinkLabel: 'رابط لموقع احتيال',
+    scamLinkWarning:
+        'احذروا! في هذه الرسالة رابط لموقع احتيال معروف. '
+        'لا تدخلوا إليه، حتى لو كنتم تعرفون المرسل.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -582,6 +658,66 @@ class Strings {
   /// Shown in a group without messages.
   final String noHiddenMessages;
 
+  /// Button that moves a hidden message back to the inbox.
+  final String releaseMessage;
+
+  /// Title of the question before a message blocked as scam is released.
+  final String releaseQuestion;
+
+  /// The warning under it.
+  final String releaseWarning;
+
+  /// Button that agrees to release the message.
+  final String releaseConfirm;
+
+  /// Shown after a message was released.
+  final String releaseDone;
+
+  /// Shown when a message could not be released.
+  final String releaseFailed;
+
+  /// Button that reports a message.
+  final String reportMessage;
+
+  /// Title of the question before a website is reported.
+  final String reportQuestion;
+
+  /// Under it, followed by the names of the websites.
+  final String reportExplanation;
+
+  /// Under the names: what is not sent.
+  final String reportStaysHere;
+
+  /// Button that agrees to report the website.
+  final String reportConfirm;
+
+  /// Shown after the server confirmed the report.
+  final String reportDone;
+
+  /// Shown when the report could not be sent.
+  final String reportFailed;
+
+  /// Title of the question for a message without a website.
+  final String blockQuestion;
+
+  /// What blocking does, and that nothing is sent.
+  final String blockExplanation;
+
+  /// Button that agrees to block the sender.
+  final String blockConfirm;
+
+  /// Shown after the sender was blocked.
+  final String blockDone;
+
+  /// Shown when blocking or unblocking could not be saved.
+  final String blockFailed;
+
+  /// In a conversation with a sender the user blocked.
+  final String senderBlocked;
+
+  /// Button that stops blocking the sender.
+  final String unblockSender;
+
   /// "Result [i] of [n]".
   String resultOf(int i, int n) =>
       searchResultOf.replaceAll('{i}', '$i').replaceAll('{n}', '$n');
@@ -605,4 +741,12 @@ class Strings {
 
   /// Trust label of a sender nothing is known about.
   final String unknownSender;
+
+  // A saved contact's message with a link to a known scam website.
+
+  /// Short warning in place of the trust label, in the lists.
+  final String scamLinkLabel;
+
+  /// The warning above the message, in the conversation.
+  final String scamLinkWarning;
 }

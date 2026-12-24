@@ -85,36 +85,55 @@ void main() {
 
   group('purgeExpired', () {
     final now = DateTime(2026, 12, 14, 12);
-    BlockedSms aged(String body, Duration age) => BlockedSms(
-      sender: '+972500000001',
-      body: body,
-      timestamp: now.subtract(age),
-      verdict: 'malicious',
+    // All received long ago: only when they were hidden counts.
+    Future<void> hide(String body, Duration ago) => store.add(
+      BlockedSms(
+        sender: '+972500000001',
+        body: body,
+        timestamp: now.subtract(const Duration(days: 400)),
+        verdict: 'malicious',
+      ),
+      now: now.subtract(ago),
     );
+    Future<List<String>> bodies() async => [
+      for (final sms in await store.all()) sms.body,
+    ];
 
-    test('deletes records older than 30 days and keeps newer ones', () async {
-      await store.add(aged('31 days', const Duration(days: 31)));
-      await store.add(aged('29 days', const Duration(days: 29)));
-      await store.add(aged('exactly 30 days', const Duration(days: 30)));
-      await store.add(aged('today', Duration.zero));
+    test('deletes records hidden more than 30 days ago and keeps newer '
+        'ones', () async {
+      await hide('31 days', const Duration(days: 31));
+      await hide('29 days', const Duration(days: 29));
+      await hide('exactly 30 days', const Duration(days: 30));
+      await hide('today', Duration.zero);
 
       expect(await store.purgeExpired(now: now), 1);
-      expect((await store.all()).map((b) => b.body), [
-        '29 days',
-        'exactly 30 days',
-        'today',
-      ]);
+      expect(await bodies(), ['29 days', 'exactly 30 days', 'today']);
       expect(File('${file.path}.tmp').existsSync(), isFalse);
+    });
+
+    test('keeps an old message that was hidden today for 30 days', () async {
+      await hide('old message', Duration.zero);
+
+      expect(await store.purgeExpired(now: now), 0);
+      final lastDay = now.add(const Duration(days: 30));
+      expect(await store.purgeExpired(now: lastDay), 0);
+      expect(await bodies(), ['old message']);
+      final after = lastDay.add(const Duration(minutes: 1));
+      expect(await store.purgeExpired(now: after), 1);
+      expect(await bodies(), isEmpty);
     });
 
     test('applies to records the native fallback wrote, sealed or '
         'plain', () async {
       // The same JSON line SmsBackgroundEngine.hideFallback writes.
-      String nativeLine(String body, Duration age) => jsonEncode({
+      String nativeLine(String body, Duration ago) => jsonEncode({
         'sender': '+972500000002',
         'body': body,
-        'timestamp': now.subtract(age).millisecondsSinceEpoch,
+        'timestamp': now
+            .subtract(const Duration(days: 400))
+            .millisecondsSinceEpoch,
         'verdict': 'timeout',
+        'hiddenAt': now.subtract(ago).millisecondsSinceEpoch,
       });
       await file.writeAsString(
         '${_seal(nativeLine('old sealed', const Duration(days: 40)))}\n'
@@ -124,15 +143,38 @@ void main() {
       );
 
       expect(await store.purgeExpired(now: now), 2);
-      expect((await store.all()).map((b) => b.body), [
-        'new sealed',
-        'new plain',
-      ]);
+      expect(await bodies(), ['new sealed', 'new plain']);
+    });
+
+    test('records from an older version, without the time they were hidden, '
+        'get 30 days from the first purge', () async {
+      String oldLine(String body) => jsonEncode({
+        'sender': '+972500000002',
+        'body': body,
+        'timestamp': now
+            .subtract(const Duration(days: 400))
+            .millisecondsSinceEpoch,
+        'verdict': 'malicious',
+      });
+      await file.writeAsString(
+        '${_seal(oldLine('sealed'))}\n${oldLine('plain')}\n',
+      );
+
+      expect(await store.purgeExpired(now: now), 0);
+      expect(await bodies(), ['sealed', 'plain']);
+      // Written back encrypted, also the plain one.
+      expect(await file.readAsString(), isNot(contains('{')));
+
+      // The second purge must not start the 30 days again.
+      final later = now.add(const Duration(days: 20));
+      expect(await store.purgeExpired(now: later), 0);
+      final after = now.add(const Duration(days: 31));
+      expect(await store.purgeExpired(now: after), 2);
     });
 
     test('keeps unreadable lines and leaves the file alone when nothing '
         'expired', () async {
-      await store.add(aged('recent', const Duration(days: 3)));
+      await hide('recent', const Duration(days: 3));
       await file.writeAsString('not-ours\n', mode: FileMode.append);
       final before = await file.readAsString();
 
@@ -144,6 +186,81 @@ void main() {
       expect(await store.purgeExpired(now: now), 0);
       expect(file.existsSync(), isFalse);
     });
+  });
+
+  group('messages the native fallback hid', () {
+    late Directory folder;
+
+    /// What `SmsBackgroundEngine.hideFallback` does.
+    void hideNatively(String name, String line) {
+      folder.createSync();
+      File('${folder.path}/$name.tmp')
+        ..writeAsStringSync(line)
+        ..renameSync('${folder.path}/$name${HiddenStore.fallbackEnding}');
+    }
+
+    String record(String body) => jsonEncode(sms(body).toJson());
+
+    setUp(() {
+      folder = Directory('${dir.path}/${HiddenStore.fallbackFolder}');
+    });
+
+    test('are read, removed and sealed like the others', () async {
+      await store.add(sms('from Dart'));
+      hideNatively('1', _seal(record('sealed')));
+      hideNatively('2', record('plain'));
+      expect((await store.all()).map((b) => b.body), [
+        'from Dart',
+        'sealed',
+        'plain',
+      ]);
+      expect(folder.listSync(), isEmpty);
+      expect(await store.remove(sms('sealed')), isTrue);
+
+      hideNatively('3', record('late plain'));
+      await store.sealPlainLines();
+      expect(await file.readAsString(), isNot(contains('plain')));
+      expect((await store.all()).map((b) => b.body), [
+        'from Dart',
+        'plain',
+        'late plain',
+      ]);
+    });
+
+    test('one that arrives while another is removed is not lost', () async {
+      await store.add(sms('A'));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_channel, (call) async {
+            final lines = [
+              for (final line in call.arguments as List) _open(line as String),
+            ];
+            // After the file was read and before it is rewritten.
+            if (!folder.existsSync()) hideNatively('1', record('B'));
+            return lines;
+          });
+      expect(await store.remove(sms('A')), isTrue);
+      expect((await store.all()).map((b) => b.body), ['B']);
+    });
+
+    test('are not doubled when the app stopped while taking one in, and a '
+        'half-written one is left alone', () async {
+      final line = _seal(record('once'));
+      await file.writeAsString('$line\n');
+      hideNatively('1', line);
+      File('${folder.path}/2.tmp').writeAsStringSync('S:half');
+      expect((await store.all()).map((b) => b.body), ['once']);
+      expect(folder.listSync(), hasLength(1));
+    });
+  });
+
+  test('a message hidden while another is removed is not lost', () async {
+    await store.add(sms('released'));
+    await Future.wait([
+      store.remove(sms('released')),
+      store.add(sms('arrived meanwhile')),
+      store.purgeExpired(now: DateTime(2000)),
+    ]);
+    expect((await store.all()).map((b) => b.body), ['arrived meanwhile']);
   });
 
   test('a failing cipher does not write the message plain', () async {

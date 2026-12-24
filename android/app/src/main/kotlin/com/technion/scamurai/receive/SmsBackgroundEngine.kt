@@ -33,6 +33,16 @@ object SmsBackgroundEngine {
     /** Hidden store file; must match `lib/sms/hidden_store.dart`. Its lines are sealed by [HiddenStoreCipher]. */
     const val HIDDEN_FILE = "blocked_sms.jsonl"
 
+    /**
+     * Folder of the messages [hideFallback] hid, one file each; must match
+     * `lib/sms/hidden_store.dart`. Dart rewrites [HIDDEN_FILE], so a line
+     * added to it from here at that moment would be lost.
+     */
+    const val FALLBACK_FOLDER = "blocked_sms_fallback"
+
+    /** Ending of a complete file in [FALLBACK_FOLDER]. */
+    const val FALLBACK_ENDING = ".line"
+
     private val main = Handler(Looper.getMainLooper())
 
     /** Keystore work for the hidden store, off the main thread. */
@@ -230,6 +240,7 @@ object SmsBackgroundEngine {
                 .put("body", sms["body"])
                 .put("timestamp", sms["timestamp"])
                 .put("verdict", reason)
+                .put("hiddenAt", System.currentTimeMillis())
                 .toString()
             // Keeping the message matters more than sealing it right now: if
             // the Keystore fails, write it plain. Dart seals plain lines the
@@ -240,7 +251,11 @@ object SmsBackgroundEngine {
                 Log.e(TAG, "Could not encrypt a hidden message; keeping it plain for now", e)
                 line
             }
-            File(app.filesDir, HIDDEN_FILE).appendText(stored + "\n")
+            // Dart takes only complete files, so rename when it is written.
+            val folder = File(app.filesDir, FALLBACK_FOLDER).apply { mkdirs() }
+            val name = "${System.currentTimeMillis()}-${System.nanoTime()}"
+            val draft = File(folder, "$name.tmp").apply { writeText(stored) }
+            check(draft.renameTo(File(folder, name + FALLBACK_ENDING))) { "rename failed" }
         } catch (e: Exception) {
             Log.e(TAG, "Could not write the hidden store", e)
         }

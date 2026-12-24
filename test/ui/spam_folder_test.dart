@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/setup/pin_store.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_messages.dart';
@@ -7,6 +11,7 @@ import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/spam_folder_screen.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/whitelist_scope.dart';
 import 'package:safesms/ui/widgets.dart';
 
 /// Keeps the PIN in memory: widget tests cannot wait for real files.
@@ -34,6 +39,39 @@ class _MemoryHiddenMessages implements HiddenMessages {
   @override
   Future<List<BlockedSms>> all() async =>
       fails ? throw StateError('unreadable') : messages;
+
+  /// Makes [release] wait, when set.
+  Completer<void>? slow;
+  int releases = 0;
+
+  @override
+  Future<void> release(BlockedSms sms) async {
+    releases++;
+    await slow?.future;
+    if (fails) throw StateError('not saved');
+    messages = [...messages]..remove(sms);
+  }
+}
+
+/// Keeps the trusted senders in memory.
+class _MemoryWhitelistStore implements PersonalWhitelistStore {
+  final senders = <String>[];
+
+  @override
+  File get file => throw UnimplementedError();
+
+  @override
+  Future<PersonalWhitelist> read() async =>
+      PersonalWhitelist(senders: [...senders]);
+
+  @override
+  Future<bool> addSender(String sender) async {
+    senders.add(sender);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 BlockedSms _sms(String body, String verdict, {int day = 1}) => BlockedSms(
@@ -65,12 +103,14 @@ void main() {
   Future<void> openFolder(
     WidgetTester tester, {
     Locale locale = const Locale('he'),
+    WhitelistController? whitelist,
   }) async {
     await tester.pumpWidget(
       SafeSmsApp(
         repository: FakeMessageRepository(),
         pinStore: pins,
         hiddenMessages: hidden,
+        whitelist: whitelist,
         locale: locale,
       ),
     );
@@ -198,6 +238,120 @@ void main() {
     await type(tester, '1234');
     expect(find.text('fresh scam'), findsOneWidget);
     expect(find.text('scam during the PIN'), findsOneWidget);
+  });
+
+  testWidgets('releasing a message of an unknown sender takes one tap', (
+    tester,
+  ) async {
+    await openFolder(tester);
+    await open(tester, he.unknownSenders);
+    await open(tester, 'older unknown');
+    await open(tester, he.releaseMessage);
+    expect(find.text(he.releaseQuestion), findsNothing);
+    expect(find.text(he.releaseDone), findsOneWidget);
+    // Back in the list, without the message.
+    expect(find.text('could not be saved'), findsOneWidget);
+    expect(find.text('older unknown'), findsNothing);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text(he.hiddenCount(2)), findsOneWidget);
+  });
+
+  testWidgets('releasing a blocked message needs the PIN and a yes', (
+    tester,
+  ) async {
+    pins.pin = '1234';
+    await openFolder(tester);
+    await open(tester, he.blockedAsScam);
+    expect(find.text(he.releaseMessage), findsNothing);
+    await type(tester, '1234');
+    await open(tester, 'never checked');
+    await open(tester, he.releaseMessage);
+    expect(find.text(he.releaseWarning), findsOneWidget);
+    await open(tester, he.cancel);
+    expect(hidden.releases, 0);
+
+    await open(tester, he.releaseMessage);
+    await open(tester, he.releaseConfirm);
+    expect(hidden.releases, 1);
+    expect(find.text(he.releaseDone), findsOneWidget);
+    expect(find.text('never checked'), findsNothing);
+    expect(find.text('odd'), findsOneWidget);
+  });
+
+  testWidgets('leaving during a release closes the message, not the PIN', (
+    tester,
+  ) async {
+    pins.pin = '1234';
+    await openFolder(tester);
+    await open(tester, he.blockedAsScam);
+    await type(tester, '1234');
+    await open(tester, 'never checked');
+    hidden.slow = Completer();
+    await open(tester, he.releaseMessage);
+    await open(tester, he.releaseConfirm);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    hidden.slow!.complete();
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(he.pinEnter), findsOneWidget);
+    expect(find.text('odd'), findsNothing);
+
+    await type(tester, '1234');
+    expect(find.byType(MessageBubble), findsNothing);
+    expect(find.text('odd'), findsOneWidget);
+    expect(find.text('never checked'), findsNothing);
+  });
+
+  testWidgets('a failed release is said, and can be tried again', (
+    tester,
+  ) async {
+    await openFolder(tester);
+    await open(tester, he.unknownSenders);
+    await open(tester, 'older unknown');
+    hidden.fails = true;
+    await open(tester, he.releaseMessage);
+    expect(find.text(he.releaseFailed), findsOneWidget);
+    expect(find.text('older unknown'), findsOneWidget);
+
+    hidden
+      ..fails = false
+      ..slow = Completer();
+    await tester.tap(find.text(he.releaseMessage));
+    await tester.pump();
+    await tester.tap(find.text(he.releaseMessage));
+    expect(hidden.releases, 2);
+    hidden.slow!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(MessageBubble), findsNothing);
+  });
+
+  testWidgets('the sender of a hidden message can be trusted', (tester) async {
+    final store = _MemoryWhitelistStore();
+    final controller = WhitelistController(store);
+    addTearDown(controller.dispose);
+    await tester.runAsync(controller.load);
+    await openFolder(tester, whitelist: controller);
+    await open(tester, he.unknownSenders);
+    await open(tester, 'older unknown');
+    await open(tester, he.trustSender);
+    await open(tester, he.trustConfirm);
+    expect(store.senders, ['0500000001']);
+    expect(find.text(he.trustedByYou), findsOneWidget);
+    expect(find.text(he.releaseMessage), findsOneWidget);
   });
 
   testWidgets('says when a group is empty', (tester) async {

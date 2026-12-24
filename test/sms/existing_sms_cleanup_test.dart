@@ -5,6 +5,7 @@ import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
   late Directory dir;
@@ -23,10 +24,13 @@ void main() {
   Future<int> clean({
     Future<void> Function(String id)? delete,
     bool contacts = true,
+    Future<String?> Function(String address)? lookupContact,
   }) => cleanExistingSms(
     canReadContacts: () async => contacts,
+    lookupContact: lookupContact ?? (_) async => null,
     filter: const _Filter(),
     hiddenStore: hidden,
+    released: ReleasedMessages(File('${dir.path}/released')),
     readInbox: () async => List.of(phone),
     delete: delete ?? (id) async => phone.removeWhere((m) => m.id == id),
   );
@@ -81,6 +85,38 @@ void main() {
     expect(await clean(contacts: false), 0);
     expect(phone, hasLength(4));
     expect(await hidden.all(), isEmpty);
+  });
+
+  test('nothing is touched when the contacts cannot be read, although the '
+      'permission is on', () async {
+    // The phone then reports no contact names either.
+    phone = [for (final m in phone) msg(m.id, m.body)];
+    final removed = await clean(
+      lookupContact: (_) async => throw StateError('contacts are off'),
+    );
+    expect(removed, 0);
+    expect(phone, hasLength(4));
+    expect(await hidden.all(), isEmpty);
+
+    // The next start, with the contacts back, finishes the job.
+    final next = await clean(
+      lookupContact: (address) async =>
+          address == '+972500000003' ? 'Michal' : null,
+    );
+    expect(next, 2);
+    expect(phone.map((m) => m.id), ['1', '3']);
+  });
+
+  test('it stops when the contacts become unreadable half-way', () async {
+    phone = [for (final m in phone) msg(m.id, m.body)];
+    var asked = 0;
+    final removed = await clean(
+      lookupContact: (_) async =>
+          asked++ == 0 ? null : throw StateError('contacts are off'),
+    );
+    expect(removed, 1);
+    expect(phone.map((m) => m.id), ['1', '3', '4']);
+    expect(await hidden.all(), hasLength(1));
   });
 
   test('a message that could not be hidden is not deleted', () async {

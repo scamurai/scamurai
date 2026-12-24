@@ -81,9 +81,14 @@ flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-flutter build apk --release
-flutter build appbundle --release
+endpoint=https://scamurai-link-reputation.scamurai-project.workers.dev
+flutter build apk --release --dart-define=REPORT_ENDPOINT="$endpoint"
+flutter build appbundle --release --dart-define=REPORT_ENDPOINT="$endpoint"
 ```
+
+`REPORT_ENDPOINT` lets users report a website. It sends nothing until the user confirms the name.
+
+Do not set `REPUTATION_ENDPOINT` in a release yet. It also turns on the automatic check of every incoming message, which can still send a private name as a website, for example `dana.cohen` from `dana.cohen#work@example.com`. When that is fixed (#184 and the email case), set `REPUTATION_ENDPOINT` instead: it turns on both.
 
 - Course APK lives at `build/app/outputs/flutter-apk/app-release.apk`. Check `aapt dump badging` and `apksigner verify --verbose --print-certs` from the SDK Build-Tools.
 - Play bundle lives at `build/app/outputs/bundle/release/app-release.aab`. Check `bundletool validate`, `bundletool dump manifest`, `jarsigner -verify`, and `keytool -printcert -jarfile`. Verify both artifacts against the upload certificate, `com.technion.scamurai`, the approved version, minimum SDK 29, and target SDK 36. Check the bundle and its native libraries for 16 KB support. [Android page-size checks](https://developer.android.com/guide/practices/page-sizes)
@@ -100,6 +105,6 @@ Scamurai requests `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, and `REC
 | Incoming MMS | The receiver logs that the MMS was ignored. | Confirm how the course and Play expect MMS to behave for this release. Real support requires a receive and display flow and carrier testing. |
 | Respond via message | The protected service exits without sending. | Route the phone app’s user-initiated reply through the existing SMS send path and verify on a SIM-equipped device. |
 
-Android backup rules exclude the app-private `blocked_sms.jsonl` file from cloud backup and Android-to-Android transfer. In the original version-code-1 bundle, clearing app storage or uninstalling removed the records. In current source builds, the SMS background engine also deletes readable records older than 30 days when it starts.
+Android backup rules exclude the app-private `blocked_sms.jsonl` file from cloud backup and Android-to-Android transfer. In the original version-code-1 bundle, clearing app storage or uninstalling removed the records. In current source builds, the SMS background engine also deletes readable records 30 days after they were hidden, when it starts.
 
 Review the [Privacy Policy draft](privacy-policy-draft.md) and [Terms of Service draft](terms-of-service-draft.md) before connecting final legal text to About and Play Console. The launcher still uses the stock Flutter icon. Confirm the team’s artwork and prepare the Play listing icon, feature graphic, and screenshots before the listing is published. [Play listing asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151)
