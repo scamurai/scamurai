@@ -60,7 +60,9 @@ class SmsStore(private val context: Context) {
     /**
      * The newest [limit] messages in the conversation with [address] (only
      * those older than [before], in ms, when given), oldest first. Reading a
-     * page instead of the whole history keeps opening a chat fast.
+     * page instead of the whole history keeps opening a chat fast. Throws
+     * when the store cannot be read: a hidden message that seems not to be
+     * saved yet would be saved twice.
      */
     fun messages(address: String, before: Long? = null, limit: Int = 100): List<Map<String, Any?>> {
         val thread = threadIdFor(address)
@@ -92,6 +94,7 @@ class SmsStore(private val context: Context) {
         cursor.use { c ->
             while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
+        checkReadable()
         if (thread != null) {
             mms.messages(thread, before, max).mapTo(result) { toMessage(it) }
             result.sortByDescending { timeOf(it) }

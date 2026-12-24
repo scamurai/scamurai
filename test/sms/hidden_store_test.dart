@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -253,6 +254,47 @@ void main() {
     });
   });
 
+  group('picture messages', () {
+    BlockedSms picture(String id) => BlockedSms(
+      sender: '+972500000001',
+      body: '',
+      timestamp: DateTime(2026, 12, 13, 9),
+      verdict: 'malicious',
+      mms: id,
+      hasFiles: true,
+    );
+    final pdu = Uint8List.fromList([1, 2, 3]);
+
+    test('that look the same are told apart by their id', () async {
+      await store.add(sms(''));
+      for (final id in ['a', 'b', 'c']) {
+        await store.add(picture(id), pdu: pdu);
+      }
+      expect(await store.removeMessage(picture('b')), isTrue);
+      expect(await store.readMms('b'), isNull);
+      expect(await store.remove(picture('c')), isTrue);
+      expect(await store.readMms('c'), isNull);
+      expect(await store.removeMessage(sms('')), isTrue);
+      expect((await store.all()).single.mms, 'a');
+      expect(await store.readMms('a'), pdu);
+    });
+
+    test('stay when records from an older version need several turns to get '
+        'a time', () async {
+      final old = [
+        for (var i = 0; i < 120; i++) sms('$i'),
+        picture('a'),
+      ].map((record) => _seal(jsonEncode(record.toJson())));
+      await store.add(picture('a'), pdu: pdu);
+      await store.add(picture('gone'), pdu: pdu);
+      await file.writeAsString(old.map((line) => '$line\n').join());
+      expect(await store.purgeExpired(), 0);
+      expect(await store.readMms('a'), pdu);
+      expect(await store.readMms('gone'), isNull);
+      expect(await store.all(), hasLength(121));
+    });
+  });
+
   test('a message hidden while another is removed is not lost', () async {
     await store.add(sms('released'));
     await Future.wait([
@@ -261,6 +303,94 @@ void main() {
       store.purgeExpired(now: DateTime(2000)),
     ]);
     expect((await store.all()).map((b) => b.body), ['arrived meanwhile']);
+  });
+
+  test('a message is hidden while thousands are still being decrypted, and '
+      'each is decrypted once', () async {
+    await file.writeAsString(
+      [
+        for (var i = 0; i < 1000; i++)
+          '${_seal(jsonEncode(sms('$i').toJson()))}\n',
+      ].join(),
+    );
+    final paused = Completer<void>();
+    final started = Completer<void>();
+    var decrypted = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          if (call.method == 'sealHidden') {
+            return _seal(call.arguments as String);
+          }
+          if (!started.isCompleted) started.complete();
+          await paused.future;
+          final lines = call.arguments as List;
+          decrypted += lines.length;
+          return [for (final line in lines) _open(line as String)];
+        });
+    final now = DateTime(2026, 12, 24);
+    final purge = store.purgeExpired(now: now);
+    await started.future;
+    // Would wait for ever if it had to wait for the purge.
+    await store.add(sms('scam that arrives now'), now: now);
+    paused.complete();
+    expect(await purge, 0);
+    expect(await store.remove(sms('5')), isTrue);
+    expect(await store.remove(sms('6')), isTrue);
+    final kept = await store.all();
+    expect(kept, hasLength(999));
+    expect(kept.last.body, 'scam that arrives now');
+    // The 1,000, the new one, and the 1,000 again with their date.
+    expect(decrypted, 2001);
+  });
+
+  test('unreadable records do not hold up a new one, and are read when they '
+      'can be again', () async {
+    await file.writeAsString(
+      [
+        for (var i = 0; i < 151; i++)
+          '${_seal(jsonEncode(sms('$i').toJson()))}\n',
+      ].join(),
+    );
+    final batches = <int>[];
+    var readable = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          if (call.method == 'sealHidden') {
+            return _seal(call.arguments as String);
+          }
+          final lines = call.arguments as List;
+          batches.add(lines.length);
+          return [
+            for (final line in lines) readable ? _open(line as String) : null,
+          ];
+        });
+    expect(await store.all(), isEmpty);
+    expect(batches, [50, 50, 50, 1]);
+
+    readable = true;
+    expect(await store.all(), hasLength(151));
+    expect(batches, [50, 50, 50, 1, 50, 50, 50, 1]);
+
+    // A new one is stored while they are being tried.
+    readable = false;
+    store = HiddenStore(file, cipher: _channel);
+    final paused = Completer<void>();
+    final started = Completer<void>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          if (call.method == 'sealHidden') {
+            return _seal(call.arguments as String);
+          }
+          if (!started.isCompleted) started.complete();
+          await paused.future;
+          return [for (final _ in call.arguments as List) null];
+        });
+    final purge = store.purgeExpired();
+    await started.future;
+    await store.add(sms('scam that arrives now'));
+    paused.complete();
+    await purge;
+    expect(await file.readAsLines(), hasLength(152));
   });
 
   test('a failing cipher does not write the message plain', () async {
