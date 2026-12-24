@@ -325,6 +325,12 @@ void main() {
     expect(find.text(he.trustedList), findsNothing);
   });
 
+  test('the note starts with the warning, which a small phone shows above '
+      'the keyboard', () {
+    expect(Strings.he.pinChooseNote, startsWith('אי אפשר לשחזר את הקוד.'));
+    expect(Strings.ar.pinChooseNote, startsWith('لا يمكن استعادة الرمز.'));
+  });
+
   for (final locale in supportedLanguages) {
     testWidgets('$locale: on a small phone the instruction stays in view with '
         'the keyboard open', (tester) async {
