@@ -280,11 +280,7 @@ class _PinScreenState extends State<_PinScreen> with WidgetsBindingObserver {
         style: text.headlineMedium,
         textAlign: TextAlign.center,
       ),
-      if (_step == _Step.choose) ...[
-        const SizedBox(height: 16),
-        Text(strings.pinChooseNote, textAlign: TextAlign.center),
-      ],
-      const SizedBox(height: 24),
+      const SizedBox(height: 16),
       // The key keeps the field, and its open keyboard, when the
       // texts above it change with the step.
       TextField(
@@ -311,6 +307,12 @@ class _PinScreenState extends State<_PinScreen> with WidgetsBindingObserver {
       if (_error case final error?) ...[
         const SizedBox(height: 12),
         MessageBanner(message: error, tone: BannerTone.error),
+      ],
+      // Under the field: above it, the open keyboard of a small phone would
+      // push the instruction out of view.
+      if (_step == _Step.choose) ...[
+        const SizedBox(height: 16),
+        Text(strings.pinChooseNote, textAlign: TextAlign.center),
       ],
       const SizedBox(height: 24),
       FilledButton(
