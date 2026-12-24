@@ -142,18 +142,33 @@ void main() {
     late HiddenStore hidden;
     late bool canRead;
     late bool canDelete;
+    late bool canReadContacts;
+    late bool isContact;
+    late int reads;
     late List<Map<String, Object?>> stored;
 
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('safesms_refused');
       hidden = HiddenStore(File('${dir.path}/${HiddenStore.fileName}'));
-      canRead = canDelete = true;
+      canRead = canDelete = canReadContacts = true;
+      isContact = false;
+      reads = 0;
       stored = [row('1'), row('2')];
       // Answers like SmsStore.kt.
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'inbox') {
           if (!canRead) throw PlatformException(code: 'IllegalStateException');
-          return stored;
+          reads++;
+          final name = isContact && canReadContacts ? 'מיכל' : null;
+          return [
+            for (final r in stored) {...r, 'contactName': name},
+          ];
+        }
+        if (call.method == 'lookupContact') {
+          if (!canReadContacts) {
+            throw PlatformException(code: 'IllegalStateException');
+          }
+          return isContact ? 'מיכל' : null;
         }
         if (call.method == 'delete') {
           if (!canDelete) return false;
@@ -167,7 +182,7 @@ void main() {
 
     tearDown(() => dir.delete(recursive: true));
 
-    Future<int> clean() {
+    Future<int> clean({bool permission = true}) {
       final repository = AndroidMessageRepository();
       return cleanExistingSms(
         filter: const _HidesTwo(),
@@ -175,8 +190,8 @@ void main() {
         released: ReleasedMessages(File('${dir.path}/released')),
         readInbox: repository.inbox,
         delete: repository.delete,
-        canReadContacts: () async => true,
-        lookupContact: (_) async => null,
+        canReadContacts: () async => permission,
+        lookupContact: repository.lookupContact,
         record: CleanupRecord(
           File('${dir.path}/${CleanupRecord.fileName}'),
           changes: File('${dir.path}/${CleanupRecord.changesFileName}'),
@@ -193,6 +208,31 @@ void main() {
       expect(await clean(), 1);
       expect(stored.single['id'], '1');
       expect(await hidden.all(), hasLength(1));
+    });
+
+    for (final permission in [true, false]) {
+      test('to read the contacts (seen only by the lookup: $permission): '
+          'the message of a saved contact stays', () async {
+        isContact = true;
+        canReadContacts = false;
+        expect(await clean(permission: permission), 0);
+        expect(stored, hasLength(2));
+        expect(await hidden.all(), isEmpty);
+        final before = reads;
+
+        canReadContacts = true;
+        expect(await clean(), 0);
+        expect(await clean(), 0);
+        expect(reads, before + 1);
+        expect(stored, hasLength(2));
+        expect(await hidden.all(), isEmpty);
+      });
+    }
+
+    test('nothing: a phone without contacts is still cleaned once', () async {
+      expect(await clean(), 1);
+      expect(await clean(), 0);
+      expect(reads, 1);
     });
 
     test('to read', () async {

@@ -1,14 +1,10 @@
 package com.technion.scamurai.sms
 
-import android.Manifest
-import android.app.AppOpsManager
 import android.content.ContentValues
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
-import android.os.Process
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
@@ -282,18 +278,9 @@ class SmsStore(private val context: Context) {
         return gone
     }
 
-    /**
-     * Throws when Android keeps the messages from this app. A query then
-     * finds nothing and reports no error, like a phone without messages.
-     */
-    private fun checkReadable() {
-        val granted = context.checkSelfPermission(Manifest.permission.READ_SMS) ==
-            PackageManager.PERMISSION_GRANTED
-        val mode = context.getSystemService(AppOpsManager::class.java)
-            .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_READ_SMS, Process.myUid(), context.packageName)
-        val refused = mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_ERRORED
-        check(granted && !refused) { "Android does not let the app read the SMS store" }
-    }
+    /** Throws when Android refuses the messages: a query then finds nothing. */
+    private fun checkReadable() =
+        check(ReadAccess.sms(context)) { "Android does not let the app read the SMS store" }
 
     /** Saved contact name for [address], or null, also without contacts. */
     fun contactName(address: String): String? =
@@ -356,6 +343,8 @@ class SmsStore(private val context: Context) {
                     bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
                 }
                 PhoneBook(bySuffix)
+                    // Refused contacts look like no contacts at all.
+                    .takeIf { ReadAccess.contacts(context) }
             }
         } catch (e: SecurityException) {
             null
