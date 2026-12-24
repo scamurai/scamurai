@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -15,7 +16,9 @@ import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
+import 'message_repository.dart';
 import 'release_hidden_sms.dart';
+import 'undecided_messages.dart';
 
 /// Channel to `SmsBackgroundEngine.kt`.
 const _channel = MethodChannel('safesms/background');
@@ -24,8 +27,18 @@ const _channel = MethodChannel('safesms/background');
 /// incoming SMS (also when the app is closed). Answers each `onSms` call with
 /// the verdict's name, and `cleanExisting` with how many existing messages
 /// the setup cleanup removed.
+///
+/// If it cannot start, it says so, and the native side starts it again.
 Future<void> runSmsBackground() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await _start();
+  } on Object catch (e) {
+    await _channel.invokeMethod<void>('startFailed', '$e');
+  }
+}
+
+Future<void> _start() async {
   // Load assets once per background engine, before declaring it ready.
   final assets = await Future.wait([
     rootBundle.loadString(RulesSmsFilter.rulesAsset),
@@ -54,18 +67,6 @@ Future<void> runSmsBackground() async {
     File('$filesDir/${HiddenStore.fileName}'),
     cipher: _channel,
   );
-  try {
-    await hiddenStore.sealPlainLines();
-  } on Object catch (e) {
-    // Receiving SMS must still start; the lines are sealed on the next start.
-    debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
-  }
-  try {
-    await hiddenStore.purgeExpired();
-  } on Object catch (e) {
-    // Same: receiving SMS comes first; the purge runs again on the next start.
-    debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
-  }
   final released = ReleasedMessages(
     File('$filesDir/${ReleasedMessages.fileName}'),
   );
@@ -82,7 +83,12 @@ Future<void> runSmsBackground() async {
   );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
-  final handler = IncomingSmsHandler(
+  final lookupContact = repository.lookupContact;
+  IncomingSmsHandler newHandler({
+    required MessageRepository repository,
+    required HiddenStore hiddenStore,
+    bool Function()? mayNotify,
+  }) => IncomingSmsHandler(
     // Not for the cleanup below: blocking a sender hides new messages only.
     filter: BlockedSendersFilter(
       activeFilter,
@@ -98,9 +104,12 @@ Future<void> runSmsBackground() async {
     ).add,
     repository: repository,
     hiddenStore: hiddenStore,
-    lookupContact: repository.lookupContact,
-    notify: notify,
+    lookupContact: lookupContact,
+    notify: (address, title, body) async {
+      if (mayNotify?.call() ?? true) await notify(address, title, body);
+    },
   );
+  final handler = newHandler(repository: repository, hiddenStore: hiddenStore);
 
   final cleanupRecord = CleanupRecord(
     File('$filesDir/${CleanupRecord.fileName}'),
@@ -136,4 +145,41 @@ Future<void> runSmsBackground() async {
   });
 
   await _channel.invokeMethod<void>('ready');
+  // Only now: reading many hidden messages takes seconds, and an incoming SMS
+  // must not wait for that.
+  unawaited(
+    _tidyHiddenStore(
+      hiddenStore,
+      (before) => checkUndecidedAgain(
+        before: before,
+        hiddenStore: hiddenStore,
+        readMessages: repository.readMessages,
+        save: repository.saveIncomingInTurn,
+        newHandler: newHandler,
+      ),
+    ),
+  );
+}
+
+/// Encrypts plain lines, checks messages again that were hidden without a
+/// decision ([checkAgain]), and deletes expired ones. What fails runs again
+/// at the next start.
+Future<void> _tidyHiddenStore(
+  HiddenStore hiddenStore,
+  Future<void> Function(DateTime processStartedAt) checkAgain,
+) async {
+  Future<void> step(String name, Future<void> Function() run) async {
+    try {
+      await run();
+    } on Object catch (e) {
+      debugPrint('SafeSMS: $name failed: $e');
+    }
+  }
+
+  await step('sealing old hidden-store lines', hiddenStore.sealPlainLines);
+  await step('checking undecided messages again', () async {
+    final startedAt = await _channel.invokeMethod<int>('processStartedAt');
+    await checkAgain(DateTime.fromMillisecondsSinceEpoch(startedAt!));
+  });
+  await step('deleting expired hidden messages', hiddenStore.purgeExpired);
 }
