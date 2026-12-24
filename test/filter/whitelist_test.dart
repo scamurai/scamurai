@@ -12,6 +12,19 @@ void main() {
     File(BundledWhitelist.websitesAsset).readAsStringSync(),
   );
 
+  test(
+    'Checked excludes international and shared hosts but allows Unicode paths',
+    () {
+      expect(hasOnlyCheckableLinks('https://xn--bcher-kva.gov.il/x'), isFalse);
+      expect(
+        hasOnlyCheckableLinks('https://www.gov.il https://пример.рф/x'),
+        isFalse,
+      );
+      expect(hasOnlyCheckableLinks('https://sub.ow.ly/x'), isFalse);
+      expect(hasOnlyCheckableLinks('https://www.gov.il/מסמך.pdf'), isTrue);
+    },
+  );
+
   group('the bundled list', () {
     test('knows the trusted senders, and only whole names', () {
       final list = Whitelist(bundled, const PersonalWhitelist());
@@ -71,6 +84,22 @@ void main() {
     expect(list.trustsLinksIn('no link'), isFalse);
   });
 
+  test('a trusted link cannot clear a hidden dotted name beside @', () {
+    final list = Whitelist(bundled, const PersonalWhitelist());
+    for (final body in [
+      'https://gov.il/a *secure-pay.example/login@il.co',
+      'https://gov.il/a OK (secure-pay.example/login) @support',
+      'gov.il @support',
+      'https://gov.il/a "dana.cohen work"@example.com',
+    ]) {
+      expect(list.trustsLinksIn(body), isFalse, reason: body);
+      expect(hasOnlyCheckableLinks(body), isFalse, reason: body);
+    }
+    const ordinary = 'https://gov.il/a dana.cohen+work@example.com';
+    expect(list.trustsLinksIn(ordinary), isTrue);
+    expect(hasOnlyCheckableLinks(ordinary), isTrue);
+  });
+
   test('a link the app cannot read is never trusted', () {
     final list = Whitelist(bundled, const PersonalWhitelist());
     for (final text in [
@@ -88,6 +117,7 @@ void main() {
       'gov.il пример.РФ',
       'gov.il उदाहरण.भारत',
       'gov.il xn--e1afmkfd.xn--p1ai',
+      'https://xn--bcher-kva.gov.il/x',
       'https://gov.il/a\u200Eпример.рф',
     ]) {
       expect(list.trustsLinksIn(text), isFalse, reason: text);
@@ -107,6 +137,15 @@ void main() {
       'запись в г.Хайфа https://gov.il/a',
       'לפרטים.https://gov.il/a',
       'https://gov.il/מסמך.pdf',
+      'www.gov.il/מסמך.pdf',
+      'Questions? support@gmail.com https://www.gov.il/track',
+      'תודה.Dan https://www.gov.il/x',
+      'החשבונית מוכנה.Partner https://www.gov.il/x',
+      'הקובץ קבלה.docx מחכה https://www.gov.il/x',
+      'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
+      'https://www.gov.il/x @dan.cohen',
+      'www.gov.il/דף?next=https://other.example',
+      'www.gov.il/דף?next=https://пример.рф',
     ]) {
       expect(list.trustsLinksIn(text), isTrue, reason: text);
     }

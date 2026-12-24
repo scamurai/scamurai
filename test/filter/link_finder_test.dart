@@ -52,6 +52,13 @@ void main() {
       );
     });
 
+    test('keeps nested addresses inside a bare link private', () {
+      for (final separator in ['/', '?next=', '#']) {
+        final body = 'www.gov.il${separator}https://other.example/x';
+        expect(findLinkHosts(body), ['www.gov.il'], reason: body);
+      }
+    });
+
     test('ignores email addresses, including dotted local parts', () {
       expect(
         findLinkHosts(
