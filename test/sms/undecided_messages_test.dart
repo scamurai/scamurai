@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/protection_mode.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/cleanup_record.dart';
+import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_messages.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/incoming_sms_handler.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/release_hidden_sms.dart';
 import 'package:safesms/sms/undecided_messages.dart';
 
 void main() {
@@ -37,23 +41,25 @@ void main() {
 
   tearDown(() => dir.delete(recursive: true));
 
-  Future<int> start() async {
-    final undecided = UndecidedMessages(before: processStart);
-    await hidden.purgeExpired(now: processStart, onKept: undecided.collect);
-    return undecided.checkAgain(
-      hiddenStore: hidden,
-      readMessages: phone.messages,
-      handler: IncomingSmsHandler(
-        filter: _Filter(),
-        repository: phone,
-        hiddenStore: hidden,
-        lookupContact: (_) async => null,
-        notify: (_, _, body) async => notified.add(body),
-        readMode: () async => mode,
-        readWhitelist: () async => throw StateError('no whitelist'),
-      ),
-    );
-  }
+  Future<int> start({ContactLookup? lookupContact}) => checkUndecidedAgain(
+    before: processStart,
+    hiddenStore: hidden,
+    readMessages: phone.messages,
+    save: phone.saveIncoming,
+    newHandler:
+        ({required repository, required hiddenStore, required mayNotify}) =>
+            IncomingSmsHandler(
+              filter: _Filter(),
+              repository: repository,
+              hiddenStore: hiddenStore,
+              lookupContact: lookupContact ?? (_) async => null,
+              notify: (_, _, body) async {
+                if (mayNotify()) notified.add(body);
+              },
+              readMode: () async => mode,
+              readWhitelist: () async => throw StateError('no whitelist'),
+            ),
+  );
 
   Future<List<Message>> inbox() => phone.messages('+972500000050');
 
@@ -146,6 +152,109 @@ void main() {
     expect(await start(), 1);
     expect(await inbox(), hasLength(1));
   });
+
+  test('keeps the record when the phone and the hidden store both refuse, and '
+      'the next start delivers it', () async {
+    hidden = _Store(hidden.file);
+    await hidden.add(sms('dinner at 7?'), now: beforeStart);
+    phone.refuses = true;
+    (hidden as _Store).refuses = true;
+    expect(await start(), 0);
+    expect((await hidden.all()).single.verdict, 'timeout');
+    expect(notified, isEmpty);
+
+    phone.refuses = false;
+    (hidden as _Store).refuses = false;
+    expect(await start(), 1);
+    expect(await inbox(), hasLength(1));
+    expect(notified, hasLength(1));
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a message only the phone refuses is kept as save_failed', () async {
+    await hidden.add(sms('dinner at 7?'), now: beforeStart);
+    phone.refuses = true;
+    await start();
+    expect((await hidden.all()).single.verdict, saveFailedVerdict);
+    expect(notified, hasLength(1));
+  });
+
+  group('at the same moment as', () {
+    late ReleasedMessages released;
+
+    Future<void> release(BlockedSms sms) => releaseHiddenSms(
+      sms,
+      hiddenStore: hidden,
+      save: phone.saveIncoming,
+      released: released,
+      readMessages: phone.messages,
+    );
+
+    setUp(() {
+      released = ReleasedMessages(
+        File('${dir.path}/${ReleasedMessages.fileName}'),
+      );
+    });
+
+    test('the cleanup, a saved message is not lost', () async {
+      final scam = sms('scam');
+      await hidden.add(scam, now: beforeStart);
+      await phone.saveIncoming(messageOf(scam));
+      final cleanupReads = Completer<void>();
+      final replayIsDone = Completer<void>();
+      final cleanup = cleanExistingSms(
+        filter: _Filter(),
+        hiddenStore: hidden,
+        released: released,
+        readInbox: () async {
+          // It already knows the timeout record, which is removed now.
+          cleanupReads.complete();
+          await replayIsDone.future;
+          return inbox();
+        },
+        delete: (id) async => phone.deleted.add(id),
+        canReadContacts: () async => true,
+        lookupContact: (_) async => null,
+        record: CleanupRecord(
+          File('${dir.path}/record'),
+          changes: File('${dir.path}/changes'),
+          rules: const [],
+        ),
+      );
+      await cleanupReads.future;
+      expect(await start(), 1);
+      expect(await hidden.all(), isEmpty);
+      replayIsDone.complete();
+      expect(await cleanup, 1);
+      expect(await inbox(), isEmpty);
+      expect((await hidden.all()).single.verdict, 'malicious');
+    });
+
+    for (final body in ['scam', 'dinner at 7?']) {
+      test('a release, "$body" is only in the inbox', () async {
+        await hidden.add(sms(body), now: beforeStart);
+        await start(
+          lookupContact: (_) async {
+            await release(sms(body));
+            return null;
+          },
+        );
+        expect(await inbox(), hasLength(1));
+        expect(await hidden.all(), isEmpty);
+        expect(notified, isEmpty);
+      });
+    }
+
+    test('a release that still shows the old verdict, it leaves no copy '
+        'behind', () async {
+      final shown = sms('scam');
+      await hidden.add(shown, now: beforeStart);
+      await start();
+      await release(shown);
+      expect(await inbox(), hasLength(1));
+      expect(await hidden.all(), isEmpty);
+    });
+  });
 }
 
 class _Filter implements SmsFilter {
@@ -154,15 +263,42 @@ class _Filter implements SmsFilter {
       sms.body.contains('scam') ? Verdict.malicious : Verdict.safe;
 }
 
+class _Store extends HiddenStore {
+  _Store(super.file);
+
+  bool refuses = false;
+
+  @override
+  Future<bool> decide(BlockedSms sms, String verdict) => refuses
+      ? throw const FileSystemException('no space')
+      : super.decide(sms, verdict);
+}
+
 class _Phone extends FakeMessageRepository {
   bool unreadable = false;
+  bool refuses = false;
+
+  /// The ids of the deleted messages.
+  final deleted = <String>{};
 
   @override
   Future<List<Message>> messages(
     String address, {
     DateTime? before,
     int limit = messagePageSize,
-  }) => unreadable
+  }) async => unreadable
       ? throw StateError('unreadable')
-      : super.messages(address, before: before, limit: limit);
+      : [
+          for (final m in await super.messages(
+            address,
+            before: before,
+            limit: limit,
+          ))
+            if (!deleted.contains(m.id)) m,
+        ];
+
+  @override
+  Future<void> saveIncoming(Message message) async => refuses
+      ? throw StateError('not the default SMS app')
+      : super.saveIncoming(message);
 }

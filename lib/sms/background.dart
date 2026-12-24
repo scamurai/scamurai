@@ -16,6 +16,7 @@ import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
+import 'message_repository.dart';
 import 'release_hidden_sms.dart';
 import 'undecided_messages.dart';
 
@@ -82,7 +83,12 @@ Future<void> _start() async {
   );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
-  final handler = IncomingSmsHandler(
+  final lookupContact = repository.lookupContact;
+  IncomingSmsHandler newHandler({
+    required MessageRepository repository,
+    required HiddenStore hiddenStore,
+    bool Function()? mayNotify,
+  }) => IncomingSmsHandler(
     // Not for the cleanup below: blocking a sender hides new messages only.
     filter: BlockedSendersFilter(
       activeFilter,
@@ -98,9 +104,12 @@ Future<void> _start() async {
     ).add,
     repository: repository,
     hiddenStore: hiddenStore,
-    lookupContact: repository.lookupContact,
-    notify: notify,
+    lookupContact: lookupContact,
+    notify: (address, title, body) async {
+      if (mayNotify?.call() ?? true) await notify(address, title, body);
+    },
   );
+  final handler = newHandler(repository: repository, hiddenStore: hiddenStore);
 
   final cleanupRecord = CleanupRecord(
     File('$filesDir/${CleanupRecord.fileName}'),
@@ -138,34 +147,39 @@ Future<void> _start() async {
   await _channel.invokeMethod<void>('ready');
   // Only now: reading many hidden messages takes seconds, and an incoming SMS
   // must not wait for that.
-  unawaited(_tidyHiddenStore(hiddenStore, handler, repository));
+  unawaited(
+    _tidyHiddenStore(
+      hiddenStore,
+      (before) => checkUndecidedAgain(
+        before: before,
+        hiddenStore: hiddenStore,
+        readMessages: repository.readMessages,
+        save: repository.saveIncomingInTurn,
+        newHandler: newHandler,
+      ),
+    ),
+  );
 }
 
-/// Encrypts plain lines, deletes expired messages, and checks again the ones
-/// that were hidden without a decision. What fails runs again at the next
-/// start.
+/// Encrypts plain lines, checks messages again that were hidden without a
+/// decision ([checkAgain]), and deletes expired ones. What fails runs again
+/// at the next start.
 Future<void> _tidyHiddenStore(
   HiddenStore hiddenStore,
-  IncomingSmsHandler handler,
-  BackgroundMessageRepository repository,
+  Future<void> Function(DateTime processStartedAt) checkAgain,
 ) async {
-  try {
-    await hiddenStore.sealPlainLines();
-  } on Object catch (e) {
-    debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
+  Future<void> step(String name, Future<void> Function() run) async {
+    try {
+      await run();
+    } on Object catch (e) {
+      debugPrint('SafeSMS: $name failed: $e');
+    }
   }
-  try {
+
+  await step('sealing old hidden-store lines', hiddenStore.sealPlainLines);
+  await step('checking undecided messages again', () async {
     final startedAt = await _channel.invokeMethod<int>('processStartedAt');
-    final undecided = UndecidedMessages(
-      before: DateTime.fromMillisecondsSinceEpoch(startedAt!),
-    );
-    await hiddenStore.purgeExpired(onKept: undecided.collect);
-    await undecided.checkAgain(
-      handler: handler,
-      hiddenStore: hiddenStore,
-      readMessages: repository.readMessages,
-    );
-  } on Object catch (e) {
-    debugPrint('SafeSMS: tidying the hidden store failed: $e');
-  }
+    await checkAgain(DateTime.fromMillisecondsSinceEpoch(startedAt!));
+  });
+  await step('deleting expired hidden messages', hiddenStore.purgeExpired);
 }

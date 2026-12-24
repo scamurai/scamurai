@@ -79,15 +79,16 @@ Future<int> cleanExistingSms({
         // Read now, because the user may have just released it. That also
         // makes [hidden] out of date for this message.
         if ((await released.read()).contains(key)) return false;
-        if (hidden.add(key)) {
-          await hiddenStore.add(
-            BlockedSms(
-              sender: message.address,
-              body: message.body,
-              timestamp: message.timestamp,
-              verdict: verdict.name,
-            ),
-          );
+        final sms = BlockedSms(
+          sender: message.address,
+          body: message.body,
+          timestamp: message.timestamp,
+          verdict: verdict.name,
+        );
+        // The record that [hidden] knows may be gone since then, and the
+        // message on the phone would be the only copy.
+        if (hidden.add(key) || !await hiddenStore.containsMessage(sms)) {
+          await hiddenStore.add(sms);
         }
         await delete(message.id);
         return true;

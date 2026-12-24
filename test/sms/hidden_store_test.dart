@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -261,6 +262,44 @@ void main() {
       store.purgeExpired(now: DateTime(2000)),
     ]);
     expect((await store.all()).map((b) => b.body), ['arrived meanwhile']);
+  });
+
+  test('a message is hidden while thousands are still being decrypted, and '
+      'each is decrypted once', () async {
+    await file.writeAsString(
+      [
+        for (var i = 0; i < 1000; i++)
+          '${_seal(jsonEncode(sms('$i').toJson()))}\n',
+      ].join(),
+    );
+    final paused = Completer<void>();
+    final started = Completer<void>();
+    var decrypted = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          if (call.method == 'sealHidden') {
+            return _seal(call.arguments as String);
+          }
+          if (!started.isCompleted) started.complete();
+          await paused.future;
+          final lines = call.arguments as List;
+          decrypted += lines.length;
+          return [for (final line in lines) _open(line as String)];
+        });
+    final now = DateTime(2026, 12, 24);
+    final purge = store.purgeExpired(now: now);
+    await started.future;
+    // Would wait for ever if it had to wait for the purge.
+    await store.add(sms('scam that arrives now'), now: now);
+    paused.complete();
+    expect(await purge, 0);
+    expect(await store.remove(sms('5')), isTrue);
+    expect(await store.remove(sms('6')), isTrue);
+    final kept = await store.all();
+    expect(kept, hasLength(999));
+    expect(kept.last.body, 'scam that arrives now');
+    // The 1,000, the new one, and the 1,000 again with their date.
+    expect(decrypted, 2001);
   });
 
   test('a failing cipher does not write the message plain', () async {

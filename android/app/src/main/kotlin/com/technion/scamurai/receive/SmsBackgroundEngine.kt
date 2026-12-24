@@ -122,8 +122,12 @@ object SmsBackgroundEngine {
             if (!finished) {
                 finished = true
                 claims.remove(id)
-                if (verdict == "error" || verdict == "timeout") hideFallback(app, sms, verdict)
-                waitingFiles.execute { waiting.delete() }
+                val undecided = verdict == "error" || verdict == "timeout"
+                // If hiding it fails, the waiting file is the only copy. The
+                // next process recovers it.
+                if (!undecided || hideFallback(app, sms, verdict)) {
+                    waitingFiles.execute { waiting.delete() }
+                }
                 release(verdict)
             }
         }
@@ -311,15 +315,21 @@ object SmsBackgroundEngine {
         })
     }
 
-    /** Fail closed: if Dart could not decide, keep the message hidden. */
-    private fun hideFallback(app: Context, sms: Map<String, Any>, reason: String) {
+    /**
+     * Fail closed: if Dart could not decide, keep the message hidden. False
+     * when it could not be written.
+     */
+    private fun hideFallback(app: Context, sms: Map<String, Any>, reason: String): Boolean {
         val name = "${System.currentTimeMillis()}-${System.nanoTime()}$FALLBACK_ENDING"
-        keep(File(File(app.filesDir, FALLBACK_FOLDER), name), sms, reason)
+        return keep(File(File(app.filesDir, FALLBACK_FOLDER), name), sms, reason)
     }
 
-    /** Writes [sms] to [file] as an encrypted record of the hidden store. */
-    private fun keep(file: File, sms: Map<String, Any>, verdict: String) {
-        try {
+    /**
+     * Writes [sms] to [file] as an encrypted record of the hidden store, and
+     * says whether that worked.
+     */
+    private fun keep(file: File, sms: Map<String, Any>, verdict: String): Boolean {
+        return try {
             val line = JSONObject()
                 .put("sender", sms["sender"])
                 .put("body", sms["body"])
@@ -340,8 +350,10 @@ object SmsBackgroundEngine {
             file.parentFile?.mkdirs()
             val draft = File(file.path + ".tmp").apply { writeText(stored) }
             check(draft.renameTo(file)) { "rename failed" }
+            true
         } catch (e: Exception) {
             Log.e(TAG, "Could not write the hidden store", e)
+            false
         }
     }
 }

@@ -5,79 +5,124 @@ import 'incoming_sms_handler.dart';
 import 'message_repository.dart';
 import 'release_hidden_sms.dart';
 
-/// Finds the hidden messages the filter never finished checking, in what
-/// [HiddenStore.purgeExpired] reads, and checks them again.
+/// Checks the hidden messages again that the filter never finished checking,
+/// and returns how many it handled.
 ///
 /// The native side hides a message as `timeout` or `error` when the
 /// background engine did not decide it: the engine did not start, was too
 /// slow, or Android closed the app. Nobody was told about that message.
-class UndecidedMessages {
-  /// Collects messages hidden before [before], the start of this process. The
-  /// engine still gets the later ones itself.
-  UndecidedMessages({required this.before});
-
-  /// See [UndecidedMessages.new].
-  final DateTime before;
-
-  final _undecided = <BlockedSms>[];
-  final _decided = <(String, String, DateTime)>{};
-
-  static (String, String, DateTime) _keyOf(BlockedSms sms) =>
-      (sms.sender, sms.body, sms.timestamp);
-
-  /// Notes [sms], which was hidden at [hiddenAt].
-  void collect(BlockedSms sms, DateTime hiddenAt) {
-    if (sms.verdict != 'timeout' && sms.verdict != 'error') {
-      _decided.add(_keyOf(sms));
-    } else if (hiddenAt.isBefore(before)) {
-      _undecided.add(sms);
-    }
-  }
-
-  /// Gives every collected message to [handler] as if it just arrived: a safe
-  /// one goes to the inbox at its original time, with a notification, and any
-  /// other is hidden with its real verdict. Returns how many were checked.
-  ///
-  /// The undecided record is removed only after that, so stopping half-way
-  /// never loses a message. One that was already handled then, which
-  /// [readMessages] or the hidden store shows, is not handled twice. When a
-  /// message cannot be checked it stays hidden until the next start.
-  Future<int> checkAgain({
-    required IncomingSmsHandler handler,
+/// Only those hidden before [before], the start of this process, are checked.
+/// The engine still gets the later ones itself.
+///
+/// Each goes through a handler from [newHandler] as if it just arrived. A safe
+/// one is stored with [save] at its original time, with a notification. For
+/// any other the record gets the real verdict.
+///
+/// The record stays until the message is stored elsewhere, so a failure or
+/// stopping half-way never loses it: the next start tries again. Every step
+/// that moves a message takes its turn with the setup cleanup and a release by
+/// the user, and looks at the store again first.
+Future<int> checkUndecidedAgain({
+  required DateTime before,
+  required HiddenStore hiddenStore,
+  required ReadMessages readMessages,
+  required Future<void> Function(Message) save,
+  required IncomingSmsHandler Function({
+    required MessageRepository repository,
     required HiddenStore hiddenStore,
-    required ReadMessages readMessages,
-  }) async {
-    var checked = 0;
-    for (final sms in _undecided) {
-      try {
-        if (!_decided.contains(_keyOf(sms)) &&
-            !await isSaved(_messageOf(sms), readMessages)) {
-          await handler.handle(
-            sender: sms.sender,
-            body: sms.body,
-            timestamp: sms.timestamp,
-          );
-          _decided.add(_keyOf(sms));
-        }
-        await hiddenStore.remove(sms);
-        checked++;
-      } on Object catch (e) {
-        debugPrint('SafeSMS: checking a hidden SMS again failed: $e');
+    required bool Function() mayNotify,
+  })
+  newHandler,
+}) async {
+  final undecided = await hiddenStore.undecided(before: before);
+  var handled = 0;
+  for (final sms in undecided) {
+    final move = _Move(sms, hiddenStore, save, readMessages);
+    try {
+      // The app may have stopped between storing it and removing the record.
+      if (await move.isDone()) {
+        handled++;
+        continue;
       }
+      await newHandler(
+        repository: _Inbox(move),
+        hiddenStore: _RealVerdict(move),
+        // Not when the user released it meanwhile, or when nothing worked.
+        mayNotify: () => move.done,
+      ).handle(sender: sms.sender, body: sms.body, timestamp: sms.timestamp);
+      if (move.done) handled++;
+    } on Object catch (e) {
+      debugPrint('SafeSMS: checking a hidden SMS again failed: $e');
     }
-    if (_undecided.isNotEmpty) {
-      debugPrint(
-        'SafeSMS: checked $checked of ${_undecided.length} undecided messages',
-      );
-    }
-    return checked;
   }
+  if (undecided.isNotEmpty) {
+    debugPrint(
+      'SafeSMS: checked $handled of ${undecided.length} undecided messages',
+    );
+  }
+  return handled;
+}
 
-  static Message _messageOf(BlockedSms sms) => Message(
-    id: 'undecided-${sms.timestamp.microsecondsSinceEpoch}',
-    address: sms.sender,
-    body: sms.body,
-    timestamp: sms.timestamp,
-    isIncoming: true,
-  );
+/// Moves one undecided record to where it belongs.
+class _Move {
+  _Move(this.sms, this.store, this.save, this.readMessages);
+
+  final BlockedSms sms;
+  final HiddenStore store;
+  final Future<void> Function(Message) save;
+  final ReadMessages readMessages;
+
+  /// Whether this moved the message.
+  bool done = false;
+
+  /// Removes the record if the message is stored elsewhere, or says that the
+  /// record is already gone.
+  Future<bool> isDone() => store.moveInTurn(() async {
+    if (!await store.contains(sms)) return true;
+    if (await store.removeIfDecided(sms)) return true;
+    if (!await isSaved(messageOf(sms), readMessages)) return false;
+    await store.remove(sms);
+    return true;
+  });
+
+  Future<void> toInbox(Message message) => store.moveInTurn(() async {
+    if (!await store.contains(sms)) return;
+    if (!await isSaved(message, readMessages)) await save(message);
+    done = true;
+    try {
+      await store.remove(sms);
+    } on Object catch (e) {
+      // It is stored; the next start removes the record.
+      debugPrint('SafeSMS: removing an undecided record failed: $e');
+    }
+  });
+
+  Future<void> toVerdict(String verdict) => store.moveInTurn(() async {
+    if (await store.decide(sms, verdict)) done = true;
+  });
+}
+
+/// Where the handler stores a safe message.
+class _Inbox implements MessageRepository {
+  const _Inbox(this._move);
+
+  final _Move _move;
+
+  @override
+  Future<void> saveIncoming(Message message) => _move.toInbox(message);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Where the handler hides a message: it is hidden already, so only its
+/// verdict changes.
+class _RealVerdict extends HiddenStore {
+  _RealVerdict(this._move) : super(_move.store.file);
+
+  final _Move _move;
+
+  @override
+  Future<void> add(BlockedSms sms, {DateTime? now}) =>
+      _move.toVerdict(sms.verdict);
 }

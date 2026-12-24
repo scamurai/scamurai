@@ -26,16 +26,20 @@ Future<void> releaseHiddenSms(
   required ReadMessages readMessages,
 }) => hiddenStore.moveInTurn(() async {
   await released.add(sms);
-  final message = Message(
-    id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
-    address: sms.sender,
-    body: sms.body,
-    timestamp: sms.timestamp,
-    isIncoming: true,
-  );
+  final message = messageOf(sms);
   if (!await isSaved(message, readMessages)) await save(message);
-  await hiddenStore.remove(sms);
+  // With any verdict: a check at the same moment may have changed it.
+  await hiddenStore.removeMessage(sms);
 });
+
+/// The hidden [sms] as a received message of the phone.
+Message messageOf(BlockedSms sms) => Message(
+  id: 'released-${sms.timestamp.microsecondsSinceEpoch}',
+  address: sms.sender,
+  body: sms.body,
+  timestamp: sms.timestamp,
+  isIncoming: true,
+);
 
 /// Reads the saved messages of a sender before a time, or throws.
 typedef ReadMessages =
@@ -82,6 +86,10 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
         if (wasReleased && await isSaved(message, readMessages)) return;
         await super.saveIncoming(message);
       });
+
+  /// Like [saveIncoming], for a caller that already has its turn.
+  Future<void> saveIncomingInTurn(Message message) =>
+      super.saveIncoming(message);
 
   /// Moves [sms] back to the inbox; see [releaseHiddenSms].
   Future<void> release(BlockedSms sms) => releaseHiddenSms(
