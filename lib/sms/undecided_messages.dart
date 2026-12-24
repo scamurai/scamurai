@@ -12,7 +12,8 @@ import 'release_hidden_sms.dart';
 /// background engine did not decide it: the engine did not start, was too
 /// slow, or Android closed the app. Nobody was told about that message.
 /// Only those hidden before [before], the start of this process, are checked.
-/// The engine still gets the later ones itself.
+/// The engine still gets the later ones itself. Expired ones ([now] is the
+/// current time) are left for [HiddenStore.purgeExpired].
 ///
 /// Each goes through a handler from [newHandler] as if it just arrived. A safe
 /// one is stored with [save] at its original time, with a notification. For
@@ -24,6 +25,7 @@ import 'release_hidden_sms.dart';
 /// the user, and looks at the store again first.
 Future<int> checkUndecidedAgain({
   required DateTime before,
+  DateTime? now,
   required HiddenStore hiddenStore,
   required ReadMessages readMessages,
   required Future<void> Function(Message) save,
@@ -34,7 +36,7 @@ Future<int> checkUndecidedAgain({
   })
   newHandler,
 }) async {
-  final undecided = await hiddenStore.undecided(before: before);
+  final undecided = await hiddenStore.undecided(before: before, now: now);
   var handled = 0;
   for (final sms in undecided) {
     final move = _Move(sms, hiddenStore, save, readMessages);

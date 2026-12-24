@@ -43,6 +43,7 @@ void main() {
 
   Future<int> start({ContactLookup? lookupContact}) => checkUndecidedAgain(
     before: processStart,
+    now: processStart,
     hiddenStore: hidden,
     readMessages: phone.messages,
     save: phone.saveIncoming,
@@ -168,6 +169,35 @@ void main() {
     expect(await start(), 1);
     expect(await inbox(), hasLength(1));
     expect(notified, hasLength(1));
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('an expired message is deleted by the start, not delivered', () async {
+    const day = Duration(days: 1);
+    final cutoff = processStart.subtract(HiddenStore.retention);
+    await hidden.add(sms('29 days'), now: cutoff.add(day));
+    await hidden.add(sms('exactly 30 days'), now: cutoff);
+    await hidden.add(sms('31 days'), now: cutoff.subtract(day));
+    expect(await start(), 2);
+    expect(await hidden.purgeExpired(now: processStart), 1);
+    expect((await inbox()).map((m) => m.body), ['29 days', 'exactly 30 days']);
+    expect(notified, ['29 days', 'exactly 30 days']);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a saved message is not saved twice after a start that could not read '
+      'the phone', () async {
+    final safe = sms('dinner at 7?');
+    await hidden.add(safe, now: beforeStart);
+    await phone.saveIncoming(messageOf(safe));
+    phone.unreadable = true;
+    expect(await start(), 0);
+    expect((await hidden.all()).single.verdict, 'timeout');
+
+    phone.unreadable = false;
+    expect(await start(), 1);
+    expect(await inbox(), hasLength(1));
+    expect(notified, isEmpty);
     expect(await hidden.all(), isEmpty);
   });
 

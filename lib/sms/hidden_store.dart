@@ -178,8 +178,13 @@ class HiddenStore {
       (await all()).any(sms.isSameMessage);
 
   /// The undecided messages that were hidden before [before]. A record from
-  /// an older version, which does not say when, is one of them.
-  Future<List<BlockedSms>> undecided({required DateTime before}) async {
+  /// an older version, which does not say when, is one of them. One that
+  /// [purgeExpired] would delete [now] (default: the current time) is not.
+  Future<List<BlockedSms>> undecided({
+    required DateTime before,
+    DateTime? now,
+  }) async {
+    final cutoff = _cutoff(now ?? DateTime.now());
     await _openAhead();
     return _inTurn(() async {
       final found = <BlockedSms>[];
@@ -187,10 +192,11 @@ class HiddenStore {
         if (json == null) continue;
         final record = jsonDecode(json) as Map<String, Object?>;
         final sms = BlockedSms.fromJson(record);
-        final hiddenAt = record[_hiddenAtKey] as num? ?? 0;
-        if (sms.isUndecided && hiddenAt < before.millisecondsSinceEpoch) {
-          found.add(sms);
-        }
+        final hiddenAt = record[_hiddenAtKey] as num?;
+        final isCandidate =
+            hiddenAt == null ||
+            hiddenAt >= cutoff && hiddenAt < before.millisecondsSinceEpoch;
+        if (sms.isUndecided && isCandidate) found.add(sms);
       }
       return found;
     });
@@ -231,8 +237,13 @@ class HiddenStore {
     // Forget the lines that are gone.
     final stored = lines.toSet();
     _opened.removeWhere((line, _) => !stored.contains(line));
-    // Usually only the few that arrived after [_openAhead].
-    await _open(_unopened(lines));
+    _unreadable.removeWhere((line) => !stored.contains(line));
+    // Only the few that arrived after [_openAhead]. It tried the unreadable
+    // ones already, and there may be many.
+    await _open([
+      for (final line in _unopened(lines))
+        if (!_unreadable.contains(line)) line,
+    ]);
     final result = <(String, String?)>[];
     for (final line in lines) {
       final json = _isPlain(line) ? line : _opened[line];
@@ -257,20 +268,28 @@ class HiddenStore {
   /// takes over a millisecond for each, so it is done once in a process.
   final _opened = <String, String>{};
 
+  /// The sealed lines that could not be decrypted the last time.
+  final _unreadable = <String>{};
+
   List<String> _unopened(List<String> lines) => [
     for (final line in lines)
       if (!_isPlain(line) && !_opened.containsKey(line)) line,
   ];
 
   /// Decrypts [sealed] into [_opened]. An unreadable one is left out, and
-  /// tried again the next time.
+  /// tried again by the next [_openAhead].
   Future<void> _open(List<String> sealed) async {
     if (sealed.isEmpty || cipher == null) return;
     final opened =
         await cipher!.invokeListMethod<String?>('openHidden', sealed) ??
         const <String?>[];
-    for (var i = 0; i < opened.length; i++) {
-      if (opened[i] case final json?) _opened[sealed[i]] = json;
+    for (final (i, line) in sealed.indexed) {
+      if (opened.elementAtOrNull(i) case final json?) {
+        _opened[line] = json;
+        _unreadable.remove(line);
+      } else {
+        _unreadable.add(line);
+      }
     }
   }
 
@@ -316,7 +335,7 @@ class HiddenStore {
   /// One turn of [purgeExpired]: how many it deleted, and whether records are
   /// left that do not say when they were hidden.
   Future<(int, bool)> _purgeSome(DateTime time) async {
-    final cutoff = time.subtract(retention).millisecondsSinceEpoch;
+    final cutoff = _cutoff(time);
     final kept = <String>[];
     var deleted = 0;
     var dated = 0;
@@ -348,6 +367,10 @@ class HiddenStore {
 
   /// How long a blocked message is kept after it was hidden.
   static const retention = Duration(days: 30);
+
+  /// Records hidden before this are expired at [time].
+  static int _cutoff(DateTime time) =>
+      time.subtract(retention).millisecondsSinceEpoch;
 
   /// When a record was hidden, in its JSON; must match
   /// `SmsBackgroundEngine.kt`.
