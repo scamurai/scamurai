@@ -11,6 +11,7 @@ import 'format.dart';
 import 'highlight.dart';
 import 'message_trust.dart';
 import 'notification_taps.dart';
+import 'scam_link_warning.dart';
 import 'settings_screen.dart';
 import 'spam_folder_screen.dart';
 import 'strings.dart';
@@ -447,7 +448,6 @@ class _MessageHitTile extends StatelessWidget {
     final text = message.isIncoming ? snippet : '${strings.youPrefix}$snippet';
     final style = Theme.of(context).textTheme.bodyMedium;
     final marked = highlightSpan(text, query);
-    final trust = message.isIncoming ? trustLevelOf(context, message) : null;
     return TappableRow(
       onTap: onTap,
       child: Padding(
@@ -476,7 +476,7 @@ class _MessageHitTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (trust != null) TrustLabel(trust),
+            if (message.isIncoming) MessageTrustLabel(message),
             const SizedBox(height: 6),
             marked == null
                 ? Text(
@@ -529,7 +529,7 @@ class _ConversationTile extends StatelessWidget {
         style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
       ),
       lines: [
-        if (showTrust) TrustLabel(trust),
+        if (showTrust) MessageTrustLabel(latest),
         const SizedBox(height: 2),
         Text(
           preview,
