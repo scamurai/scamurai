@@ -34,7 +34,7 @@ void main() {
     ReputationFilter? reputation,
   }) => MmsReceiver(
     folder: folder,
-    handler: IncomingSmsHandler(
+    handler: () => IncomingSmsHandler(
       filter: filter,
       checkReputation: reputation?.check,
       repository: phone,

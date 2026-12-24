@@ -17,6 +17,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Test release helpers with a disposable key
+        run: python3 -B -m unittest discover -s tool/release
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze

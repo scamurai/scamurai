@@ -65,8 +65,9 @@ class MmsReceiver {
   /// Where the messages on their way are.
   final Directory folder;
 
-  /// Decides, then stores and notifies, or hides.
-  final IncomingSmsHandler handler;
+  /// The handler with the newest lists. It decides, then stores and notifies,
+  /// or hides.
+  final IncomingSmsHandler Function() handler;
 
   /// Where [handler] hides messages.
   final HiddenStore hiddenStore;
@@ -213,7 +214,7 @@ class MmsReceiver {
     // The phone's MMS store keeps whole seconds, and a released message has to
     // get exactly the time it was hidden with.
     final seconds = received.millisecondsSinceEpoch ~/ 1000;
-    final verdict = await handler.handle(
+    final verdict = await handler().handle(
       sender: sender,
       body: mms.content.text,
       timestamp: DateTime.fromMillisecondsSinceEpoch(seconds * 1000),

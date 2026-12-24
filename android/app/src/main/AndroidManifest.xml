@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Scheduled list downloads need a network and resume after a reboot. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- A2: read the SMS store, send SMS, show contact names -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -50,6 +53,11 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".lists.ListUpdateJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- A1: native pass-throughs every default SMS app must declare.
              SmsDeliverReceiver and MmsDeliverReceiver hand each message to Dart. -->

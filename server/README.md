@@ -4,8 +4,9 @@ The [#130](https://github.com/scamurai/scamurai/issues/130) Worker checks one
 full ASCII hostname per request. It never opens a reported site or follows
 a redirect. The phone keeps the sender, message, scheme, port, path, query
 and fragment local. Set the Android build's single `REPUTATION_ENDPOINT`
-to the HTTPS base address to enable lookups. With no address, the app stays
-offline.
+to the HTTPS base address to enable lookups. Without this address, the app
+skips reputation lookups. [Signed list downloads](signed-lists.md) have
+their own URL and work with reputation lookups off.
 
 ## API
 
@@ -50,8 +51,10 @@ unavailable, which can hold legitimate messages as suspicious.
    the age lookup. A configured Safe Browsing failure or timeout still returns
    `unknown` even for a trusted entry.
 
-The phone additionally requires HTTPS on the standard port and treats shared
-platforms and shorteners as unverified. See the [phone policy](../lib/filter/README.md#optional-incoming-link-reputation).
+The phone treats plain HTTP, nonstandard ports and shared sites as unverified.
+Its trusted website list can still allow delivery for a trusted host, including
+over HTTP or another port. A malicious verdict always wins. See the
+[phone policy](../lib/filter/README.md#optional-incoming-link-reputation).
 All lookups for one SMS share 650 ms. Both provider calls on the server share
 `LOOKUP_TIMEOUT_MS` (450 ms by default, maximum 500). An isolate caches
 Safe Browsing answers by hostname for Google's specified duration and
@@ -148,7 +151,9 @@ curl -fsS "$team_endpoint/health"
 npm --prefix server run smoke -- "$team_endpoint"
 ```
 
-Use the HTTPS base URL in the Android build's `REPUTATION_ENDPOINT` define.
+For manual reputation testing only, set `REPUTATION_ENDPOINT` to the HTTPS
+base URL. Release builds leave this unset. See the [release instructions](../docs/sprint-1-release.md)
+for reports and [signed list updates](signed-lists.md) for the list URL.
 If the team enables Google Safe Browsing for non-commercial use, enter its key
 at the prompt for `npx wrangler@4.173.1 secret put SAFE_BROWSING_API_KEY
 --config server/wrangler.toml`. Keep API tokens and `.dev.vars` out of Git.

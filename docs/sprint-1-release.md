@@ -4,6 +4,9 @@ Use the Technion course Play Console account and the Internal Testing track for 
 
 The published MVP is documented in the repository README. For current sources, use Flutter `3.44.0` and its bundled Dart `3.12.0`, Android Studio’s bundled JDK 21, SDK Platform 36, Build-Tools 36.0.0, and the side-by-side NDK `28.2.13676358`. Use the installed SDK’s Android SDK Manager for missing packages and review the Android SDK terms there. With no signing configuration, `flutter run` and `flutter build apk --debug` use normal debug signing.
 
+For a GitHub release from a version tag, use the [tagged APK workflow](tagged-apk.md).
+It uses the same upload certificate and verifies the APK on an emulator.
+
 ## Create or locate the upload key
 
 Check **App integrity** on the app in Play Console first. If an upload certificate is registered, locate the original keystore and compare its certificate fingerprint. If the original key is unavailable, ask the course account owner about the Play upload-key reset process. If there is no registered upload key, run the following in your own macOS terminal. `keytool` prompts for the keystore password and optionally a separate key password. Enter both at the prompts with terminal echo disabled by `keytool`. Press Return at the key-password prompt if you choose to reuse the store password.
@@ -75,20 +78,33 @@ Keep an encrypted backup in team-approved, access-controlled storage. Store the 
 ## Build and verify
 
 Run with the exact Flutter version used in CI. Signing requires `android/key.properties`. A release build with missing signing configuration fails during the release build tasks.
+Complete [signed list setup](../server/signed-lists.md) and verify the first
+production publication before building. Use the same two public repository
+variables for release tags, local APKs and Play bundles.
 
-```sh
+```bash
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
-endpoint=https://scamurai-link-reputation.scamurai-project.workers.dev
-flutter build apk --release --dart-define=REPORT_ENDPOINT="$endpoint"
-flutter build appbundle --release --dart-define=REPORT_ENDPOINT="$endpoint"
+(
+  set -eu
+  key=$(gh variable get LIST_PUBLIC_KEY --repo scamurai/scamurai)
+  url=$(gh variable get LIST_ENDPOINT --repo scamurai/scamurai)
+  flags=(
+    --dart-define=REPORT_ENDPOINT=https://scamurai-link-reputation.scamurai-project.workers.dev
+    --dart-define="LIST_PUBLIC_KEY=${key:?}"
+    --dart-define="LIST_ENDPOINT=${url:?}"
+  )
+  flutter build apk --release "${flags[@]}"
+  flutter build appbundle --release "${flags[@]}"
+)
 ```
 
 `REPORT_ENDPOINT` lets users report a website. It sends nothing until the user confirms the name.
 
-Do not set `REPUTATION_ENDPOINT` in a release yet. It also turns on the automatic check of every incoming message, which can still send a private name as a website, for example `dana.cohen` from `dana.cohen#work@example.com`. When that is fixed (#184 and the email case), set `REPUTATION_ENDPOINT` instead: it turns on both.
+Keep `REPUTATION_ENDPOINT` unset. It enables automatic checks of incoming
+messages. Signed list downloads run independently and send no message data.
 
 - Course APK lives at `build/app/outputs/flutter-apk/app-release.apk`. Check `aapt dump badging` and `apksigner verify --verbose --print-certs` from the SDK Build-Tools.
 - Play bundle lives at `build/app/outputs/bundle/release/app-release.aab`. Check `bundletool validate`, `bundletool dump manifest`, `jarsigner -verify`, and `keytool -printcert -jarfile`. Verify both artifacts against the upload certificate, `com.technion.scamurai`, the approved version, minimum SDK 29, and target SDK 36. Check the bundle and its native libraries for 16 KB support. [Android page-size checks](https://developer.android.com/guide/practices/page-sizes)

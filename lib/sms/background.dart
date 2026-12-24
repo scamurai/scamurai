@@ -9,6 +9,7 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
+import '../lists/signed_lists.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
 import 'cleanup_record.dart';
@@ -49,12 +50,7 @@ Future<void> _start() async {
     rootBundle.loadString(BundledWhitelist.websitesAsset),
     rootBundle.loadString(OrganisationLinks.namesAsset),
   ]);
-  final activeFilter = RulesSmsFilter.fromJson(
-    assets[0],
-    assets[1],
-    organisations: OrganisationLinks.fromJson(assets[4], assets[3]),
-  );
-  final bundledWhitelist = BundledWhitelist.fromJson(assets[2], assets[3]);
+  final organisations = OrganisationLinks.fromJson(assets[4], assets[3]);
   final reputation = ReputationFilter.fromEndpoint(
     const String.fromEnvironment('REPUTATION_ENDPOINT'),
   );
@@ -65,6 +61,7 @@ Future<void> _start() async {
         'body': body,
       });
   final filesDir = await _channel.invokeMethod<String>('filesDir');
+  final lists = await SignedLists.configured(Directory('$filesDir'));
   final hiddenStore = HiddenStore(
     File('$filesDir/${HiddenStore.fileName}'),
     cipher: _channel,
@@ -85,6 +82,10 @@ Future<void> _start() async {
   );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
+
+  // Both live and recovered messages use the latest verified snapshot.
+  late RulesSmsFilter activeFilter;
+  late Future<Whitelist> Function() readWhitelist;
   final lookupContact = repository.lookupContact;
   IncomingSmsHandler newHandler({
     required MessageRepository repository,
@@ -97,8 +98,7 @@ Future<void> _start() async {
       BlockedSendersStore(File('$filesDir/${BlockedSendersStore.fileName}')),
     ),
     checkReputation: reputation?.check,
-    readWhitelist: () async =>
-        Whitelist(bundledWhitelist, await personalWhitelist.read()),
+    readWhitelist: readWhitelist,
     readMode: modeStore.read,
     canReadContacts: canReadContacts,
     markChecked: CheckedMessages(
@@ -111,22 +111,50 @@ Future<void> _start() async {
       if (mayNotify?.call() ?? true) await notify(address, title, body);
     },
   );
-  final handler = newHandler(repository: repository, hiddenStore: hiddenStore);
+
+  // Build the filter, its cleanup record and the handler from one snapshot.
+  int? version;
+  late CleanupRecord cleanupRecord;
+  late IncomingSmsHandler handler;
+  Future<void> loadLists() async {
+    final snapshot = await lists?.current();
+    final next = snapshot?.version ?? 0;
+    if (version != null && next <= version!) return;
+    final domains = snapshot?.blocklistFor(assets[1]) ?? assets[1];
+    activeFilter = RulesSmsFilter.fromJson(
+      assets[0],
+      domains,
+      organisations: organisations,
+    );
+    cleanupRecord = CleanupRecord(
+      File('$filesDir/${CleanupRecord.fileName}'),
+      changes: File('$filesDir/${CleanupRecord.changesFileName}'),
+      rules: [assets[0], domains],
+    );
+    final bundledWhitelist = BundledWhitelist.fromJson(
+      snapshot?.sendersJson ?? assets[2],
+      assets[3],
+    );
+    readWhitelist = () async =>
+        Whitelist(bundledWhitelist, await personalWhitelist.read());
+    handler = newHandler(repository: repository, hiddenStore: hiddenStore);
+    version = next;
+  }
+
+  await loadLists();
 
   final mms = MmsReceiver(
     folder: Directory('$filesDir/${MmsReceiver.folderName}'),
-    handler: handler,
+    handler: () => handler,
     hiddenStore: hiddenStore,
     phone: _AndroidMmsPhone(repository),
   );
 
-  final cleanupRecord = CleanupRecord(
-    File('$filesDir/${CleanupRecord.fileName}'),
-    changes: File('$filesDir/${CleanupRecord.changesFileName}'),
-    rules: [assets[0], assets[1]],
-  );
-
   _channel.setMethodCallHandler((call) async {
+    if (!const {'onSms', 'onMms', 'cleanExisting'}.contains(call.method)) {
+      return null;
+    }
+    await loadLists();
     if (call.method == 'onMms') return mms.process();
     if (call.method == 'cleanExisting') {
       return cleanExistingSms(
@@ -140,7 +168,6 @@ Future<void> _start() async {
         record: cleanupRecord,
       );
     }
-    if (call.method != 'onSms') return null;
     final args = call.arguments as Map<Object?, Object?>;
     final verdict = await handler.handle(
       sender: args['sender']! as String,
@@ -160,16 +187,17 @@ Future<void> _start() async {
   // Only now: reading many hidden messages takes seconds, and an incoming SMS
   // must not wait for that.
   unawaited(
-    _tidyHiddenStore(
-      hiddenStore,
-      (before) => checkUndecidedAgain(
+    _tidyHiddenStore(hiddenStore, (before) async {
+      // A list update may have finished while old records were being sealed.
+      await loadLists();
+      await checkUndecidedAgain(
         before: before,
         hiddenStore: hiddenStore,
         readMessages: repository.readMessages,
         save: repository.saveIncomingInTurn,
         newHandler: newHandler,
-      ),
-    ),
+      );
+    }),
   );
 }
 

@@ -7,7 +7,12 @@ import 'sms_filter.dart';
 /// Offline Sprint 0 filter. Parse bundled JSON once before receiving messages;
 /// [decide] then needs no file access, Flutter APIs, or network calls.
 class RulesSmsFilter implements SmsFilter {
-  RulesSmsFilter._(this._rules, this._blockedDomains, this._organisations);
+  RulesSmsFilter._(
+    this._rules,
+    this._blockedDomains,
+    this._organisations, [
+    this._historical = false,
+  ]);
 
   /// Bundled rule definitions, shared by the app and the evaluation command.
   static const rulesAsset = 'lib/filter/data/rules.json';
@@ -53,13 +58,12 @@ class RulesSmsFilter implements SmsFilter {
   final List<_Rule> _rules;
   final Set<String> _blockedDomains;
   final OrganisationLinks? _organisations;
+  final bool _historical;
 
-  /// The same filter without the organisation check, for messages that are
-  /// already on the phone. That check also finds harmless messages that only
-  /// mention an organisation, and what the setup cleanup hides is deleted
-  /// after 30 days.
+  /// Keep organisation checks and the new international hostname rule out
+  /// of historical cleanup. Messages hidden at setup expire after 30 days.
   RulesSmsFilter get withoutOrganisations =>
-      RulesSmsFilter._(_rules, _blockedDomains, null);
+      RulesSmsFilter._(_rules, _blockedDomains, null, true);
 
   @override
   Verdict decide(Sms sms) {
@@ -72,7 +76,9 @@ class RulesSmsFilter implements SmsFilter {
     }
 
     final text = _normalize(sms.body);
-    var verdict = Verdict.safe;
+    var verdict = !_historical && hasInternationalHostname(sms.body)
+        ? Verdict.suspicious
+        : Verdict.safe;
     for (final rule in _rules) {
       if (rule.requiresLink && hosts.isEmpty) continue;
       if (rule.groups.every((group) => group.any(text.contains))) {
