@@ -33,7 +33,7 @@ Future<void> releaseHiddenSms(
     timestamp: sms.timestamp,
     isIncoming: true,
   );
-  if (!await _isSaved(message, readMessages)) await save(message);
+  if (!await isSaved(message, readMessages)) await save(message);
   await hiddenStore.remove(sms);
 });
 
@@ -41,7 +41,8 @@ Future<void> releaseHiddenSms(
 typedef ReadMessages =
     Future<List<Message>> Function(String address, {DateTime? before});
 
-Future<bool> _isSaved(Message message, ReadMessages readMessages) async {
+/// Whether the phone already has the received [message].
+Future<bool> isSaved(Message message, ReadMessages readMessages) async {
   final candidates = await readMessages(
     message.address,
     before: message.timestamp.add(const Duration(milliseconds: 1)),
@@ -78,7 +79,7 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
           message.body,
         );
         final wasReleased = (await _released.read()).contains(key);
-        if (wasReleased && await _isSaved(message, readMessages)) return;
+        if (wasReleased && await isSaved(message, readMessages)) return;
         await super.saveIncoming(message);
       });
 

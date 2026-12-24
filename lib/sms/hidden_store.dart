@@ -171,10 +171,18 @@ class HiddenStore {
   ///
   /// A line that cannot be decrypted has no readable date, so it is kept.
   /// The file is rewritten only when something changed.
-  Future<int> purgeExpired({DateTime? now}) =>
-      _inTurn(() => _purgeExpired(now));
+  ///
+  /// [onKept] gets every other readable record and when it was hidden, so
+  /// that a start decrypts them all only once.
+  Future<int> purgeExpired({
+    DateTime? now,
+    void Function(BlockedSms sms, DateTime hiddenAt)? onKept,
+  }) => _inTurn(() => _purgeExpired(now, onKept));
 
-  Future<int> _purgeExpired(DateTime? now) async {
+  Future<int> _purgeExpired(
+    DateTime? now,
+    void Function(BlockedSms sms, DateTime hiddenAt)? onKept,
+  ) async {
     final time = now ?? DateTime.now();
     final cutoff = time.subtract(retention).millisecondsSinceEpoch;
     final kept = <String>[];
@@ -192,9 +200,14 @@ class HiddenStore {
         dated++;
       } else if (hiddenAt < cutoff) {
         deleted++;
+        continue;
       } else {
         kept.add(line);
       }
+      onKept?.call(
+        BlockedSms.fromJson(record),
+        DateTime.fromMillisecondsSinceEpoch((hiddenAt ?? 0).toInt()),
+      );
     }
     if (deleted + dated > 0) await _replace(kept);
     return deleted;

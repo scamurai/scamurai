@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
 import 'release_hidden_sms.dart';
+import 'undecided_messages.dart';
 
 /// Channel to `SmsBackgroundEngine.kt`.
 const _channel = MethodChannel('safesms/background');
@@ -23,8 +25,18 @@ const _channel = MethodChannel('safesms/background');
 /// incoming SMS (also when the app is closed). Answers each `onSms` call with
 /// the verdict's name, and `cleanExisting` with how many existing messages
 /// the setup cleanup removed.
+///
+/// If it cannot start, it says so, and the native side starts it again.
 Future<void> runSmsBackground() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await _start();
+  } on Object catch (e) {
+    await _channel.invokeMethod<void>('startFailed', '$e');
+  }
+}
+
+Future<void> _start() async {
   // Load assets once per background engine, before declaring it ready.
   final assets = await Future.wait([
     rootBundle.loadString(RulesSmsFilter.rulesAsset),
@@ -53,18 +65,6 @@ Future<void> runSmsBackground() async {
     File('$filesDir/${HiddenStore.fileName}'),
     cipher: _channel,
   );
-  try {
-    await hiddenStore.sealPlainLines();
-  } on Object catch (e) {
-    // Receiving SMS must still start; the lines are sealed on the next start.
-    debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
-  }
-  try {
-    await hiddenStore.purgeExpired();
-  } on Object catch (e) {
-    // Same: receiving SMS comes first; the purge runs again on the next start.
-    debugPrint('SafeSMS: deleting expired hidden-store lines failed: $e');
-  }
   final released = ReleasedMessages(
     File('$filesDir/${ReleasedMessages.fileName}'),
   );
@@ -128,4 +128,36 @@ Future<void> runSmsBackground() async {
   });
 
   await _channel.invokeMethod<void>('ready');
+  // Only now: reading many hidden messages takes seconds, and an incoming SMS
+  // must not wait for that.
+  unawaited(_tidyHiddenStore(hiddenStore, handler, repository));
+}
+
+/// Encrypts plain lines, deletes expired messages, and checks again the ones
+/// that were hidden without a decision. What fails runs again at the next
+/// start.
+Future<void> _tidyHiddenStore(
+  HiddenStore hiddenStore,
+  IncomingSmsHandler handler,
+  BackgroundMessageRepository repository,
+) async {
+  try {
+    await hiddenStore.sealPlainLines();
+  } on Object catch (e) {
+    debugPrint('SafeSMS: sealing old hidden-store lines failed: $e');
+  }
+  try {
+    final startedAt = await _channel.invokeMethod<int>('processStartedAt');
+    final undecided = UndecidedMessages(
+      before: DateTime.fromMillisecondsSinceEpoch(startedAt!),
+    );
+    await hiddenStore.purgeExpired(onKept: undecided.collect);
+    await undecided.checkAgain(
+      handler: handler,
+      hiddenStore: hiddenStore,
+      readMessages: repository.readMessages,
+    );
+  } on Object catch (e) {
+    debugPrint('SafeSMS: tidying the hidden store failed: $e');
+  }
 }
