@@ -24,6 +24,24 @@ void main() {
     });
   }
 
+  const endless = 'https://news.example:99999999999999999999999/a';
+  for (final (text, linked) in [
+    ('https://scam.example/pay $endless', true),
+    ('$endless https://scam.example/pay', true),
+    ('$endless,https://scam.example/pay', true),
+    ('$endless scam.example', true),
+    ('https://scam.example:99999999999999999999999/pay', true),
+    ('scam.example:99999999999999999999999/pay', true),
+    ('$endless https://good.example', false),
+    ('$endless me@scam.example', false),
+    ('https://news.example:99999999999999999999999/scam.example', false),
+  ]) {
+    test('"$text" with an endless port ${linked ? 'links' : 'does not link'} '
+        'to a scam', () {
+      expect(websites.isLinkedIn(text), linked);
+    });
+  }
+
   test('an address that cannot be read does not throw', () {
     expect(
       websites.isLinkedIn('https://news.example:99999999999999999999999/a'),

@@ -140,6 +140,39 @@ void main() {
     expect(find.text(Strings.he.scamLinkWarning), findsOneWidget);
   });
 
+  const endless = 'https://news.example:99999999999999999999999/a';
+  for (final text in ['$_scam $endless', '$endless $_scam']) {
+    testWidgets('a link that cannot be read does not hide the warning: $text', (
+      tester,
+    ) async {
+      repository.all.add(message(text));
+      await pump(tester);
+      expect(
+        inside(row(text), find.text(Strings.he.scamLinkLabel)),
+        findsOneWidget,
+      );
+      expect(inside(row(text), find.byType(TrustLabel)), findsNothing);
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+      expect(
+        inside(received(text), find.text(Strings.he.scamLinkWarning)),
+        findsOneWidget,
+      );
+      expect(inside(received(text), find.byType(TrustLabel)), findsNothing);
+    });
+  }
+
+  testWidgets('only a link that cannot be read: no warning and no crash', (
+    tester,
+  ) async {
+    repository.all.add(message(endless));
+    await pump(tester);
+    await tester.tap(find.text(endless));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(Strings.he.scamLinkWarning), findsNothing);
+  });
+
   testWidgets('no warning on other links or on what the user sent', (
     tester,
   ) async {

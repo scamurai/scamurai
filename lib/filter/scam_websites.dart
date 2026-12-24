@@ -26,12 +26,16 @@ class ScamWebsites {
   bool isLinkedIn(String text) {
     final List<String> links;
     try {
-      links = findLinkHosts(text);
+      links = findLinkHosts(text.replaceAll(_endlessPort, ':0'));
     } on FormatException {
-      // An address that cannot be read, such as one with an endless port
-      // number. It must not stop the conversation from being shown.
+      // Must not stop the conversation from being shown.
       return false;
     }
     return links.any((host) => isBlockedHost(host, _hosts));
   }
 }
+
+/// A port number too long to be real. Dart fails to read it, and then every
+/// link of the message is lost. The port says nothing about the website, so a
+/// short number takes its place and the links stay apart as they were.
+final _endlessPort = RegExp(r':[0-9]{6,}');
