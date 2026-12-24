@@ -21,7 +21,8 @@ abstract interface class DefaultSmsRole {
 
   /// Setup cleanup: moves scams that are already in the phone's SMS store to
   /// the hidden store (`lib/sms/existing_sms_cleanup.dart`). Returns how many
-  /// were removed. Does nothing unless SafeSMS is the default SMS app.
+  /// were removed. Does nothing unless SafeSMS is the default SMS app, or when
+  /// all messages were already checked with the current rules.
   Future<int> cleanExisting();
 }
 

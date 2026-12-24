@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/sms_filter.dart';
+import 'package:safesms/sms/cleanup_record.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
@@ -149,6 +150,11 @@ void main() {
       delete: (id) async => deleted.add(id),
       canReadContacts: () async => true,
       lookupContact: (_) async => null,
+      record: CleanupRecord(
+        File('${dir.path}/${CleanupRecord.fileName}'),
+        changes: File('${dir.path}/changes'),
+        rules: const [],
+      ),
     );
     // Only this one message was released, not the sender or the text.
     expect(deleted, ['other']);
@@ -167,6 +173,11 @@ void main() {
           },
           canReadContacts: () async => true,
           lookupContact: (_) async => null,
+          record: CleanupRecord(
+            File('${dir.path}/${CleanupRecord.fileName}'),
+            changes: File('${dir.path}/changes'),
+            rules: const [],
+          ),
         );
 
     Future<void> expectOnlyInInbox() async {

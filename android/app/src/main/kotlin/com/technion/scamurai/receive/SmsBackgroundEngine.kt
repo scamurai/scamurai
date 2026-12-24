@@ -1,11 +1,10 @@
 package com.technion.scamurai.receive
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.technion.scamurai.sms.ReadAccess
 import com.technion.scamurai.sms.SmsChannel
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -177,10 +176,7 @@ object SmsBackgroundEngine {
                 }
                 "filesDir" -> result.success(app.filesDir.absolutePath)
                 // The setup cleanup must not run blind to contacts.
-                "canReadContacts" -> result.success(
-                    app.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-                        PackageManager.PERMISSION_GRANTED,
-                )
+                "canReadContacts" -> result.success(ReadAccess.contacts(app))
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {
