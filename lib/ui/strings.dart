@@ -214,8 +214,8 @@ class Strings {
     pinField: 'קוד סודי',
     pinChoose: 'בחרו קוד של 4 ספרות',
     pinChooseNote:
-        'הקוד שומר על ההגדרות ועל ההודעות החסומות. רשמו אותו במקום בטוח, '
-        'כי אי אפשר לשחזר אותו.',
+        'אי אפשר לשחזר את הקוד. רשמו אותו במקום בטוח. הוא שומר על ההגדרות '
+        'ועל ההודעות החסומות.',
     pinRepeat: 'הקלידו את הקוד שוב',
     pinMismatch: 'הקודים לא זהים. בחרו קוד מחדש.',
     pinEnter: 'הקלידו את הקוד הסודי',
@@ -353,8 +353,8 @@ class Strings {
     pinField: 'الرمز السري',
     pinChoose: 'اختر رمزًا من 4 أرقام',
     pinChooseNote:
-        'يحمي الرمز الإعدادات والرسائل المحظورة. اكتبه في مكان آمن، لأنه '
-        'لا يمكن استعادته.',
+        'لا يمكن استعادة الرمز. اكتبه في مكان آمن. فهو يحمي الإعدادات '
+        'والرسائل المحظورة.',
     pinRepeat: 'أدخل الرمز مرة أخرى',
     pinMismatch: 'الرمزان غير متطابقين. اختر رمزًا من جديد.',
     pinEnter: 'أدخل الرمز السري',
@@ -607,7 +607,8 @@ class Strings {
   /// Title when the user chooses a PIN.
   final String pinChoose;
 
-  /// Under it: what the PIN is for, and that it cannot be recovered.
+  /// Under the PIN field: that the PIN cannot be recovered, said first since a
+  /// small phone shows only the start above the keyboard, and what it is for.
   final String pinChooseNote;
 
   /// Title when the user types the new PIN again.
