@@ -630,16 +630,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
           final hasTail =
               index == 0 || messages[at + 1].isIncoming != message.isIncoming;
           final isMatch = _searching && _matchIds.contains(message.id);
+          final warnUnderPicture = _warnsUnderPicture(message);
           final bubble = MessageWithPictures(
             message: message,
             repository: widget.repository,
-            bubble: (message) => MessageBubble(
-              message: message,
-              onRetry: widget.repository.resend,
-              hasTail: hasTail,
-              highlight: isMatch ? _query.trim() : null,
-              isCurrentResult: isMatch && _matchIds[_current] == message.id,
-            ),
+            bubble: (shown) {
+              final bubble = MessageBubble(
+                message: shown,
+                onRetry: widget.repository.resend,
+                hasTail: hasTail,
+                highlight: isMatch ? _query.trim() : null,
+                isCurrentResult: isMatch && _matchIds[_current] == message.id,
+              );
+              if (!warnUnderPicture) return bubble;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_trustLabel(message), bubble],
+              );
+            },
           );
           return _Tracked(
             key: ValueKey(message.id),
@@ -689,21 +697,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// A received message under its trust label or warning, read as one by a screen
-  /// reader.
+  /// Whether the scam warning of [message] stands between its picture and its
+  /// text. The conversation opens at the bottom, so above a tall picture the
+  /// warning would be off the screen while the link is on it.
+  bool _warnsUnderPicture(Message message) =>
+      message.pictures.isNotEmpty &&
+      MessageTrustLabel.isWarning(context, message, contactName: _contactName);
+
+  Widget _trustLabel(Message message) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+    child: MessageTrustLabel(
+      message,
+      contactName: _contactName,
+      fullWarning: true,
+    ),
+  );
+
+  /// A received message under its trust label or warning, read as one by a
+  /// screen reader.
   Widget _received(Message message, Widget bubble) => MergeSemantics(
     key: const ValueKey('received'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: MessageTrustLabel(
-            message,
-            contactName: _contactName,
-            fullWarning: true,
-          ),
-        ),
+        if (!_warnsUnderPicture(message)) _trustLabel(message),
         bubble,
       ],
     ),

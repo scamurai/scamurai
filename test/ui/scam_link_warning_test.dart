@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -15,6 +18,12 @@ class _Repository extends FakeMessageRepository {
 
   /// What the phone's contacts answer for a message without a name.
   String? savedName;
+
+  /// Every picture.
+  Uint8List? bytes;
+
+  @override
+  Future<Uint8List?> picture(String id) async => bytes;
 
   @override
   Future<List<Message>> conversations() async =>
@@ -207,6 +216,53 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('is on the screen with the link when a conversation with a '
+      'tall picture opens', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    repository.bytes = await tester.runAsync(() => _picture(400, 1200));
+    for (final (id, body) in [('mms-1', 'hello'), ('mms-2', _scam)]) {
+      repository.all.add(
+        Message(
+          id: id,
+          address: '0501111111',
+          body: body,
+          timestamp: DateTime(2026, 12, 23, 9, minute++),
+          isIncoming: true,
+          contactName: 'מיכל',
+          pictures: [id],
+        ),
+      );
+    }
+    await pump(tester);
+    await tester.tap(find.text(_scam));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+
+    final warning = find.ancestor(
+      of: find.text(Strings.he.scamLinkWarning),
+      matching: find.byType(MessageBanner),
+    );
+    final image = inside(received(_scam), find.byType(RawImage));
+    expect(tester.getSize(image).height, greaterThan(300));
+    expect(
+      tester.getTopLeft(warning).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(image).dy),
+    );
+    expect(
+      tester.getBottomLeft(warning).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text(_scam)).dy),
+    );
+    expect(warning.hitTestable(), findsOneWidget);
+    expect(inside(received(_scam), find.byType(TrustLabel)), findsNothing);
+  });
+
   testWidgets('fits a small screen with the largest text', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -221,4 +277,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(Strings.he.scamLinkWarning), findsOneWidget);
   });
+}
+
+/// A blue PNG.
+Future<Uint8List> _picture(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
+  final image = await recorder.endRecording().toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
 }
