@@ -83,6 +83,14 @@
             android:name=".receive.MmsRetryJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Android tells the old and the new default SMS app about the change -->
+        <receiver
+            android:name=".receive.DefaultSmsAppReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.action.DEFAULT_SMS_PACKAGE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- A2: Android's "sent / not sent" result for messages we send -->
         <receiver
             android:name=".sms.SmsSentReceiver"

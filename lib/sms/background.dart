@@ -11,6 +11,7 @@ import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
+import 'cleanup_record.dart';
 import 'existing_sms_cleanup.dart';
 import 'hidden_messages.dart';
 import 'hidden_store.dart';
@@ -111,6 +112,12 @@ Future<void> runSmsBackground() async {
     phone: _AndroidMmsPhone(repository),
   );
 
+  final cleanupRecord = CleanupRecord(
+    File('$filesDir/${CleanupRecord.fileName}'),
+    changes: File('$filesDir/${CleanupRecord.changesFileName}'),
+    rules: [assets[0], assets[1]],
+  );
+
   _channel.setMethodCallHandler((call) async {
     if (call.method == 'onMms') return mms.process();
     if (call.method == 'cleanExisting') {
@@ -122,6 +129,7 @@ Future<void> runSmsBackground() async {
         delete: repository.delete,
         canReadContacts: canReadContacts,
         lookupContact: repository.lookupContact,
+        record: cleanupRecord,
       );
     }
     if (call.method != 'onSms') return null;

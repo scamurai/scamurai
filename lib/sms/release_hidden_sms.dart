@@ -122,8 +122,8 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
   );
 }
 
-/// Remembers which messages the user released. The cleanup runs on every
-/// launch and would hide a released scam again without it.
+/// Remembers which messages the user released. The cleanup runs again when
+/// the rules change and would hide a released scam without it.
 ///
 /// The file has one line for each message, a hash: neither the text nor the
 /// sender can be read from it.

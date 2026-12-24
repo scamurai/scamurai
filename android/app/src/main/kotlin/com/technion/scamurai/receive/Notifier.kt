@@ -74,6 +74,9 @@ object Notifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_MESSAGE)
+            // Without this Android adds an "Open link" button by itself, which
+            // skips the warnings in the app (#201). Remove it to get it back.
+            .setAllowSystemGeneratedContextualActions(false)
             .setWhen(System.currentTimeMillis())
             .build()
         try {
