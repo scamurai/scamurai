@@ -64,6 +64,7 @@ void main() {
       ar.openLinkConfirm,
       ar.openLinkUnknown,
       ar.openLinkFailed,
+      ar.openLinkStopped,
       ar.yesterday,
       ar.setupTitle,
       ar.setupExplanation,

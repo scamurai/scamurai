@@ -131,6 +131,7 @@ class Strings {
     required this.openLinkConfirm,
     required this.openLinkUnknown,
     required this.openLinkFailed,
+    required this.openLinkStopped,
   });
 
   static const appName = 'SafeSMS';
@@ -281,6 +282,7 @@ class Strings {
     openLinkConfirm: 'כן, לפתוח',
     openLinkUnknown: 'אי אפשר לדעת מראש לאן הקישור הזה מוביל.',
     openLinkFailed: 'לא הצלחנו לפתוח את האתר.',
+    openLinkStopped: 'לא פתחנו את הקישור, כי אי אפשר לוודא שהוא בטוח.',
   );
 
   /// Arabic.
@@ -430,6 +432,7 @@ class Strings {
     openLinkConfirm: 'نعم، افتح',
     openLinkUnknown: 'لا يمكن أن نعرف مسبقًا إلى أين يؤدي هذا الرابط.',
     openLinkFailed: 'تعذّر فتح الموقع.',
+    openLinkStopped: 'لم نفتح الرابط، لأنه لا يمكن التأكد من أنه آمن.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -808,4 +811,7 @@ class Strings {
 
   /// Shown when no app on the phone could open the website.
   final String openLinkFailed;
+
+  /// Shown when the check after the yes no longer allows the link.
+  final String openLinkStopped;
 }

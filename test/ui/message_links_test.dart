@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/contacts/contacts_repository.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
@@ -18,6 +19,12 @@ class _Repository extends FakeMessageRepository {
 
   final Message message;
 
+  /// More messages that the phone keeps in the same conversation.
+  final others = <Message>[];
+
+  /// Set when the contact is deleted.
+  bool deleted = false;
+
   @override
   Future<List<Message>> conversations() async => [message];
 
@@ -26,15 +33,36 @@ class _Repository extends FakeMessageRepository {
     String address, {
     DateTime? before,
     int limit = messagePageSize,
-  }) async => before == null ? [message] : [];
+  }) async => before == null ? [message, ...others] : [];
 
   @override
-  Future<String?> contactName(String address) async => message.contactName;
+  Future<String?> contactName(String address) async =>
+      deleted ? null : message.contactName;
+}
+
+/// The phone's contacts, which can change.
+class _Contacts implements ContactsRepository {
+  var all = <Contact>[];
+
+  @override
+  Future<List<Contact>> search(String query) async => all;
+}
+
+/// A list of scam websites that can grow while the app is open.
+class _Scams extends ScamWebsitesController {
+  final added = <String>{};
+
+  @override
+  bool isLinkedIn(String text) =>
+      added.any(text.contains) || super.isLinkedIn(text);
 }
 
 void main() {
   const channel = MethodChannel('safesms/links');
   final opened = <String>[];
+  late _Contacts contacts;
+  late _Scams scams;
+  late _Repository repository;
   var works = true;
 
   setUp(() {
@@ -57,23 +85,31 @@ void main() {
     String? name = 'מיכל',
     bool mine = false,
     bool listLoaded = true,
+    String address = '0501111111',
+    String? saved,
+    List<Message> others = const [],
     Locale locale = const Locale('he'),
   }) async {
-    final scams = ScamWebsitesController();
+    contacts = _Contacts();
+    if (name != null) {
+      contacts.all = [Contact(name: name, number: saved ?? address)];
+    }
+    scams = _Scams();
     addTearDown(scams.dispose);
     if (listLoaded) await tester.runAsync(scams.load);
     await tester.pumpWidget(
       SafeSmsApp(
-        repository: _Repository(
+        repository: repository = _Repository(
           Message(
             id: '1',
-            address: '0501111111',
+            address: address,
             body: body,
             timestamp: DateTime(2026, 12, 23, 9),
             isIncoming: !mine,
             contactName: name,
           ),
-        ),
+        )..others.addAll(others),
+        contacts: contacts,
         scamWebsites: scams,
         locale: locale,
       ),
@@ -136,6 +172,84 @@ void main() {
     await tester.tap(find.text(Strings.he.openLinkConfirm));
     await tester.pumpAndSettle();
     expect(find.text(Strings.he.openLinkFailed), findsOneWidget);
+  });
+
+  Future<void> tapAndAgree(
+    WidgetTester tester, {
+    void Function()? meanwhile,
+  }) async {
+    await tester.tapOnText(find.textRange.ofSubstring(_link));
+    await tester.pumpAndSettle();
+    meanwhile?.call();
+    await tester.tap(find.text(Strings.he.openLinkConfirm));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a contact saved with another spelling of the number', (
+    tester,
+  ) async {
+    await open(tester, _link, address: '+972501111111', saved: '050-111 1111');
+    await tapAndAgree(tester);
+    expect(opened, [_link]);
+  });
+
+  testWidgets('a number abroad that ends like a contact opens nothing, also '
+      'under the name of the contact', (tester) async {
+    Message abroad(String id) => Message(
+      id: id,
+      address: '+16500002191',
+      body: 'https://other.example/$id',
+      timestamp: DateTime(2026, 12, 23, 10),
+      isIncoming: true,
+    );
+    await open(
+      tester,
+      _link,
+      address: '+972500002191',
+      saved: '0500002191',
+      others: [abroad('stored')],
+    );
+    expect(links(tester), [_link]);
+    // Another that arrives now is not shown in this conversation at all.
+    await repository.saveIncoming(abroad('new'));
+    await tester.pumpAndSettle();
+    expect(links(tester), [_link]);
+    expect(find.textContaining('other.example/new'), findsNothing);
+  });
+
+  testWidgets('deleting the contact takes the link and the label away', (
+    tester,
+  ) async {
+    await open(tester, _link);
+    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    contacts.all = [];
+    repository.deleted = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(links(tester), isEmpty);
+    expect(find.text(Strings.he.knownContact), findsNothing);
+  });
+
+  testWidgets('a website that becomes a known scam during the question does '
+      'not open', (tester) async {
+    await open(tester, _link);
+    await tapAndAgree(tester, meanwhile: () => scams.added.add('news.example'));
+    expect(opened, isEmpty);
+    expect(find.text(Strings.he.openLinkStopped), findsOneWidget);
+  });
+
+  testWidgets('a contact deleted during the question does not open', (
+    tester,
+  ) async {
+    await open(tester, _link);
+    await tapAndAgree(tester, meanwhile: () => contacts.all = []);
+    expect(opened, isEmpty);
+    expect(find.text(Strings.he.openLinkStopped), findsOneWidget);
   });
 
   testWidgets('says that a short link can lead anywhere', (tester) async {
@@ -218,6 +332,14 @@ void main() {
       r'https://evil.example\@bank.example/a',
       // Letters that look like others.
       'https://xn--pple-43d.example/a',
+      'https://%78n--pple-43d.example/a',
+      'https://news.example/a،https://xn--pple-43d.example/a',
+      'https://news.example/a https://%78n--pple-43d.example/a',
+      // Where does it end?
+      'https://news.example/a?to=one,foo.example/b',
+      'https://news.example/a?id=123,456&lang=he',
+      'https://news.example/a;https://foo.example/b',
+      'https://news.example/a_(b)',
       'https://пример.рф $_link',
       'https://10.0.0.1/a',
       'https://news.example:99999999999999999999999/a',
