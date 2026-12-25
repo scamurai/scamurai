@@ -7,6 +7,7 @@ import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/whitelist_scope.dart';
+import 'package:safesms/ui/widgets.dart';
 
 /// Keeps the list in memory: widget tests cannot wait for real files.
 class _MemoryStore implements PersonalWhitelistStore {
@@ -199,6 +200,38 @@ void main() {
         expect(find.text(he.searchAll).hitTestable(), findsOneWidget);
         await openList(tester);
         expect(find.text(he.trustedList).hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('the trust button is at the top, far from the reply box, and '
+          'covers no message (text size $textScale)', (tester) async {
+        smallPhone(tester, textScale: textScale);
+        await pumpApp(tester);
+        await tester.scrollUntilVisible(
+          find.text('+972500000099'),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('+972500000099'));
+        await tester.pumpAndSettle();
+        final button = tester.getRect(
+          find.widgetWithText(FilledButton, he.trustSender),
+        );
+        final name = tester.getRect(find.text('+972500000099'));
+        final messages = tester.getRect(find.byType(ListView));
+        final reply = tester.getRect(find.byType(ReplyBox));
+        expect(button.top, greaterThanOrEqualTo(name.bottom));
+        expect(messages.top, greaterThanOrEqualTo(button.bottom));
+        expect(messages.height, greaterThan(100));
+        // Only messages are between the button and the reply box.
+        expect(reply.top, moreOrLessEquals(messages.bottom));
+        // The end of the newest message can be read.
+        expect(
+          find.byType(MessageBubble).hitTestable(at: const Alignment(0, 0.8)),
+          findsWidgets,
+        );
         expect(tester.takeException(), isNull);
       });
     }
