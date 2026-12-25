@@ -404,6 +404,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// with the phone's text size, because the messages do too.
   static const _fullHeaderMinHeight = 460.0;
 
+  /// Below this height, such as on a phone on its side, the messages would
+  /// have no room beside the sender's bar and a label under the name.
+  static double _shortHeight(TextScaler textScaler) =>
+      260 + textScaler.scale(140);
+
   Widget _scaffold(BuildContext context, Strings strings) {
     final textScaler = MediaQuery.textScalerOf(context);
     // While the user types, the space goes to the message being answered.
@@ -416,8 +421,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
             final compact =
                 _searching ||
                 constraints.maxHeight < textScaler.scale(_fullHeaderMinHeight);
+            final short = constraints.maxHeight < _shortHeight(textScaler);
             // At the top, far from the reply box, so that it is not pressed
-            // by mistake while writing. The messages start under it.
+            // by mistake while writing. The messages start under it. On a
+            // short screen it scrolls away with them, above the oldest one.
             final senderBar =
                 !_searching && !typing && hasIncoming && _hasSenderBar(context)
                 ? BlockedSenderBar(
@@ -428,23 +435,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ),
                   )
                 : null;
-            final floating = !compact && senderBar == null;
+            final fixedBar = short ? null : senderBar;
+            final floating = !compact && fixedBar == null;
             // Room above the oldest message, clear of the floating header.
             final top = !floating
                 ? 12.0
                 : 130 + textScaler.scale(_senderLevel == null ? 30 : 60);
             return Column(
               children: [
-                if (compact) _compactHeader(strings),
+                if (compact) _compactHeader(strings, oneLine: short),
                 if (!compact && !floating) _header(strings, bottom: 0),
-                ?senderBar,
+                ?fixedBar,
                 if (_searching) _searchBar(strings),
                 Expanded(
                   // Keeps its place in the list when the header changes.
                   key: const ValueKey('messages'),
                   child: Stack(
                     children: [
-                      _messageList(top: top),
+                      _messageList(top: top, first: short ? senderBar : null),
                       // The messages scroll away under the floating header.
                       if (floating)
                         Positioned(
@@ -510,13 +518,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// The header without the picture, for a short screen, an open keyboard
   /// and searching. It never hides who the conversation is with.
-  Widget _compactHeader(Strings strings) {
+  Widget _compactHeader(Strings strings, {required bool oneLine}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
       child: Row(
         children: [
           GlassIconButton.back(),
-          Expanded(child: Center(heightFactor: 1, child: _nameCard())),
+          Expanded(
+            child: Center(heightFactor: 1, child: _nameCard(oneLine: oneLine)),
+          ),
           if (!_searching) _searchButton(strings),
         ],
       ),
@@ -536,8 +546,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   /// The name or number, and how far the sender can be trusted. The messages
-  /// do not repeat it.
-  Widget _nameCard() {
+  /// do not repeat it. [oneLine] puts the two beside each other.
+  Widget _nameCard({bool oneLine = false}) {
+    final name = SenderName(address: widget.address, contactName: _contactName);
+    final level = _senderLevel;
+    final label = level == null ? null : TrustLabel(level);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: GlassPanel(
@@ -548,13 +561,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
             header: true,
             // A screen reader says this when the conversation opens.
             namesRoute: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SenderName(address: widget.address, contactName: _contactName),
-                if (_senderLevel case final level?) TrustLabel(level),
-              ],
-            ),
+            child: oneLine
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: name),
+                      if (label != null) ...[
+                        const SizedBox(width: 12),
+                        Flexible(child: label),
+                      ],
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [name, ?label],
+                  ),
           ),
         ),
       ),
@@ -642,8 +663,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// The messages, with [top] of room above the oldest one.
-  Widget _messageList({required double top}) {
+  /// The messages, with [top] of room above the oldest one, and [first] above
+  /// it.
+  Widget _messageList({required double top, Widget? first}) {
     final messages = _messages;
     if (messages == null) {
       return const LoadingIndicator();
@@ -658,8 +680,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         controller: _scroll,
         reverse: true,
         padding: EdgeInsets.only(top: top, bottom: 8),
-        itemCount: messages.length + extra,
+        itemCount: messages.length + extra + (first == null ? 0 : 1),
         itemBuilder: (context, index) {
+          if (index == messages.length + extra) return first;
           if (index == messages.length) {
             return const Padding(
               padding: EdgeInsets.all(16),
