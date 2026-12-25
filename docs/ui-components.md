@@ -24,6 +24,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | `SenderName` | A contact name, or the number when there is no contact. Keeps phone numbers left-to-right. | `address`, `contactName`, `style` | Inbox, search results, conversation |
 | `TrustLabel` | How far a message can be trusted: "Known contact" and "Trusted sender" in blue, "Checked" and "Unknown sender" in dark grey, each with its own icon. | `TrustLevel.knownContact`, `.trustedSender`, `.checked` or `.unknownSender` | Inbox, conversation. `trustLevelOf` in `message_trust.dart` picks the level of a message |
 | `SectionHeading` | A bold heading over a group of rows. | the text | Inbox search results |
+| `NavigationRow` | A row that opens another screen: a blue icon, a title, lines under it, and an arrow. `compact` makes it lower. | `icon`, `title`, `onTap`, `lines`, `compact` | Settings, spam folder, inbox (the spam folder row) |
 | `TappableRow` | Any other row that opens something. A screen reader hears the whole row as one button. | `onTap`, `child` | Inbox search results |
 
 ### Buttons

@@ -59,6 +59,13 @@ class SpamFolderScreen extends StatelessWidget {
         builder: (context, all, reload) {
           int count(HiddenGroup group) =>
               all.where((sms) => HiddenGroup.of(sms.verdict) == group).length;
+          List<Widget> about(String note, HiddenGroup group) => [
+            Text(note),
+            Text(
+              strings.hiddenCount(count(group)),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ];
           Future<void> open(HiddenGroup group) async {
             await _open(context, group);
             // A message may have been hidden in the meantime.
@@ -67,19 +74,23 @@ class SpamFolderScreen extends StatelessWidget {
 
           return ListView(
             children: [
-              _GroupRow(
+              NavigationRow(
                 icon: Icons.person_off,
                 title: strings.unknownSenders,
-                note: strings.unknownSendersNote,
-                count: count(HiddenGroup.unknownSenders),
+                lines: about(
+                  strings.unknownSendersNote,
+                  HiddenGroup.unknownSenders,
+                ),
                 onTap: () => open(HiddenGroup.unknownSenders),
               ),
               const Divider(height: 1),
-              _GroupRow(
+              NavigationRow(
                 icon: Icons.lock,
                 title: strings.blockedAsScam,
-                note: strings.blockedAsScamNote,
-                count: count(HiddenGroup.blockedAsScam),
+                lines: about(
+                  strings.blockedAsScamNote,
+                  HiddenGroup.blockedAsScam,
+                ),
                 onTap: () => open(HiddenGroup.blockedAsScam),
               ),
               const Divider(height: 1),
@@ -157,60 +168,6 @@ class _HiddenLoaderState extends State<_HiddenLoader> {
     final all = _all;
     if (all == null) return const LoadingIndicator();
     return widget.builder(context, all, _load);
-  }
-}
-
-/// One large row that opens a group.
-class _GroupRow extends StatelessWidget {
-  const _GroupRow({
-    required this.icon,
-    required this.title,
-    required this.note,
-    required this.count,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String note;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return TappableRow(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: text.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(note),
-                  const SizedBox(height: 4),
-                  Text(
-                    Strings.of(context).hiddenCount(count),
-                    style: text.titleSmall,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right,
-              size: kFieldIconSize,
-              color: kQuietTextColor,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -390,7 +347,10 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
             ),
           ),
           if (sms.hasFiles)
-            MessageBanner(message: Strings.of(context).hiddenPicture),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: MessageBanner(message: Strings.of(context).hiddenPicture),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: FilledButton.icon(
@@ -419,7 +379,10 @@ class SpamFolderRow extends StatelessWidget {
   const SpamFolderRow({super.key});
 
   @override
-  Widget build(BuildContext context) => TappableRow(
+  Widget build(BuildContext context) => NavigationRow(
+    icon: Icons.report_outlined,
+    title: Strings.of(context).spamFolder,
+    compact: true,
     onTap: () {
       final messages = HiddenMessagesScope.maybeOf(context)!;
       Navigator.of(context).push(
@@ -428,31 +391,6 @@ class SpamFolderRow extends StatelessWidget {
         ),
       );
     },
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 64),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.report_outlined,
-            size: kFieldIconSize,
-            color: kPrimaryColor,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              Strings.of(context).spamFolder,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          const Icon(
-            Icons.chevron_right,
-            size: kFieldIconSize,
-            color: kQuietTextColor,
-          ),
-        ],
-      ),
-    ),
   );
 }
 

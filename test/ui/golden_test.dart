@@ -1,5 +1,6 @@
-// Golden screenshot tests of the four existing screens in the Floating
-// design (issue #136): inbox, conversation, new message and setup. A test
+// Golden screenshot tests of the screens in the Floating design: inbox,
+// conversation, new message and setup (issue #136), and mode choice, settings,
+// spam folder and PIN (issue #137). A test
 // fails when a screen's colours change, or when something large moves or
 // changes size. It does NOT notice one missing icon or a changed word: that
 // is less than the difference allowed between computers. So each test also
@@ -8,18 +9,24 @@
 // After a deliberate change to the look, update the pictures with:
 //   flutter test --update-goldens test/ui/golden_test.dart
 // and check the new pictures in test/ui/goldens/ before committing them.
-// This can rewrite all five pictures, so commit only the pictures of the
+// This can rewrite all the pictures, so commit only the pictures of the
 // screens you changed.
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/filter/protection_mode.dart';
+import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/setup/default_sms_role.dart';
+import 'package:safesms/setup/pin_store.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/hidden_messages.dart';
+import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/whitelist_scope.dart';
 import 'package:safesms/ui/widgets.dart';
 
 /// How far a colour channel may be off (out of 255) and still count as the
@@ -214,13 +221,84 @@ class _FixedTimeRepository implements MessageRepository {
 }
 
 /// Shows the app on a phone-sized screen (411 x 914, like a Pixel).
-Future<void> _pumpApp(WidgetTester tester, {DefaultSmsRole? role}) async {
+Future<void> _pumpApp(
+  WidgetTester tester, {
+  DefaultSmsRole? role,
+  ProtectionModeStore? modeStore,
+  PinStore? pinStore,
+  HiddenMessages? hiddenMessages,
+  WhitelistController? whitelist,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1080 / 411;
   addTearDown(tester.view.reset);
   final repo = await _FixedTimeRepository.load();
-  await tester.pumpWidget(SafeSmsApp(repository: repo, role: role));
+  await tester.pumpWidget(
+    SafeSmsApp(
+      repository: repo,
+      role: role,
+      modeStore: modeStore,
+      pinStore: pinStore,
+      hiddenMessages: hiddenMessages,
+      whitelist: whitelist,
+    ),
+  );
   await tester.pumpAndSettle();
+}
+
+/// Keeps the protection mode in memory, like the stores below:
+/// widget tests cannot wait for real files.
+class _MemoryModeStore implements ProtectionModeStore {
+  _MemoryModeStore([this.mode]);
+
+  ProtectionMode? mode;
+
+  @override
+  Future<ProtectionMode?> read() async => mode;
+
+  @override
+  Future<void> write(ProtectionMode mode) async => this.mode = mode;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Has no trusted senders yet.
+class _EmptyWhitelistStore implements PersonalWhitelistStore {
+  @override
+  Future<PersonalWhitelist> read() async => const PersonalWhitelist();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Has no PIN yet.
+class _NoPinStore implements PinStore {
+  @override
+  Future<bool> isSet() async => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _HiddenSamples implements HiddenMessages {
+  static BlockedSms _sms(int day, String sender, String body, String verdict) =>
+      BlockedSms(
+        sender: sender,
+        body: body,
+        timestamp: DateTime(2025, 3, day, 9),
+        verdict: verdict,
+      );
+
+  @override
+  Future<List<BlockedSms>> all() async => [
+    _sms(10, '0500000001', 'שלום, הנה הערך שביקשת', 'unknown_sender'),
+    _sms(9, '0500000002', 'אפשר לדבר מחר?', 'unknown_sender'),
+    _sms(8, '0500000003', 'https://link-not-published.invalid', 'malicious'),
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _expectGolden(String name) => expectLater(
@@ -299,5 +377,98 @@ void main() {
     expect(find.byIcon(Icons.error), findsOneWidget);
     expect(find.text(Strings.he.setupOpenSettings), findsOneWidget);
     await _expectGolden('setup_refused');
+  });
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('mode choice, during setup', (tester) async {
+    await _pumpApp(
+      tester,
+      role: FakeDefaultSmsRole(held: true),
+      modeStore: _MemoryModeStore(),
+    );
+    expect(find.text(Strings.he.modeQuestion), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, Strings.he.modeStrict), findsOne);
+    expect(find.widgetWithText(FilledButton, Strings.he.modeFilter), findsOne);
+    expect(find.byIcon(Icons.check_circle), findsNothing);
+    await _expectGolden('mode_choice');
+  });
+
+  testWidgets('settings, and changing the mode', (tester) async {
+    // The inbox shows the settings button only with the trusted lists.
+    final whitelist = WhitelistController(_EmptyWhitelistStore());
+    addTearDown(whitelist.dispose);
+    await _pumpApp(
+      tester,
+      modeStore: _MemoryModeStore(ProtectionMode.strict),
+      whitelist: whitelist,
+    );
+    await tap(tester, find.byIcon(Icons.settings));
+    expect(find.text(Strings.he.settings), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    for (final (icon, title) in [
+      (Icons.shield, Strings.he.modeSetting),
+      (Icons.verified_user, Strings.he.trustedList),
+      (Icons.info, Strings.he.about),
+    ]) {
+      final row = find.widgetWithText(NavigationRow, title);
+      expect(
+        find.descendant(of: row, matching: find.byIcon(icon)),
+        findsOneWidget,
+      );
+    }
+    await _expectGolden('settings');
+
+    await tap(tester, find.text(Strings.he.modeSetting));
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, Strings.he.modeStrict),
+        matching: find.byIcon(Icons.check_circle),
+      ),
+      findsOneWidget,
+    );
+    await _expectGolden('mode_change');
+  });
+
+  testWidgets('spam folder', (tester) async {
+    await _pumpApp(
+      tester,
+      pinStore: _NoPinStore(),
+      hiddenMessages: _HiddenSamples(),
+    );
+    await tap(tester, find.text(Strings.he.spamFolder));
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(find.byIcon(Icons.person_off), findsOneWidget);
+    expect(find.byIcon(Icons.lock), findsOneWidget);
+    expect(find.text(Strings.he.hiddenCount(2)), findsOneWidget);
+    expect(find.text(Strings.he.hiddenCount(1)), findsOneWidget);
+    await _expectGolden('spam_folder');
+
+    await tap(tester, find.text(Strings.he.unknownSenders));
+    expect(find.byType(PersonRow), findsNWidgets(2));
+    await _expectGolden('spam_unknown_senders');
+
+    await tap(tester, find.text('0500000001'));
+    expect(find.byType(MessageBubble), findsOneWidget);
+    expect(find.text(Strings.he.releaseMessage), findsOneWidget);
+    expect(find.byIcon(Icons.move_to_inbox), findsOneWidget);
+    await _expectGolden('spam_message');
+  });
+
+  testWidgets('choosing a PIN', (tester) async {
+    await _pumpApp(
+      tester,
+      pinStore: _NoPinStore(),
+      hiddenMessages: _HiddenSamples(),
+    );
+    await tap(tester, find.text(Strings.he.spamFolder));
+    await tap(tester, find.text(Strings.he.blockedAsScam));
+    expect(find.text(Strings.he.pinChoose), findsOneWidget);
+    expect(find.text(Strings.he.pinContinue), findsOneWidget);
+    await _expectGolden('pin_choose');
   });
 }

@@ -5,7 +5,6 @@ import 'about_screen.dart';
 import 'mode_screen.dart';
 import 'pin_gate.dart';
 import 'strings.dart';
-import 'theme.dart';
 import 'trusted_list_screen.dart';
 import 'widgets.dart';
 
@@ -33,16 +32,16 @@ class SettingsScreen extends StatelessWidget {
               child: ListView(
                 children: [
                   if (modeStore != null) ...[
-                    _SettingRow(
+                    NavigationRow(
                       icon: Icons.shield,
-                      label: strings.modeSetting,
+                      title: strings.modeSetting,
                       onTap: () => _changeMode(context, modeStore),
                     ),
                     const Divider(height: 1),
                   ],
-                  _SettingRow(
+                  NavigationRow(
                     icon: Icons.verified_user,
-                    label: strings.trustedList,
+                    title: strings.trustedList,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const TrustedListScreen(),
@@ -50,9 +49,9 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  _SettingRow(
+                  NavigationRow(
                     icon: Icons.info,
-                    label: strings.about,
+                    title: strings.about,
                     onTap: () => AboutScreen.open(context),
                   ),
                   const Divider(height: 1),
@@ -96,39 +95,4 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One setting: an icon, its name, and an arrow. Opens it when tapped.
-class _SettingRow extends StatelessWidget {
-  const _SettingRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => TappableRow(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.titleMedium),
-          ),
-          const Icon(
-            Icons.chevron_right,
-            size: kFieldIconSize,
-            color: kQuietTextColor,
-          ),
-        ],
-      ),
-    ),
-  );
 }

@@ -645,6 +645,76 @@ class TappableRow extends StatelessWidget {
   }
 }
 
+/// A row that opens another screen: a blue icon, [title], the lines under
+/// it, and an arrow. A screen reader hears it as one button.
+class NavigationRow extends StatelessWidget {
+  /// Creates the row. [compact] is for a row over a list of something else.
+  const NavigationRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.lines = const [],
+    this.compact = false,
+  });
+
+  /// Decorative: the title says what the row opens.
+  final IconData icon;
+
+  /// What the row opens.
+  final String title;
+
+  /// Called when the row is tapped.
+  final VoidCallback onTap;
+
+  /// Shown under the title.
+  final List<Widget> lines;
+
+  /// Lower, with a slightly smaller title.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return TappableRow(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: compact ? 8 : 20,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: compact ? text.titleSmall : text.titleMedium,
+                  ),
+                  for (final line in lines) ...[
+                    const SizedBox(height: 4),
+                    line,
+                  ],
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right,
+              size: kFieldIconSize,
+              color: kQuietTextColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The spinning circle shown while something loads, announced as "loading"
 /// by a screen reader.
 class LoadingIndicator extends StatelessWidget {

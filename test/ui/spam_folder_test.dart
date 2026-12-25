@@ -190,6 +190,11 @@ void main() {
     await open(tester, he.unknownSenders);
     await open(tester, he.picture);
     expect(find.text(he.hiddenPicture), findsOneWidget);
+    // The note keeps clear of the screen's sides.
+    final note = tester.getRect(find.byType(MessageBanner));
+    final screen = tester.getRect(find.byType(Scaffold).last);
+    expect(note.left - screen.left, 16);
+    expect(screen.right - note.right, 16);
     expect(find.byType(Image), findsNothing);
   });
 
