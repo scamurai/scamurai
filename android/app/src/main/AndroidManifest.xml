@@ -60,7 +60,7 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- A1: native pass-throughs every default SMS app must declare.
-             Only SmsDeliverReceiver does real work: it hands each SMS to Dart. -->
+             SmsDeliverReceiver and MmsDeliverReceiver hand each message to Dart. -->
         <receiver
             android:name=".receive.SmsDeliverReceiver"
             android:exported="true"
@@ -78,6 +78,19 @@
                 <data android:mimeType="application/vnd.wap.mms-message" />
             </intent-filter>
         </receiver>
+        <!-- Downloading an MMS: the result, the file it is written to, trying again -->
+        <receiver
+            android:name=".receive.MmsDownloadReceiver"
+            android:exported="false" />
+        <provider
+            android:name=".receive.MmsFileProvider"
+            android:authorities="${applicationId}.mms"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <service
+            android:name=".receive.MmsRetryJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Android tells the old and the new default SMS app about the change -->
         <receiver
             android:name=".receive.DefaultSmsAppReceiver"

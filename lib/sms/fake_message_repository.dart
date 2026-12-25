@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'message_repository.dart';
 
@@ -89,6 +90,9 @@ class FakeMessageRepository implements MessageRepository {
 
   @override
   Future<void> saveIncoming(Message message) async => _store(message);
+
+  @override
+  Future<Uint8List?> picture(String id) async => null;
 
   @override
   Future<String?> contactName(String address) async {

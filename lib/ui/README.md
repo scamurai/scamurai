@@ -13,6 +13,7 @@
 | `app.dart` | A3 | `SafeSmsApp`: Hebrew locale, RTL, theme |
 | `inbox_screen.dart` | A3 | Conversations, newest first, live updates, a trust label on every row |
 | `conversation_screen.dart` | A3 | Message bubbles, each received one under its trust label, and the reply box |
+| `message_picture.dart` | B | The pictures of an MMS above its bubble, and the words that stand for a picture |
 | `message_trust.dart` | A | Picks the one trust label of a delivered message: known contact, trusted sender, checked or unknown sender |
 | `scam_link_warning.dart` | B | The trust label of a message, or a warning in its place when a saved contact sent a link to a known scam website |
 | `notification_taps.dart` | A1 | Opens the conversation of a tapped notification; clears its notification when the chat is seen |

@@ -9,6 +9,7 @@ import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
 import 'highlight.dart';
+import 'message_picture.dart';
 import 'message_trust.dart';
 import 'notification_taps.dart';
 import 'scam_link_warning.dart';
@@ -48,6 +49,10 @@ class _InboxScreenState extends State<InboxScreen> {
   StreamSubscription<Message>? _subscription;
   StreamSubscription<String>? _tapSubscription;
 
+  /// Reads the names again when the user returns to the app: they may have
+  /// just saved a sender as a contact.
+  late final AppLifecycleListener _lifecycle;
+
   /// Number of the newest [_load]; older loads drop their result.
   int _loadGeneration = 0;
 
@@ -82,6 +87,7 @@ class _InboxScreenState extends State<InboxScreen> {
       });
     }
     _subscription = widget.repository.newMessages.listen(_onNewMessage);
+    _lifecycle = AppLifecycleListener(onResume: _load);
     _load();
   }
 
@@ -89,6 +95,7 @@ class _InboxScreenState extends State<InboxScreen> {
   void dispose() {
     _subscription?.cancel();
     _tapSubscription?.cancel();
+    _lifecycle.dispose();
     _searchDelay?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -119,6 +126,8 @@ class _InboxScreenState extends State<InboxScreen> {
       timestamp: message.timestamp,
       isIncoming: message.isIncoming,
       contactName: message.contactName ?? previous.contactName,
+      pictures: message.pictures,
+      hasOtherFile: message.hasOtherFile,
     );
     final others = [...conversations]..removeAt(index);
     final newer = others
@@ -508,9 +517,8 @@ class _ConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    final preview = latest.isIncoming
-        ? latest.body
-        : '${strings.youPrefix}${latest.body}';
+    final text = messageText(latest, strings);
+    final preview = latest.isIncoming ? text : '${strings.youPrefix}$text';
     final trust = trustLevelOf(context, latest);
     // The user's own message needs no label, but the row still says who a
     // contact or a trusted sender is.

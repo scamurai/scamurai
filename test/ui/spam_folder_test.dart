@@ -175,6 +175,24 @@ void main() {
     expectNoLinks(tester);
   });
 
+  testWidgets('a hidden picture is mentioned, not shown', (tester) async {
+    hidden.messages = [
+      BlockedSms(
+        sender: '+972500000050',
+        body: '',
+        timestamp: DateTime(2026, 12, 1),
+        verdict: 'unknown_sender',
+        mms: 'abc',
+        hasFiles: true,
+      ),
+    ];
+    await openFolder(tester);
+    await open(tester, he.unknownSenders);
+    await open(tester, he.picture);
+    expect(find.text(he.hiddenPicture), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets('blocked messages need the PIN, chosen the first time', (
     tester,
   ) async {

@@ -18,9 +18,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Only the default SMS app may write to it, so inserts silently fail until
  * SafeSMS holds the role. Every message is returned as a map with the keys
  * Dart's `Message` expects: id, address, body, timestamp, isIncoming,
- * contactName.
+ * contactName; a picture message also has pictures and hasOtherFile. Those
+ * come from [MmsStore].
  */
 class SmsStore(private val context: Context) {
+    private val mms = MmsStore(context)
     private val resolver get() = context.contentResolver
 
     /**
@@ -48,7 +50,11 @@ class SmsStore(private val context: Context) {
                 }
             }
         }
-        return latestByThread.values.toList()
+        for (message in mms.latestPerThread()) {
+            val sms = latestByThread[message.thread]
+            if (sms == null || timeOf(sms) < message.timestamp) latestByThread[message.thread] = toMessage(message)
+        }
+        return latestByThread.values.sortedByDescending { timeOf(it) }
     }
 
     /**
@@ -89,8 +95,11 @@ class SmsStore(private val context: Context) {
             while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
         checkReadable()
-        result.reverse()
-        return result
+        if (thread != null) {
+            mms.messages(thread, before, max).mapTo(result) { toMessage(it) }
+            result.sortByDescending { timeOf(it) }
+        }
+        return result.take(max).reversed()
     }
 
     /**
@@ -102,11 +111,11 @@ class SmsStore(private val context: Context) {
     fun search(text: String, address: String? = null, limit: Int = 100): List<Map<String, Any?>> {
         val needle = text.trim()
         if (needle.isEmpty()) return emptyList()
+        val thread = address?.let { threadIdFor(it) }
         val escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         val where = StringBuilder("${Telephony.Sms.BODY} LIKE ? ESCAPE '\\'")
         val argList = arrayListOf("%$escaped%")
         if (address != null) {
-            val thread = threadIdFor(address)
             if (thread != null) {
                 where.append(" AND ${Telephony.Sms.THREAD_ID} = ?")
                 argList.add(thread.toString())
@@ -128,7 +137,12 @@ class SmsStore(private val context: Context) {
         cursor?.use { c ->
             while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
         }
-        return result
+        // Without a conversation with this address there is nothing to find.
+        if (address == null || thread != null) {
+            mms.search(needle, thread, max).mapTo(result) { toMessage(it) }
+        }
+        result.sortByDescending { timeOf(it) }
+        return result.take(max)
     }
 
     /**
@@ -250,7 +264,7 @@ class SmsStore(private val context: Context) {
     }
 
     /**
-     * Every received message, newest first, for the setup cleanup. Not
+     * Every received SMS, newest first, for the setup cleanup. Not
      * capped like [conversations]: a scam must not survive by being old.
      * Throws when the store cannot be read, so that the cleanup does not
      * count the messages as checked.
@@ -265,6 +279,31 @@ class SmsStore(private val context: Context) {
         checkReadable()
         return result
     }
+
+    /**
+     * Stores a received picture message the filter judged safe, once however
+     * often it is called. [parts]: see [MmsStore.insertIncoming].
+     */
+    fun insertIncomingMms(
+        id: String,
+        address: String,
+        timestamp: Long,
+        subject: String,
+        parts: List<Map<*, *>>,
+    ): Map<String, Any?> = toMessage(mms.insertIncoming(id, address, timestamp, subject, parts))
+
+    /**
+     * Whether that picture message is stored. Throws when the store cannot be
+     * read, so that the message is not stored or hidden a second time.
+     */
+    fun hasMms(id: String): Boolean {
+        if (mms.has(id)) return true
+        checkReadable()
+        return false
+    }
+
+    /** The bytes of a picture of a stored message, or null when it is gone. */
+    fun picture(id: String): ByteArray? = mms.picture(id)
 
     /**
      * Removes the stored message with [id]. False when it is still there:
@@ -359,13 +398,13 @@ class SmsStore(private val context: Context) {
     private inner class PhoneBook(private val bySuffix: Map<String, List<Pair<String, String>>>) {
         /**
          * Name of the contact whose number is [address], also when written
-         * another way (+972 54… vs 054…). Sender names with letters ("Bank")
+         * another way (+972 54…, 972 54… or 054…). Sender names with letters ("Bank")
          * are never a contact's number.
          */
         fun nameFor(address: String): String? {
             if (address.any { it.isLetter() }) return null
             return bySuffix[suffixOf(address)]
-                ?.firstOrNull { (number, _) -> PhoneNumberUtils.compare(context, address, number) }
+                ?.firstOrNull { (number, _) -> compareNumbers(address, number) }
                 ?.second
         }
     }
@@ -380,7 +419,27 @@ class SmsStore(private val context: Context) {
      * opening a contact shows the history stored under another format.
      */
     private fun threadIdFor(address: String): Long? =
-        exactThreadIdFor(address) ?: matchingThreadIdFor(address)
+        exactThreadIdFor(address)
+            ?: matchingThreadIdFor(address)
+            // Someone who only ever sent pictures.
+            ?: mms.threadOf { it == address || isSameNumber(it, address) }
+
+    private fun isSameNumber(one: String, other: String): Boolean =
+        one.none { it.isLetter() } && other.none { it.isLetter() } &&
+            compareNumbers(one, other)
+
+    /**
+     * Android's comparison of two phone numbers, which does not see that
+     * 972 54… without the plus is +972 54…. Operators send picture messages
+     * that way, and people save contacts that way.
+     */
+    private fun compareNumbers(one: String, other: String): Boolean =
+        PhoneNumberUtils.compare(context, withPlus(one), withPlus(other))
+
+    private fun withPlus(number: String): String {
+        val plain = number.filterNot { it.isWhitespace() || it in "-()." }
+        return if (ISRAELI_WITHOUT_PLUS.matches(plain)) "+$plain" else number
+    }
 
     private fun exactThreadIdFor(address: String): Long? {
         // Only the newest row's thread id is needed, not every message.
@@ -411,7 +470,7 @@ class SmsStore(private val context: Context) {
                 val thread = c.getLong(0)
                 if (!seen.add(thread)) continue
                 val other = c.getString(1) ?: continue
-                if (PhoneNumberUtils.compare(context, address, other)) return thread
+                if (compareNumbers(address, other)) return thread
             }
         }
         return null
@@ -433,6 +492,21 @@ class SmsStore(private val context: Context) {
             "contactName" to contactName(address),
         )
     }
+
+    private fun toMessage(m: MmsStore.Mms): Map<String, Any?> = mapOf(
+        // SMS and MMS are numbered separately.
+        "id" to "mms-${m.id}",
+        "address" to m.address,
+        "body" to m.body,
+        "timestamp" to m.timestamp,
+        "isIncoming" to true,
+        "failed" to false,
+        "contactName" to contactName(m.address),
+        "pictures" to m.pictures,
+        "hasOtherFile" to m.hasOtherFile,
+    )
+
+    private fun timeOf(message: Map<String, Any?>): Long = message["timestamp"] as Long
 
     private fun message(
         uri: Uri?,
@@ -463,6 +537,8 @@ class SmsStore(private val context: Context) {
 
         /** Digits compared first when matching a sender to a contact. */
         const val SUFFIX_DIGITS = 7
+
+        val ISRAELI_WITHOUT_PLUS = Regex("972[1-9][0-9]{7,8}")
 
         /** Cached value for an address that is not a saved contact. */
         val NO_CONTACT = String(charArrayOf())

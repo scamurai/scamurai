@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'android_message_repository.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
+import 'mms_pdu.dart';
 
 /// Moves [sms] from the [hiddenStore] to the phone's SMS store, with the time
 /// it was received, so it takes its original place in the conversation.
@@ -16,15 +17,39 @@ import 'message_repository.dart';
 /// `cleanExistingSms` never sees it without knowing that the user chose it.
 /// The two never move a message at the same moment.
 ///
-/// [save] stores a message in the phone's SMS store. [readMessages] reads the saved messages of a sender and must throw when it
-/// cannot. The message then stays hidden, because it may already be saved.
+/// [save] stores a message in the phone's SMS store. [readMessages] reads the
+/// saved messages of a sender and must throw when it cannot. The message then
+/// stays hidden, because it may already be saved. [isMmsSaved] does the same
+/// for a picture message, by [BlockedSms.mms].
 Future<void> releaseHiddenSms(
   BlockedSms sms, {
   required HiddenStore hiddenStore,
   required Future<void> Function(Message) save,
   required ReleasedMessages released,
   required ReadMessages readMessages,
+  required Future<bool> Function(String id) isMmsSaved,
 }) => hiddenStore.moveInTurn(() async {
+  final mmsId = sms.mms;
+  if (mmsId != null) {
+    // By its id: two pictures without text can have the same sender and time.
+    if (!await isMmsSaved(mmsId)) {
+      final pdu = await hiddenStore.readMms(mmsId);
+      if (pdu == null) throw StateError('The picture message is not readable');
+      await save(
+        Message(
+          id: 'released-$mmsId',
+          address: sms.sender,
+          body: sms.body,
+          timestamp: sms.timestamp,
+          isIncoming: true,
+          mms: IncomingMms(id: mmsId, content: readMms(pdu), pdu: pdu),
+        ),
+      );
+    }
+    await hiddenStore.removeMessage(sms);
+    return;
+  }
+  // Only for an SMS: the cleanup never touches picture messages.
   await released.add(sms);
   final message = messageOf(sms);
   if (!await isSaved(message, readMessages)) await save(message);
@@ -54,6 +79,8 @@ Future<bool> isSaved(Message message, ReadMessages readMessages) async {
   return candidates.any(
     (saved) =>
         saved.isIncoming &&
+        // A picture message with the same words is another message.
+        !saved.isMms &&
         saved.timestamp == message.timestamp &&
         saved.body == message.body,
   );
@@ -77,6 +104,8 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
   @override
   Future<void> saveIncoming(Message message) =>
       _hiddenStore.moveInTurn(() async {
+        // The phone's store itself refuses a second copy of a picture message.
+        if (message.mms != null) return super.saveIncoming(message);
         final key = ReleasedMessages.keyOf(
           message.address,
           message.timestamp,
@@ -98,6 +127,7 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
     released: _released,
     save: super.saveIncoming,
     readMessages: readMessages,
+    isMmsSaved: hasMms,
   );
 }
 

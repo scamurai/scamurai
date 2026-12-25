@@ -3,5 +3,7 @@
     <exclude domain="file" path="cleanup_done.txt" />
     <exclude domain="file" path="blocked_sms.jsonl" />
     <exclude domain="file" path="blocked_sms_fallback" />
+    <exclude domain="file" path="hidden_mms" />
+    <exclude domain="file" path="mms" />
     <exclude domain="file" path="waiting_sms" />
 </full-backup-content>

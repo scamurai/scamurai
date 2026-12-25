@@ -58,14 +58,23 @@ class AndroidMessageRepository implements MessageRepository {
 
   @override
   Future<void> saveIncoming(Message message) async {
-    final args = {
-      'address': message.address,
-      'body': message.body,
-      'timestamp': message.timestamp.millisecondsSinceEpoch,
-    };
-    final stored = await _call('insertIncoming', args);
+    final mms = message.mms;
+    final stored =
+        await _call(mms == null ? 'insertIncoming' : 'insertIncomingMms', {
+          'address': message.address,
+          'timestamp': message.timestamp.millisecondsSinceEpoch,
+          if (mms == null) 'body': message.body else ..._mmsToMap(mms),
+        });
     _controller.add(stored == null ? message : messageFromMap(stored));
   }
+
+  /// Whether the MMS with this [IncomingMms.id] is already stored.
+  Future<bool> hasMms(String id) async =>
+      await _channel.invokeMethod<bool>('hasMms', {'id': id}) ?? false;
+
+  @override
+  Future<Uint8List?> picture(String id) =>
+      _channel.invokeMethod<Uint8List>('picture', {'id': id});
 
   /// Like [messages], but throws a [PlatformException] when the store cannot
   /// be read, so that it is not mistaken for "no such message".
@@ -76,7 +85,7 @@ class AndroidMessageRepository implements MessageRepository {
         'limit': messagePageSize,
       });
 
-  /// Every received message in the phone's SMS store, newest first. For the
+  /// Every received SMS in the phone's SMS store, newest first. For the
   /// setup cleanup (`existing_sms_cleanup.dart`). Throws when they cannot be
   /// read, so that the cleanup does not count them as checked.
   Future<List<Message>> inbox() => _read('inbox');
@@ -153,4 +162,26 @@ Message messageFromMap(Map<Object?, Object?> map) => Message(
   isIncoming: map['isIncoming']! as bool,
   contactName: map['contactName'] as String?,
   failed: map['failed'] as bool? ?? false,
+  pictures: (map['pictures'] as List<Object?>? ?? const []).cast<String>(),
+  hasOtherFile: map['hasOtherFile'] as bool? ?? false,
 );
+
+/// What `MmsStore.kt` needs to store [mms].
+Map<String, Object?> _mmsToMap(IncomingMms mms) => {
+  'id': mms.id,
+  'subject': mms.content.subject,
+  'parts': [
+    for (final part in mms.content.parts)
+      {
+        'type': part.type,
+        'name': part.name,
+        'contentId': part.contentId,
+        'contentLocation': part.contentLocation,
+        // The phone's store keeps texts as text and everything else as files.
+        if (part.isText || part.isLayout)
+          'text': part.text
+        else
+          'data': part.data,
+      },
+  ],
+};

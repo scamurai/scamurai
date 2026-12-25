@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:safesms/sms/cleanup_record.dart';
 import 'package:safesms/sms/existing_sms_cleanup.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/mms_pdu.dart';
 import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
@@ -51,6 +53,56 @@ void main() {
   });
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('an MMS is stored with its parts and read back', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'insertIncomingMms' => {
+          ...row('mms-7'),
+          'pictures': ['12'],
+          'hasOtherFile': true,
+        },
+        'picture' => Uint8List.fromList([1, 2]),
+        _ => null,
+      };
+    });
+    final repository = AndroidMessageRepository();
+    final stored = repository.newMessages.first;
+    await repository.saveIncoming(
+      Message(
+        id: 'incoming',
+        address: '+972500000001',
+        body: 'שלום',
+        timestamp: DateTime.fromMillisecondsSinceEpoch(1764230400000),
+        isIncoming: true,
+        mms: IncomingMms(
+          id: 'abc',
+          pdu: Uint8List(0),
+          content: MmsContent(
+            subject: 'נושא',
+            parts: [
+              MmsPart(type: 'text/plain', data: utf8.encode('שלום')),
+              MmsPart(type: 'image/jpeg', data: Uint8List.fromList([1, 2])),
+            ],
+          ),
+        ),
+      ),
+    );
+    final args = calls.single.arguments as Map<Object?, Object?>;
+    expect(args['id'], 'abc');
+    expect(args['subject'], 'נושא');
+    final [text as Map, picture as Map] = args['parts']! as List;
+    expect(text['text'], 'שלום');
+    expect(text.containsKey('data'), isFalse);
+    expect(picture['type'], 'image/jpeg');
+    expect(picture['data'], [1, 2]);
+
+    final message = await stored;
+    expect(message.pictures, ['12']);
+    expect(message.hasOtherFile, isTrue);
+    expect(await repository.picture('12'), [1, 2]);
+  });
 
   test('a contact lookup that fails is not the same as no contact', () async {
     final repository = AndroidMessageRepository();

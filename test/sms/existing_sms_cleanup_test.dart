@@ -84,6 +84,23 @@ void main() {
     expect(blocked.first.verdict, 'malicious');
   });
 
+  test('a scam SMS is hidden also when a hidden picture message has the same '
+      'words, time and sender', () async {
+    final scam = phone[1];
+    await hidden.add(
+      BlockedSms(
+        sender: scam.address,
+        body: scam.body,
+        timestamp: scam.timestamp,
+        verdict: 'malicious',
+        mms: 'abc',
+      ),
+    );
+    await clean();
+    final same = (await hidden.all()).where((b) => b.body == scam.body);
+    expect(same.map((b) => b.mms), ['abc', null]);
+  });
+
   test('running twice neither duplicates nor loses messages', () async {
     await clean();
     await record().file.delete();

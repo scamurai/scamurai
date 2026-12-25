@@ -18,6 +18,7 @@ import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'incoming_sms_handler.dart';
 import 'message_repository.dart';
+import 'mms_receiver.dart';
 import 'release_hidden_sms.dart';
 import 'undecided_messages.dart';
 
@@ -26,8 +27,9 @@ const _channel = MethodChannel('safesms/background');
 
 /// Runs inside the headless engine that `SmsBackgroundEngine.kt` starts for
 /// incoming SMS (also when the app is closed). Answers each `onSms` call with
-/// the verdict's name, and `cleanExisting` with how many existing messages
-/// the setup cleanup removed.
+/// the verdict's name, `cleanExisting` with how many existing messages the setup
+/// cleanup removed, and `onMms` with how many picture messages are still not
+/// downloaded.
 ///
 /// If it cannot start, it says so, and the native side starts it again.
 Future<void> runSmsBackground() async {
@@ -141,9 +143,19 @@ Future<void> _start() async {
 
   await loadLists();
 
+  final mms = MmsReceiver(
+    folder: Directory('$filesDir/${MmsReceiver.folderName}'),
+    handler: () => handler,
+    hiddenStore: hiddenStore,
+    phone: _AndroidMmsPhone(repository),
+  );
+
   _channel.setMethodCallHandler((call) async {
-    if (call.method != 'onSms' && call.method != 'cleanExisting') return null;
+    if (!const {'onSms', 'onMms', 'cleanExisting'}.contains(call.method)) {
+      return null;
+    }
     await loadLists();
+    if (call.method == 'onMms') return mms.process();
     if (call.method == 'cleanExisting') {
       return cleanExistingSms(
         filter: activeFilter.withoutOrganisations,
@@ -170,6 +182,8 @@ Future<void> _start() async {
   });
 
   await _channel.invokeMethod<void>('ready');
+  // Picture messages that could not be downloaded before.
+  unawaited(mms.process());
   // Only now: reading many hidden messages takes seconds, and an incoming SMS
   // must not wait for that.
   unawaited(
@@ -208,4 +222,39 @@ Future<void> _tidyHiddenStore(
     await checkAgain(DateTime.fromMillisecondsSinceEpoch(startedAt!));
   });
   await step('deleting expired hidden messages', hiddenStore.purgeExpired);
+}
+
+/// [MmsPhone] through `MmsTransport.kt` and the phone's message store.
+class _AndroidMmsPhone implements MmsPhone {
+  const _AndroidMmsPhone(this._repository);
+
+  final BackgroundMessageRepository _repository;
+
+  @override
+  Future<void> download(String name, String url, int subscription) =>
+      _channel.invokeMethod<void>('downloadMms', {
+        'name': name,
+        'url': url,
+        'subscription': subscription,
+      });
+
+  @override
+  Future<void> acknowledge(
+    String name,
+    String url,
+    int subscription,
+    Uint8List pdu,
+  ) => _channel.invokeMethod<void>('acknowledgeMms', {
+    'name': name,
+    'url': url,
+    'subscription': subscription,
+    'pdu': pdu,
+  });
+
+  @override
+  Future<bool> appendsTransactionId(int subscription) async => (await _channel
+      .invokeMethod<bool>('mmsAppendsTransactionId', subscription))!;
+
+  @override
+  Future<bool> isSaved(String id) => _repository.hasMms(id);
 }

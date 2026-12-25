@@ -10,6 +10,7 @@ import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/sms/incoming_sms_handler.dart';
 import 'package:safesms/sms/message_repository.dart';
+import 'package:safesms/sms/mms_pdu.dart';
 import 'package:safesms/sms/release_hidden_sms.dart';
 
 void main() {
@@ -32,6 +33,7 @@ void main() {
     save: phone.saveIncoming,
     released: released,
     readMessages: phone.messages,
+    isMmsSaved: (_) async => false,
   );
 
   setUp(() async {
@@ -60,6 +62,25 @@ void main() {
   Future<List<String>> conversation() async => [
     for (final m in await phone.messages(scam.sender)) m.body,
   ];
+
+  test('a picture message with the same words, time and sender is another '
+      'message', () async {
+    await phone.saveIncoming(
+      Message(
+        id: 'mms-123',
+        address: scam.sender,
+        body: scam.body,
+        timestamp: scam.timestamp,
+        isIncoming: true,
+      ),
+    );
+    await release();
+    expect(await conversation(), ['day 12', scam.body, scam.body, 'day 14']);
+    expect(await hidden.all(), isEmpty);
+    // The SMS itself is still not saved twice.
+    await release();
+    expect(await conversation(), hasLength(4));
+  });
 
   test('goes back to its original time and place', () async {
     await release();
@@ -129,6 +150,50 @@ void main() {
     await releaseOnPhone();
     expect(rows, hasLength(1));
     expect(await hidden.all(), isEmpty);
+  });
+
+  test('a new picture message with the words of a released SMS is '
+      'saved', () async {
+    const channel = MethodChannel('test/release_mms');
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          final args = call.arguments as Map<Object?, Object?>;
+          return call.method == 'messages'
+              ? [
+                  {
+                    'id': '1',
+                    'address': scam.sender,
+                    'body': scam.body,
+                    'timestamp': scam.timestamp.millisecondsSinceEpoch,
+                    'isIncoming': true,
+                  },
+                ]
+              : {...args, 'id': 'mms-1', 'body': '', 'isIncoming': true};
+        });
+    final android = BackgroundMessageRepository(
+      hiddenStore: hidden,
+      released: released,
+      channel: channel,
+    );
+    await android.release(scam);
+    expect(calls, isNot(contains('insertIncoming')));
+    await android.saveIncoming(
+      Message(
+        id: 'incoming',
+        address: scam.sender,
+        body: scam.body,
+        timestamp: scam.timestamp,
+        isIncoming: true,
+        mms: IncomingMms(
+          id: 'abc',
+          content: const MmsContent(),
+          pdu: Uint8List(0),
+        ),
+      ),
+    );
+    expect(calls.last, 'insertIncomingMms');
   });
 
   test('is not hidden again by the cleanup of the next launch', () async {

@@ -71,19 +71,20 @@ object SmsBackgroundEngine {
 
     private val main = Handler(Looper.getMainLooper())
 
+    /** Keystore work for the hidden store, and MMS files, off the main thread. */
+    private val background = Executors.newSingleThreadExecutor()
+
     /** Writes [WAITING_FOLDER], in order, off the main thread. */
     private val waitingFiles = Executors.newSingleThreadExecutor()
     private var recovered = false
     private var failedStarts = 0
-
-    /** Keystore work for the hidden store, off the main thread. */
-    private val crypto = Executors.newSingleThreadExecutor()
     private var engine: FlutterEngine? = null
     private var channel: MethodChannel? = null
     private var smsChannel: SmsChannel? = null
     private var ready = false
     private val pending = ArrayList<Pair<Map<String, Any>, (String) -> Unit>>()
     private val pendingCleanups = ArrayList<MethodChannel.Result>()
+    private val pendingMms = ArrayList<MethodChannel.Result>()
 
     /** Messages Dart has not answered yet, by id: see `claim` in [deliver]. */
     private val claims = HashMap<Int, () -> Boolean>()
@@ -166,6 +167,41 @@ object SmsBackgroundEngine {
         main.postDelayed({
             if (pendingCleanups.remove(result)) result.error("timeout", "The background engine did not start", null)
         }, TIMEOUT_MS)
+    }
+
+    /**
+     * Asks Dart to continue with the picture messages on their way
+     * (`lib/sms/mms_receiver.dart`) and calls [done] exactly once: true when
+     * some are still not here, also when Dart failed or takes too long. The
+     * files stay until Dart is done with them, so nothing is lost.
+     */
+    fun processMms(context: Context, done: (Boolean) -> Unit) {
+        var finished = false
+        val finish = { waiting: Boolean ->
+            if (!finished) {
+                finished = true
+                done(waiting)
+            }
+        }
+        try {
+            start(context.applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not start the background engine", e)
+            finish(true)
+            return
+        }
+        main.postDelayed({ finish(true) }, TIMEOUT_MS)
+        val result = object : MethodChannel.Result {
+            override fun success(result: Any?) = finish(result != 0)
+
+            override fun error(code: String, message: String?, details: Any?) {
+                Log.e(TAG, "Dart failed on an MMS: $code $message")
+                finish(true)
+            }
+
+            override fun notImplemented() = finish(true)
+        }
+        if (ready) channel?.invokeMethod("onMms", null, result) else pendingMms.add(result)
     }
 
     /**
@@ -262,6 +298,28 @@ object SmsBackgroundEngine {
                 "filesDir" -> result.success(app.filesDir.absolutePath)
                 // The setup cleanup must not run blind to contacts.
                 "canReadContacts" -> result.success(ReadAccess.contacts(app))
+                "downloadMms" -> offMain(result) {
+                    MmsTransport.download(
+                        app,
+                        call.argument<String>("name")!!,
+                        call.argument<String>("url")!!,
+                        call.argument<Int>("subscription")!!,
+                    )
+                    null
+                }
+                "mmsAppendsTransactionId" -> offMain(result) {
+                    MmsTransport.appendsTransactionId(app, call.arguments as Int)
+                }
+                "acknowledgeMms" -> offMain(result) {
+                    MmsTransport.acknowledge(
+                        app,
+                        call.argument<String>("name")!!,
+                        call.argument<String>("url")!!,
+                        call.argument<Int>("subscription")!!,
+                        call.argument<ByteArray>("pdu")!!,
+                    )
+                    null
+                }
                 // lib/sms/hidden_store.dart: encrypt one line, decrypt a list.
                 "sealHidden" -> offMain(result) { HiddenStoreCipher.seal(call.arguments as String) }
                 "openHidden" -> offMain(result) {
@@ -280,9 +338,9 @@ object SmsBackgroundEngine {
         main.postDelayed({ startFailed(app, newEngine) }, START_LIMIT_MS)
     }
 
-    /** Runs [work] on the crypto thread and answers [result] on the main thread. */
+    /** Runs [work] on the background thread and answers [result] on the main thread. */
     private fun offMain(result: MethodChannel.Result, work: () -> Any?) {
-        crypto.execute {
+        background.execute {
             try {
                 val value = work()
                 main.post { result.success(value) }
@@ -299,6 +357,9 @@ object SmsBackgroundEngine {
         val cleanups = ArrayList(pendingCleanups)
         pendingCleanups.clear()
         for (result in cleanups) channel?.invokeMethod("cleanExisting", null, result)
+        val mms = ArrayList(pendingMms)
+        pendingMms.clear()
+        for (result in mms) channel?.invokeMethod("onMms", null, result)
     }
 
     private fun send(sms: Map<String, Any>, finish: (String) -> Unit) {

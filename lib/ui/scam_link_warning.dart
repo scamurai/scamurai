@@ -76,14 +76,24 @@ class MessageTrustLabel extends StatelessWidget {
   /// Whether the warning is a whole sentence.
   final bool fullWarning;
 
+  /// Whether [message] gets the warning in place of its trust label.
+  static bool isWarning(
+    BuildContext context,
+    Message message, {
+    String? contactName,
+  }) =>
+      message.isIncoming &&
+      trustLevelOf(context, message, contactName: contactName) ==
+          TrustLevel.knownContact &&
+      (ScamWebsitesScope.maybeOf(context)?.isLinkedIn(message.body) ?? false);
+
   @override
   Widget build(BuildContext context) {
-    final trust = trustLevelOf(context, message, contactName: contactName);
-    final warn =
-        message.isIncoming &&
-        trust == TrustLevel.knownContact &&
-        (ScamWebsitesScope.maybeOf(context)?.isLinkedIn(message.body) ?? false);
-    if (!warn) return TrustLabel(trust);
+    if (!isWarning(context, message, contactName: contactName)) {
+      return TrustLabel(
+        trustLevelOf(context, message, contactName: contactName),
+      );
+    }
     final strings = Strings.of(context);
     return fullWarning
         ? MessageBanner(

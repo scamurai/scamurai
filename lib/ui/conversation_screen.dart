@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'message_picture.dart';
 import 'report_button.dart';
 import 'scam_link_warning.dart';
 import 'strings.dart';
@@ -62,6 +63,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
 
+  /// Reads the name again when the user returns to the app: they may have
+  /// just saved the sender as a contact.
+  late final AppLifecycleListener _lifecycle;
+
   /// True while there may be older messages than the ones loaded.
   bool _hasOlder = false;
   bool _loadingOlder = false;
@@ -108,6 +113,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _subscription = widget.repository.newMessages
         .where((m) => sameAddress(m.address, widget.address))
         .listen(_add);
+    _lifecycle = AppLifecycleListener(onResume: _readContactName);
     _load();
     widget.onSeen?.call(widget.address);
   }
@@ -116,6 +122,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void dispose() {
     widget.onSeen?.call(widget.address);
     _subscription?.cancel();
+    _lifecycle.dispose();
     _searchDelay?.cancel();
     _scroll.dispose();
     _searchController.dispose();
@@ -187,6 +194,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return;
       }
     }
+    await _readContactName();
+  }
+
+  Future<void> _readContactName() async {
     final name = await widget.repository.contactName(widget.address);
     if (name != null && mounted) setState(() => _contactName = name);
   }
@@ -629,12 +640,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
           final hasTail =
               index == 0 || messages[at + 1].isIncoming != message.isIncoming;
           final isMatch = _searching && _matchIds.contains(message.id);
-          final bubble = MessageBubble(
+          final warnUnderPicture = _warnsUnderPicture(message);
+          final bubble = MessageWithPictures(
             message: message,
-            onRetry: widget.repository.resend,
-            hasTail: hasTail,
-            highlight: isMatch ? _query.trim() : null,
-            isCurrentResult: isMatch && _matchIds[_current] == message.id,
+            repository: widget.repository,
+            bubble: (shown) {
+              final bubble = MessageBubble(
+                message: shown,
+                onRetry: widget.repository.resend,
+                hasTail: hasTail,
+                highlight: isMatch ? _query.trim() : null,
+                isCurrentResult: isMatch && _matchIds[_current] == message.id,
+              );
+              if (!warnUnderPicture) return bubble;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_trustLabel(message), bubble],
+              );
+            },
           );
           return _Tracked(
             key: ValueKey(message.id),
@@ -684,21 +707,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// A received message under its trust label or warning, read as one by a screen
-  /// reader.
+  /// Whether the scam warning of [message] stands between its picture and its
+  /// text. The conversation opens at the bottom, so above a tall picture the
+  /// warning would be off the screen while the link is on it.
+  bool _warnsUnderPicture(Message message) =>
+      message.pictures.isNotEmpty &&
+      MessageTrustLabel.isWarning(context, message, contactName: _contactName);
+
+  Widget _trustLabel(Message message) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+    child: MessageTrustLabel(
+      message,
+      contactName: _contactName,
+      fullWarning: true,
+    ),
+  );
+
+  /// A received message under its trust label or warning, read as one by a
+  /// screen reader.
   Widget _received(Message message, Widget bubble) => MergeSemantics(
     key: const ValueKey('received'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-          child: MessageTrustLabel(
-            message,
-            contactName: _contactName,
-            fullWarning: true,
-          ),
-        ),
+        if (!_warnsUnderPicture(message)) _trustLabel(message),
         bubble,
       ],
     ),

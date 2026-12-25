@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/protection_mode.dart';
@@ -101,6 +102,28 @@ void main() {
       expect(notified, isEmpty);
     },
   );
+
+  test('a picture message with the same words and time is another '
+      'message', () async {
+    final text = sms('dinner at 7?');
+    await hidden.add(
+      BlockedSms(
+        sender: text.sender,
+        body: text.body,
+        timestamp: text.timestamp,
+        verdict: 'malicious',
+        mms: 'id1',
+        hasFiles: true,
+      ),
+      now: beforeStart,
+      pdu: Uint8List.fromList([1, 2]),
+    );
+    await hidden.add(text, now: beforeStart);
+    await start();
+    expect((await inbox()).single.body, text.body);
+    expect((await hidden.all()).single.mms, 'id1');
+    expect(await hidden.readMms('id1'), [1, 2]);
+  });
 
   test('leaves decided messages and those of this process alone', () async {
     await hidden.add(
@@ -218,6 +241,7 @@ void main() {
       save: phone.saveIncoming,
       released: released,
       readMessages: phone.messages,
+      isMmsSaved: (_) async => false,
     );
 
     setUp(() {

@@ -125,6 +125,6 @@ class _RealVerdict extends HiddenStore {
   final _Move _move;
 
   @override
-  Future<void> add(BlockedSms sms, {DateTime? now}) =>
+  Future<void> add(BlockedSms sms, {DateTime? now, Uint8List? pdu}) =>
       _move.toVerdict(sms.verdict);
 }

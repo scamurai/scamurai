@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../filter/link_finder.dart';
 import '../filter/protection_mode.dart';
 import '../filter/sms_filter.dart';
 import '../filter/whitelist.dart';
@@ -82,13 +83,18 @@ class IncomingSmsHandler {
   ///
   /// [claim] is asked once, just before the message is stored or hidden.
   /// False means the native side already hid it after its timeout. A scam
-  /// then stays hidden as it is. A safe message is still delivered late.
+  /// then stays hidden as it is. A safe message is still delivered, late,
+  /// and its `timeout` record is taken out of the hidden store.
   /// If both the inbox and the backup fail, this throws before notifying
   /// or removing the timeout record so the native side can recover the SMS.
+  ///
+  /// For a picture message, [body] is the text it shows and [mms] the whole
+  /// message, which can have more to check.
   Future<Verdict> handle({
     required String sender,
     required String body,
     required DateTime timestamp,
+    IncomingMms? mms,
     Future<bool> Function()? claim,
   }) async {
     String? name;
@@ -102,14 +108,20 @@ class IncomingSmsHandler {
       _log('reading the contacts failed: $e');
     }
 
+    final toCheck = mms == null ? body : mms.content.checkedText;
     final sms = Sms(
       sender: sender,
-      body: body,
+      body: toCheck ?? '',
       timestamp: timestamp,
       isContact: name != null,
     );
-    final localVerdict = filter.decide(sms);
-    final checkedVerdict = await checkReputation?.call(sms, localVerdict);
+    // A text nobody can check may be a scam, unless a contact sent it.
+    final localVerdict = toCheck == null && !sms.isContact
+        ? Verdict.suspicious
+        : filter.decide(sms);
+    final checkedVerdict = mms == null || mms.content.canLookUpLinks
+        ? await checkReputation?.call(sms, localVerdict)
+        : _withoutLookup(sms, localVerdict);
     var verdict = checkedVerdict ?? localVerdict;
     // Contacts are never checked, and a website that is only on the trusted
     // list (the server did not answer) is not checked either.
@@ -117,13 +129,13 @@ class IncomingSmsHandler {
         !sms.isContact &&
         localVerdict == Verdict.safe &&
         checkedVerdict == Verdict.safe &&
-        hasOnlyCheckableLinks(body);
+        hasOnlyCheckableLinks(sms.body);
     // The server knows few websites, or could not answer in time. That alone
     // does not hide a message whose links all go to trusted websites. What the
     // filter hid, or the server knows as a scam, stays hidden.
     if (localVerdict == Verdict.safe &&
         verdict == Verdict.suspicious &&
-        await _hasOnlyTrustedLinks(body)) {
+        await _hasOnlyTrustedLinks(sms.body)) {
       verdict = Verdict.safe;
     }
 
@@ -143,7 +155,14 @@ class IncomingSmsHandler {
       }
       _log('safe answer came after the timeout; delivering it late');
       // Deliver first: if taking the record out fails, nothing is lost.
-      await _deliverSafe(sender, body, timestamp, name, checked: checked);
+      await _deliverSafe(
+        sender,
+        body,
+        timestamp,
+        name,
+        checked: checked,
+        mms: mms,
+      );
       try {
         await hiddenStore.remove(
           BlockedSms(
@@ -160,7 +179,14 @@ class IncomingSmsHandler {
     }
 
     if (hiddenAs == null) {
-      await _deliverSafe(sender, body, timestamp, name, checked: checked);
+      await _deliverSafe(
+        sender,
+        body,
+        timestamp,
+        name,
+        checked: checked,
+        mms: mms,
+      );
     } else {
       await hiddenStore.add(
         BlockedSms(
@@ -168,10 +194,25 @@ class IncomingSmsHandler {
           body: body,
           timestamp: timestamp,
           verdict: hiddenAs,
+          mms: mms?.id,
+          hasFiles: mms?.content.hasFiles ?? false,
         ),
+        pdu: mms?.pdu,
       );
     }
     return verdict;
+  }
+
+  /// The answer of [checkReputation] when the server may not be asked: as if
+  /// it did not answer, so a link is suspicious.
+  Verdict? _withoutLookup(Sms sms, Verdict localVerdict) {
+    if (checkReputation == null) return null;
+    if (sms.isContact || localVerdict != Verdict.safe) return localVerdict;
+    try {
+      return findLinks(sms.body).isEmpty ? localVerdict : Verdict.suspicious;
+    } on FormatException {
+      return Verdict.suspicious;
+    }
   }
 
   /// Whether strict mode hides [sms] because the user does not know its
@@ -218,6 +259,7 @@ class IncomingSmsHandler {
     DateTime timestamp,
     String? name, {
     required bool checked,
+    IncomingMms? mms,
   }) async {
     final message = Message(
       id: 'incoming-${timestamp.microsecondsSinceEpoch}',
@@ -226,6 +268,7 @@ class IncomingSmsHandler {
       timestamp: timestamp,
       isIncoming: true,
       contactName: name,
+      mms: mms,
     );
     // First, because the screens look it up as soon as the message is stored.
     if (checked) {
@@ -250,14 +293,18 @@ class IncomingSmsHandler {
     }
     if (!saved) {
       // Let a failed backup reach Android. It writes an error record for a
-      // claimed SMS, or keeps the existing timeout for a late one.
+      // claimed SMS, or keeps the existing timeout for a late one. The download
+      // of a picture message is still there and is tried again.
       await hiddenStore.add(
         BlockedSms(
           sender: sender,
           body: body,
           timestamp: timestamp,
           verdict: saveFailedVerdict,
+          mms: mms?.id,
+          hasFiles: mms?.content.hasFiles ?? false,
         ),
+        pdu: mms?.pdu,
       );
     }
     try {

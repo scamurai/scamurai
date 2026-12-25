@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
@@ -366,7 +367,7 @@ class _RefusedBackup extends HiddenStore {
   _RefusedBackup(super.file);
 
   @override
-  Future<void> add(BlockedSms sms, {DateTime? now}) async {
+  Future<void> add(BlockedSms sms, {DateTime? now, Uint8List? pdu}) async {
     throw const FileSystemException('backup refused');
   }
 }

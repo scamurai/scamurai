@@ -254,6 +254,47 @@ void main() {
     });
   });
 
+  group('picture messages', () {
+    BlockedSms picture(String id) => BlockedSms(
+      sender: '+972500000001',
+      body: '',
+      timestamp: DateTime(2026, 12, 13, 9),
+      verdict: 'malicious',
+      mms: id,
+      hasFiles: true,
+    );
+    final pdu = Uint8List.fromList([1, 2, 3]);
+
+    test('that look the same are told apart by their id', () async {
+      await store.add(sms(''));
+      for (final id in ['a', 'b', 'c']) {
+        await store.add(picture(id), pdu: pdu);
+      }
+      expect(await store.removeMessage(picture('b')), isTrue);
+      expect(await store.readMms('b'), isNull);
+      expect(await store.remove(picture('c')), isTrue);
+      expect(await store.readMms('c'), isNull);
+      expect(await store.removeMessage(sms('')), isTrue);
+      expect((await store.all()).single.mms, 'a');
+      expect(await store.readMms('a'), pdu);
+    });
+
+    test('stay when records from an older version need several turns to get '
+        'a time', () async {
+      final old = [
+        for (var i = 0; i < 120; i++) sms('$i'),
+        picture('a'),
+      ].map((record) => _seal(jsonEncode(record.toJson())));
+      await store.add(picture('a'), pdu: pdu);
+      await store.add(picture('gone'), pdu: pdu);
+      await file.writeAsString(old.map((line) => '$line\n').join());
+      expect(await store.purgeExpired(), 0);
+      expect(await store.readMms('a'), pdu);
+      expect(await store.readMms('gone'), isNull);
+      expect(await store.all(), hasLength(121));
+    });
+  });
+
   test('a message hidden while another is removed is not lost', () async {
     await store.add(sms('released'));
     await Future.wait([

@@ -47,7 +47,10 @@ Future<int> cleanExistingSms({
   }
   final hidden = {
     for (final sms in await hiddenStore.all())
-      ReleasedMessages.keyOf(sms.sender, sms.timestamp, sms.body),
+      // The phone's messages here are SMS. A hidden picture message with the
+      // same words is another message.
+      if (sms.mms == null)
+        ReleasedMessages.keyOf(sms.sender, sms.timestamp, sms.body),
   };
   final inbox = await readInbox();
   var removed = 0;
