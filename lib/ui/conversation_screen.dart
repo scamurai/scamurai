@@ -402,6 +402,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// with the phone's text size, because the messages do too.
   static const _fullHeaderMinHeight = 460.0;
 
+  /// Below this height, such as on a phone on its side or a small one with
+  /// very large text, the messages would have no room beside the sender's bar.
+  static double _shortHeight(TextScaler textScaler) =>
+      260 + 220 * _growth(textScaler);
+
+  /// How much larger the messages are than at the normal text size. Android
+  /// makes large sizes grow less than small ones, so a height such as 460
+  /// must not be scaled as if it were a text size.
+  static double _growth(TextScaler textScaler) =>
+      textScaler.scale(kBodyTextSize) / kBodyTextSize;
+
   Widget _scaffold(BuildContext context, Strings strings) {
     final textScaler = MediaQuery.textScalerOf(context);
     // While the user types, the space goes to the message being answered.
@@ -411,25 +422,47 @@ class _ConversationScreenState extends State<ConversationScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final short = constraints.maxHeight < _shortHeight(textScaler);
+            // At the top, far from the reply box, so that it is not pressed
+            // by mistake while writing. The messages start under it. On a
+            // short screen it scrolls away with them, above the oldest one.
+            final senderBar =
+                !_searching && !typing && hasIncoming && _hasSenderBar(context)
+                ? BlockedSenderBar(
+                    address: widget.address,
+                    child: TrustSenderBar(
+                      address: widget.address,
+                      isContact: _contactName != null,
+                    ),
+                  )
+                : null;
+            final fixedBar = short ? null : senderBar;
+            // The picture gives way sooner when the bar needs room as well.
             final compact =
                 _searching ||
-                constraints.maxHeight < textScaler.scale(_fullHeaderMinHeight);
+                short ||
+                constraints.maxHeight <
+                    textScaler.scale(_fullHeaderMinHeight) +
+                        (fixedBar == null ? 0 : 100);
+            final floating = !compact && fixedBar == null;
             // Room above the oldest message, clear of the floating header.
-            final top = compact
+            final top = !floating
                 ? 12.0
                 : 130 + textScaler.scale(_contactName != null ? 60 : 30);
             return Column(
               children: [
                 if (compact) _compactHeader(strings),
+                if (!compact && !floating) _header(strings, bottom: 0),
+                ?fixedBar,
                 if (_searching) _searchBar(strings),
                 Expanded(
                   // Keeps its place in the list when the header changes.
                   key: const ValueKey('messages'),
                   child: Stack(
                     children: [
-                      _messageList(top: top),
+                      _messageList(top: top, first: short ? senderBar : null),
                       // The messages scroll away under the floating header.
-                      if (!compact)
+                      if (floating)
                         Positioned(
                           top: 0,
                           left: 0,
@@ -439,14 +472,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ],
                   ),
                 ),
-                if (!_searching && !typing && hasIncoming)
-                  BlockedSenderBar(
-                    address: widget.address,
-                    child: TrustSenderBar(
-                      address: widget.address,
-                      isContact: _contactName != null,
-                    ),
-                  ),
                 if (!_searching)
                   ReplyBox(
                     onSend: (text) =>
@@ -460,11 +485,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  /// Whether there is something to say or do about the sender: trust them, or
+  /// stop blocking them.
+  bool _hasSenderBar(BuildContext context) =>
+      (ReportScope.maybeOf(context)?.isBlocked(widget.address) ?? false) ||
+      TrustSenderBar.isShown(
+        context,
+        widget.address,
+        isContact: _contactName != null,
+      );
+
   /// Back and search in round buttons, and between them who the conversation
   /// is with: their picture, with their name on a card across its bottom.
-  Widget _header(Strings strings) {
+  /// [bottom] is the room under it, where it fades out over the messages.
+  Widget _header(Strings strings, {double bottom = 26}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
+      padding: EdgeInsets.fromLTRB(14, 12, 14, bottom),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -610,8 +646,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// The messages, with [top] of room above the oldest one.
-  Widget _messageList({required double top}) {
+  /// The messages, with [top] of room above the oldest one, and [first] above
+  /// it.
+  Widget _messageList({required double top, Widget? first}) {
     final messages = _messages;
     if (messages == null) {
       return const LoadingIndicator();
@@ -626,8 +663,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         controller: _scroll,
         reverse: true,
         padding: EdgeInsets.only(top: top, bottom: 8),
-        itemCount: messages.length + extra,
+        itemCount: messages.length + extra + (first == null ? 0 : 1),
         itemBuilder: (context, index) {
+          if (index == messages.length + extra) return first;
           if (index == messages.length) {
             return const Padding(
               padding: EdgeInsets.all(16),

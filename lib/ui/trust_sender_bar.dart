@@ -21,10 +21,28 @@ class TrustSenderBar extends StatelessWidget {
   /// Whether [address] is a saved contact.
   final bool isContact;
 
+  /// Whether the bar for [address] shows anything.
+  static bool isShown(
+    BuildContext context,
+    String address, {
+    required bool isContact,
+  }) => switch (_trustOf(context, address, isContact)) {
+    SenderTrust.unknown || SenderTrust.personalWhitelist => true,
+    _ => false,
+  };
+
+  static SenderTrust? _trustOf(
+    BuildContext context,
+    String address,
+    bool isContact,
+  ) => WhitelistScope.maybeOf(
+    context,
+  )?.whitelist?.trustOf(address, isContact: isContact);
+
   @override
   Widget build(BuildContext context) {
     final controller = WhitelistScope.maybeOf(context);
-    final trust = controller?.whitelist?.trustOf(address, isContact: isContact);
+    final trust = _trustOf(context, address, isContact);
     final strings = Strings.of(context);
     const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     return switch (trust) {
