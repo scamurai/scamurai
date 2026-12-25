@@ -14,6 +14,8 @@ void main() {
     String day(DateTime time) =>
         formatDay(time, today: 'היום', yesterday: 'אתמול', now: now);
     expect(day(now), 'היום');
+    // From a phone whose clock is ahead.
+    expect(day(DateTime(now.year, now.month, now.day + 1)), '28.11');
     expect(day(DateTime(now.year, now.month, now.day)), 'היום');
     expect(day(DateTime(now.year, now.month, now.day - 1, 23, 59)), 'אתמול');
     final older = DateTime(now.year, now.month, now.day - 2, 10);

@@ -30,8 +30,11 @@ String formatDay(
   required String yesterday,
   DateTime? now,
 }) {
-  final day = formatMessageTime(time, yesterday: yesterday, now: now);
-  return day == formatClock(time) ? today : day;
+  final current = now ?? DateTime.now();
+  if (isSameDay(time, current)) return today;
+  // A message can come from a phone whose clock is ahead.
+  if (time.isAfter(current)) return '${time.day}.${time.month}';
+  return formatMessageTime(time, yesterday: yesterday, now: current);
 }
 
 /// Whether [a] and [b] are on the same day.
