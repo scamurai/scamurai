@@ -8,9 +8,13 @@ String formatMessageTime(
   DateTime? now,
 }) {
   final today = now ?? DateTime.now();
-  final day = DateTime(time.year, time.month, time.day);
-  final startOfToday = DateTime(today.year, today.month, today.day);
-  final daysAgo = startOfToday.difference(day).inDays;
+  // In UTC every day has 24 hours, also when the clocks change here.
+  final day = DateTime.utc(time.year, time.month, time.day);
+  final daysAgo = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(day).inDays;
 
   if (daysAgo <= 0) return formatClock(time);
   if (daysAgo == 1) return yesterday;

@@ -139,6 +139,45 @@ void main() {
     });
   });
 
+  testWidgets('a match in the last line of the first message of a day is not '
+      'behind the keyboard', (tester) async {
+    _phone(tester, _smallPhone, keyboard: 300);
+    final repo = FakeMessageRepository();
+    for (var i = 0; i < 30; i++) {
+      await repo.saveIncoming(
+        Message(
+          id: 'm$i',
+          address: _address,
+          body: i == 15 ? 'one\ntwo\nx\nmatch' : 'word $i',
+          timestamp: DateTime(2026, 1, i < 15 ? 1 : 2, 9, i),
+          isIncoming: true,
+          contactName: 'מיכל',
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSafeSmsTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ConversationScreen(
+            repository: repo,
+            address: _address,
+            contactName: 'מיכל',
+            searchFor: 'match',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final view = tester.getRect(find.byType(ListView));
+    final text = tester.getRect(
+      find.textContaining('match', findRichText: true).last,
+    );
+    // The last of the four lines, all but its descenders.
+    expect(text.bottom - text.height / 8, lessThan(view.bottom));
+  });
+
   testWidgets('opening the keyboard keeps the place in the list and the '
       'text being written', (tester) async {
     _phone(tester, _smallPhone);
