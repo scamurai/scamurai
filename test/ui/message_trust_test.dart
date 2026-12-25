@@ -147,6 +147,11 @@ void main() {
     matching: find.byKey(const ValueKey('received')),
   );
 
+  /// The name at the top of the conversation.
+  final header = find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.namesRoute == true,
+  );
+
   setUp(() {
     repository = _Repository();
     checked = _Checked();
@@ -160,8 +165,8 @@ void main() {
   };
 
   for (final MapEntry(key: level, value: (sender, name)) in cases.entries) {
-    testWidgets('a message shows only ${level.name}, in the inbox, in the '
-        'conversation and in the search', (tester) async {
+    testWidgets('a message shows only ${level.name} in the inbox and in the '
+        'search, and in the conversation once', (tester) async {
       const text = 'details https://news.example/a';
       final sms = message(sender, text, name: name);
       repository.all.add(sms);
@@ -173,7 +178,12 @@ void main() {
 
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
-      expect(labels(tester, received(text)), [level]);
+      // What is about the sender is with the name, not at the message.
+      final isChecked = level == TrustLevel.checked;
+      expect(labels(tester, received(text)), [if (isChecked) level]);
+      expect(labels(tester, header), [
+        isChecked ? TrustLevel.unknownSender : level,
+      ]);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -194,8 +204,8 @@ void main() {
     expect(labels(tester, row('hello')), [TrustLevel.trustedSender]);
   });
 
-  testWidgets('each message in a conversation has its own label, and the '
-      "user's own have none", (tester) async {
+  testWidgets('a conversation says once who the sender is, and only a checked '
+      'message has its own label', (tester) async {
     final first = message('0502222222', 'one https://news.example/a');
     repository.all.addAll([
       first,
@@ -213,7 +223,8 @@ void main() {
     await tester.tap(find.textContaining('three'));
     await tester.pumpAndSettle();
     expect(labels(tester, received(first.body)), [TrustLevel.checked]);
-    expect(labels(tester, received('two')), [TrustLevel.unknownSender]);
+    expect(labels(tester, received('two')), isEmpty);
+    expect(labels(tester, header), [TrustLevel.unknownSender]);
     expect(find.byType(TrustLabel), findsNWidgets(2));
   });
 
@@ -237,26 +248,43 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('hello'));
     await tester.pumpAndSettle();
-    expect(labels(tester, received('hello')), [TrustLevel.unknownSender]);
+    expect(labels(tester, header), [TrustLevel.unknownSender]);
     await tester.tap(find.text(he.trustSender));
     await tester.pumpAndSettle();
     await tester.tap(find.text(he.trustConfirm));
     await tester.pumpAndSettle();
-    expect(labels(tester, received('hello')), [TrustLevel.trustedSender]);
+    expect(labels(tester, header), [TrustLevel.trustedSender]);
+    expect(labels(tester, received('hello')), isEmpty);
   });
 
-  testWidgets('a screen reader hears the label with the message', (
+  testWidgets('a screen reader hears the sender with their label, and '
+      '"Checked" with the message', (tester) async {
+    final handle = tester.ensureSemantics();
+    final sms = message('0503333333', 'hello https://news.example/a');
+    repository.all.add(sms);
+    await checked.add(
+      sender: sms.address,
+      body: sms.body,
+      timestamp: sms.timestamp,
+    );
+    await pump(tester);
+    await tester.tap(find.text(sms.body));
+    await tester.pumpAndSettle();
+    String heard(Finder at) => tester.getSemantics(at).getSemanticsData().label;
+    expect(heard(header), contains('0503333333'));
+    expect(heard(header), contains(he.unknownSender));
+    expect(heard(received(sms.body)), contains(he.checkedMessage));
+    expect(heard(received(sms.body)), contains('hello'));
+    handle.dispose();
+  });
+
+  testWidgets('someone the user only wrote to is not an "unknown sender"', (
     tester,
   ) async {
-    final handle = tester.ensureSemantics();
-    repository.all.add(message('0503333333', 'hello'));
+    repository.all.add(message('0503333333', 'hi', mine: true));
     await pump(tester);
-    await tester.tap(find.text('hello'));
+    await tester.tap(find.textContaining('hi'));
     await tester.pumpAndSettle();
-    final node = tester.getSemantics(received('hello'));
-    final heard = node.getSemanticsData().label;
-    expect(heard, contains(he.unknownSender));
-    expect(heard, contains('hello'));
-    handle.dispose();
+    expect(find.byType(TrustLabel), findsNothing);
   });
 }

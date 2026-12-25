@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
 import 'message_picture.dart';
+import 'message_trust.dart';
 import 'report_button.dart';
 import 'scam_link_warning.dart';
 import 'strings.dart';
@@ -448,10 +449,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
             // Room above the oldest message, clear of the floating header.
             final top = !floating
                 ? 12.0
-                : 130 + textScaler.scale(_contactName != null ? 60 : 30);
+                : 130 + textScaler.scale(_senderLevel == null ? 30 : 60);
             return Column(
               children: [
-                if (compact) _compactHeader(strings),
+                if (compact)
+                  _compactHeader(
+                    strings,
+                    // Beside each other only where there is width for both.
+                    oneLine: short && constraints.maxWidth > 500,
+                  ),
                 if (!compact && !floating) _header(strings, bottom: 0),
                 ?fixedBar,
                 if (_searching) _searchBar(strings),
@@ -489,7 +495,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// stop blocking them.
   bool _hasSenderBar(BuildContext context) =>
       (ReportScope.maybeOf(context)?.isBlocked(widget.address) ?? false) ||
-      TrustSenderBar.isShown(
+      TrustSenderBar.canTrust(
         context,
         widget.address,
         isContact: _contactName != null,
@@ -526,21 +532,39 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// The header without the picture, for a short screen, an open keyboard
   /// and searching. It never hides who the conversation is with.
-  Widget _compactHeader(Strings strings) {
+  Widget _compactHeader(Strings strings, {required bool oneLine}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
       child: Row(
         children: [
           GlassIconButton.back(),
-          Expanded(child: Center(heightFactor: 1, child: _nameCard())),
+          Expanded(
+            child: Center(heightFactor: 1, child: _nameCard(oneLine: oneLine)),
+          ),
           if (!_searching) _searchButton(strings),
         ],
       ),
     );
   }
 
-  /// The name or number, and "Known contact" for a saved contact.
-  Widget _nameCard() {
+  /// The sender's one trust label, or null while they sent nothing and are
+  /// nobody the user or the app knows.
+  TrustLevel? get _senderLevel {
+    final level = senderLevelOf(
+      context,
+      widget.address,
+      isContact: _contactName != null,
+    );
+    final hasIncoming = _messages?.any((m) => m.isIncoming) ?? false;
+    return level == TrustLevel.unknownSender && !hasIncoming ? null : level;
+  }
+
+  /// The name or number, and how far the sender can be trusted. The messages
+  /// do not repeat it. [oneLine] puts the two beside each other.
+  Widget _nameCard({bool oneLine = false}) {
+    final name = SenderName(address: widget.address, contactName: _contactName);
+    final level = _senderLevel;
+    final label = level == null ? null : TrustLabel(level);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: GlassPanel(
@@ -551,14 +575,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
             header: true,
             // A screen reader says this when the conversation opens.
             namesRoute: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SenderName(address: widget.address, contactName: _contactName),
-                if (_contactName != null)
-                  const TrustLabel(TrustLevel.knownContact),
-              ],
-            ),
+            child: oneLine
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: name),
+                      if (label != null) ...[
+                        const SizedBox(width: 12),
+                        Flexible(child: label),
+                      ],
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [name, ?label],
+                  ),
           ),
         ),
       ),
@@ -693,7 +724,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               if (!warnUnderPicture) return bubble;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [_trustLabel(message), bubble],
+                children: [_messageLabel(message), bubble],
               );
             },
           );
@@ -752,7 +783,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
       message.pictures.isNotEmpty &&
       MessageTrustLabel.isWarning(context, message, contactName: _contactName);
 
-  Widget _trustLabel(Message message) => Padding(
+  /// Whether something is special about [message] itself, and not only about
+  /// its sender, who is at the top: it passed the link checks, or it links to
+  /// a known scam website.
+  bool _hasMessageLabel(Message message) =>
+      trustLevelOf(context, message, contactName: _contactName) ==
+          TrustLevel.checked ||
+      MessageTrustLabel.isWarning(context, message, contactName: _contactName);
+
+  Widget _messageLabel(Message message) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
     child: MessageTrustLabel(
       message,
@@ -761,14 +800,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
     ),
   );
 
-  /// A received message under its trust label or warning, read as one by a
-  /// screen reader.
+  /// A received message, under "Checked" or a warning if it has one, read as
+  /// one by a screen reader.
   Widget _received(Message message, Widget bubble) => MergeSemantics(
     key: const ValueKey('received'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!_warnsUnderPicture(message)) _trustLabel(message),
+        if (_hasMessageLabel(message) && !_warnsUnderPicture(message))
+          _messageLabel(message),
         bubble,
       ],
     ),

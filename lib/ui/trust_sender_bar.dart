@@ -21,15 +21,13 @@ class TrustSenderBar extends StatelessWidget {
   /// Whether [address] is a saved contact.
   final bool isContact;
 
-  /// Whether the bar for [address] shows anything.
-  static bool isShown(
+  /// Whether the bar for [address] has its button. Without it, the name at
+  /// the top of the conversation already says that the sender is trusted.
+  static bool canTrust(
     BuildContext context,
     String address, {
     required bool isContact,
-  }) => switch (_trustOf(context, address, isContact)) {
-    SenderTrust.unknown || SenderTrust.personalWhitelist => true,
-    _ => false,
-  };
+  }) => _trustOf(context, address, isContact) == SenderTrust.unknown;
 
   static SenderTrust? _trustOf(
     BuildContext context,

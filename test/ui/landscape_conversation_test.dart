@@ -123,8 +123,9 @@ void main() {
               tester.getRect(find.byType(ReplyBox)).bottom,
               lessThanOrEqualTo(size.height),
             );
-            // Who it is stays.
+            // Who it is stays, once.
             expect(find.text(_address).hitTestable(), findsOneWidget);
+            expect(find.text(strings.unknownSender).hitTestable(), findsOne);
             // The button is above the oldest message.
             final action = find.text(
               blocked ? strings.unblockSender : strings.trustSender,
