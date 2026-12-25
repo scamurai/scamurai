@@ -46,7 +46,8 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 
 | Component | Use it for | Main parameters | Used today in |
 |---|---|---|---|
-| `MessageBubble` | One message, sent or received, with its time. | `message`, `onRetry`, `hasTail`, `highlight`, `isCurrentResult` | Conversation |
+| `MessageBubble` | One message, sent or received, with its time. | `message`, `onRetry`, `hasTail`, `highlight`, `isCurrentResult`, `links`, `onOpenLink` | Conversation |
+| `WebsiteName` | The name of a website, large and whole. | the host | The question before a link opens |
 | `DayHeading` | The line with the day, above the first message of each day. The bubbles under it have `showDay: false`. | the time | Conversation |
 | `ReplyBox` | The text field with "Send", which shows once something is typed. | `onSend` | Conversation |
 | `HeaderFade` | The white that messages scroll away under, behind a floating header. | `child` | Conversation |

@@ -2,8 +2,10 @@ package com.technion.scamurai
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -88,6 +90,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // Opening a link the user said yes to (lib/ui/message_links.dart).
+        MethodChannel(messenger, LINKS_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "open" -> result.success(openWebsite(call.argument<String>("url")))
+                else -> result.notImplemented()
+            }
+        }
         // A4: pass-through for the first-run setup screen (lib/setup/default_sms_role.dart).
         MethodChannel(messenger, SETUP_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -120,6 +129,20 @@ class MainActivity : FlutterActivity() {
         contactsChannel?.unregister()
         contactsChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** Opens [url] outside the app. False when it is no website or nothing can open it. */
+    private fun openWebsite(url: String?): Boolean {
+        val uri = Uri.parse(url ?: return false)
+        if (uri.scheme != "https" && uri.scheme != "http") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun roleManager(): RoleManager? = getSystemService(RoleManager::class.java)
@@ -184,6 +207,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val SETUP_CHANNEL = "safesms/setup"
         const val OPEN_CHANNEL = "safesms/open"
+        const val LINKS_CHANNEL = "safesms/links"
         const val REQUEST_ROLE = 4201
         const val REQUEST_PERMISSIONS = 4202
         const val WARM_UP_DELAY_MS = 1_500L

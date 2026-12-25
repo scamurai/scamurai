@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'message_links.dart';
 import 'message_picture.dart';
 import 'message_trust.dart';
 import 'report_button.dart';
@@ -683,6 +684,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 highlight: isMatch ? _query.trim() : null,
                 isCurrentResult: isMatch && _matchIds[_current] == message.id,
                 showDay: false,
+                links: openableLinks(context, shown, contactName: _contactName),
+                onOpenLink: (uri) => askToOpenLink(context, uri),
               );
               if (!warnUnderPicture) return bubble;
               return Column(
@@ -726,19 +729,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final isNewest =
         _contactName == null &&
         _messages?.lastWhere((m) => m.isIncoming).id == message.id;
+    final tappable = Semantics(
+      onTapHint: Strings.of(context).reportMessage,
+      child: GestureDetector(
+        onTap: () =>
+            setState(() => _reportOpenFor = isOpen ? null : message.id),
+        child: bubble,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MergeSemantics(
-          child: Semantics(
-            onTapHint: Strings.of(context).reportMessage,
-            child: GestureDetector(
-              onTap: () =>
-                  setState(() => _reportOpenFor = isOpen ? null : message.id),
-              child: bubble,
-            ),
-          ),
-        ),
+        MergeSemanticsIf(!_hasLinks(message), child: tappable),
         if (!_searching && (isOpen || isNewest))
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -772,9 +774,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
     ),
   );
 
+  /// Whether [message] has a link to open. Then a screen reader reads its
+  /// parts one by one: merged, it could report the message but not open the
+  /// link.
+  bool _hasLinks(Message message) =>
+      openableLinks(context, message, contactName: _contactName).isNotEmpty;
+
   /// A received message, under "Checked" or a warning if it has one, read as
-  /// one by a screen reader.
-  Widget _received(Message message, Widget bubble) => MergeSemantics(
+  /// one by a screen reader unless it [_hasLinks].
+  Widget _received(Message message, Widget bubble) => MergeSemanticsIf(
+    !_hasLinks(message),
     key: const ValueKey('received'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

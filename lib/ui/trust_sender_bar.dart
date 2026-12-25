@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../filter/sender_trust.dart';
 import 'strings.dart';
 import 'whitelist_scope.dart';
+import 'widgets.dart';
 
 /// The "Trust this sender" button of a conversation, or a line saying that
 /// the user already does. Shows nothing for contacts and for senders the app
@@ -86,10 +87,12 @@ class TrustSenderBar extends StatelessWidget {
 }
 
 /// Asks [question] and returns whether the user tapped [yes]. Tapping
-/// "cancel" or beside the question is a no.
+/// "cancel" or beside the question is a no. [website] is shown whole, in large
+/// text, above [explanation].
 Future<bool> askYesNo(
   BuildContext context, {
   required String question,
+  String? website,
   String? explanation,
   required String yes,
 }) async {
@@ -97,7 +100,18 @@ Future<bool> askYesNo(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(question),
-      content: explanation == null ? null : Text(explanation),
+      content: website == null && explanation == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (website != null) WebsiteName(website),
+                if (website != null && explanation != null)
+                  const SizedBox(height: 12),
+                if (explanation != null) Text(explanation),
+              ],
+            ),
       scrollable: true,
       actions: [
         TextButton(
