@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
 import 'message_picture.dart';
+import 'message_trust.dart';
 import 'report_button.dart';
 import 'scam_link_warning.dart';
 import 'strings.dart';
@@ -430,7 +431,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             // Room above the oldest message, clear of the floating header.
             final top = !floating
                 ? 12.0
-                : 130 + textScaler.scale(_contactName != null ? 60 : 30);
+                : 130 + textScaler.scale(_senderLevel == null ? 30 : 60);
             return Column(
               children: [
                 if (compact) _compactHeader(strings),
@@ -471,7 +472,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// stop blocking them.
   bool _hasSenderBar(BuildContext context) =>
       (ReportScope.maybeOf(context)?.isBlocked(widget.address) ?? false) ||
-      TrustSenderBar.isShown(
+      TrustSenderBar.canTrust(
         context,
         widget.address,
         isContact: _contactName != null,
@@ -521,7 +522,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// The name or number, and "Known contact" for a saved contact.
+  /// The sender's one trust label, or null while they sent nothing and are
+  /// nobody the user or the app knows.
+  TrustLevel? get _senderLevel {
+    final level = senderLevelOf(
+      context,
+      widget.address,
+      isContact: _contactName != null,
+    );
+    final hasIncoming = _messages?.any((m) => m.isIncoming) ?? false;
+    return level == TrustLevel.unknownSender && !hasIncoming ? null : level;
+  }
+
+  /// The name or number, and how far the sender can be trusted. The messages
+  /// do not repeat it.
   Widget _nameCard() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -537,8 +551,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SenderName(address: widget.address, contactName: _contactName),
-                if (_contactName != null)
-                  const TrustLabel(TrustLevel.knownContact),
+                if (_senderLevel case final level?) TrustLabel(level),
               ],
             ),
           ),
@@ -673,7 +686,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               if (!warnUnderPicture) return bubble;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [_trustLabel(message), bubble],
+                children: [_messageLabel(message), bubble],
               );
             },
           );
@@ -732,7 +745,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
       message.pictures.isNotEmpty &&
       MessageTrustLabel.isWarning(context, message, contactName: _contactName);
 
-  Widget _trustLabel(Message message) => Padding(
+  /// Whether something is special about [message] itself, and not only about
+  /// its sender, who is at the top: it passed the link checks, or it links to
+  /// a known scam website.
+  bool _hasMessageLabel(Message message) =>
+      trustLevelOf(context, message, contactName: _contactName) ==
+          TrustLevel.checked ||
+      MessageTrustLabel.isWarning(context, message, contactName: _contactName);
+
+  Widget _messageLabel(Message message) => Padding(
     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
     child: MessageTrustLabel(
       message,
@@ -741,14 +762,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
     ),
   );
 
-  /// A received message under its trust label or warning, read as one by a
-  /// screen reader.
+  /// A received message, under "Checked" or a warning if it has one, read as
+  /// one by a screen reader.
   Widget _received(Message message, Widget bubble) => MergeSemantics(
     key: const ValueKey('received'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!_warnsUnderPicture(message)) _trustLabel(message),
+        if (_hasMessageLabel(message) && !_warnsUnderPicture(message))
+          _messageLabel(message),
         bubble,
       ],
     ),

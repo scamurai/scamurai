@@ -81,7 +81,7 @@ void _expectReadable(Finder message) {
   }
 }
 
-/// "Known contact" beside the name, not the label above each message.
+/// "Known contact" with the name.
 final _headerLabel = find.descendant(
   of: find.byType(GlassPanel),
   matching: find.text(Strings.he.knownContact),

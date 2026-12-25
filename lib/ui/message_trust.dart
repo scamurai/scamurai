@@ -80,18 +80,32 @@ TrustLevel trustLevelOf(
   Message message, {
   String? contactName,
 }) {
-  final whitelist = WhitelistScope.maybeOf(context)?.whitelist;
   final checked = CheckedMessagesScope.maybeOf(context);
-  final isContact = (message.contactName ?? contactName) != null;
+  final sender = senderLevelOf(
+    context,
+    message.address,
+    isContact: (message.contactName ?? contactName) != null,
+  );
+  return sender == TrustLevel.unknownSender &&
+          (checked?.isChecked(message) ?? false)
+      ? TrustLevel.checked
+      : sender;
+}
+
+/// The trust level of the sender with [address], whatever they wrote: never
+/// [TrustLevel.checked], which is about one message.
+TrustLevel senderLevelOf(
+  BuildContext context,
+  String address, {
+  required bool isContact,
+}) {
   if (isContact) return TrustLevel.knownContact;
-  final trust = whitelist?.trustOf(message.address, isContact: false);
+  final whitelist = WhitelistScope.maybeOf(context)?.whitelist;
+  final trust = whitelist?.trustOf(address, isContact: false);
   return switch (trust ?? SenderTrust.unknown) {
     SenderTrust.contact => TrustLevel.knownContact,
     SenderTrust.trustedSender ||
     SenderTrust.personalWhitelist => TrustLevel.trustedSender,
-    SenderTrust.unknown =>
-      (checked?.isChecked(message) ?? false)
-          ? TrustLevel.checked
-          : TrustLevel.unknownSender,
+    SenderTrust.unknown => TrustLevel.unknownSender,
   };
 }

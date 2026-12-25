@@ -117,12 +117,10 @@ void main() {
         findsOneWidget,
       );
       expect(inside(received(_scam), find.byType(TrustLabel)), findsNothing);
-      // Another message of the same contact, and the name at the top.
-      expect(
-        inside(received('hello'), find.text(strings.knownContact)),
-        findsOneWidget,
-      );
-      expect(find.text(strings.knownContact), findsNWidgets(2));
+      // Another message of the same contact has none; the name at the top
+      // says who it is.
+      expect(inside(received('hello'), find.byType(TrustLabel)), findsNothing);
+      expect(find.text(strings.knownContact), findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();

@@ -99,7 +99,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.list.senders, ['+972500000099']);
     expect(find.text(he.trustSender), findsNothing);
-    expect(find.text(he.trustedByYou), findsOneWidget);
+    // Said once, with the name.
+    expect(find.text(he.trustedSender), findsOneWidget);
+    expect(find.text(he.trustedByYou), findsNothing);
   });
 
   testWidgets('a failed save is said and trusts nobody', (tester) async {

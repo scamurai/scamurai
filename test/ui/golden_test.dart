@@ -264,8 +264,8 @@ void main() {
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     expect(find.byIcon(Icons.search), findsOneWidget);
     expect(find.text('מיכל'), findsOneWidget);
-    // In the header and above every message she sent.
-    _expectKnownContact(findsNWidgets(4));
+    // Once, with her name.
+    _expectKnownContact(findsOneWidget);
     await _expectGolden('conversation');
   });
 

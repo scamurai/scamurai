@@ -153,8 +153,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('רחל'), findsOneWidget);
-    // In the header and above her one message.
-    expect(find.text(Strings.he.knownContact), findsNWidgets(2));
+    // Once, with her name.
+    expect(find.text(Strings.he.knownContact), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
     await tester.pump();
