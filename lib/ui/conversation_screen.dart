@@ -682,6 +682,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 hasTail: hasTail,
                 highlight: isMatch ? _query.trim() : null,
                 isCurrentResult: isMatch && _matchIds[_current] == message.id,
+                showDay: false,
               );
               if (!warnUnderPicture) return bubble;
               return Column(
@@ -690,14 +691,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
               );
             },
           );
+          final row = _reportable(
+            message,
+            message.isIncoming ? _received(message, bubble) : bubble,
+          );
+          final startsDay =
+              at == 0 ||
+              !isSameDay(messages[at - 1].timestamp, message.timestamp);
           return _Tracked(
             key: ValueKey(message.id),
             id: message.id,
             built: _built,
-            child: _reportable(
-              message,
-              message.isIncoming ? _received(message, bubble) : bubble,
-            ),
+            child: startsDay
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [DayHeading(message.timestamp), row],
+                  )
+                : row,
           );
         },
       ),

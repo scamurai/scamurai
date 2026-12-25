@@ -21,6 +21,7 @@ class Strings {
     required this.toNumber,
     required this.writeTo,
     required this.noContactsFound,
+    required this.today,
     required this.yesterday,
     required this.loading,
     required this.setupTitle,
@@ -145,6 +146,7 @@ class Strings {
     toNumber: 'אל: שם או מספר',
     writeTo: 'כתיבה למספר',
     noContactsFound: 'לא נמצא איש קשר בשם הזה',
+    today: 'היום',
     yesterday: 'אתמול',
     loading: 'טוען',
     setupTitle: 'ברוכים הבאים ל-$appName',
@@ -288,6 +290,7 @@ class Strings {
     toNumber: 'إلى: اسم أو رقم',
     writeTo: 'اكتب إلى الرقم',
     noContactsFound: 'لا توجد جهة اتصال بهذا الاسم',
+    today: 'اليوم',
     yesterday: 'أمس',
     loading: 'جارٍ التحميل',
     setupTitle: 'مرحبًا بك في $appName',
@@ -463,6 +466,9 @@ class Strings {
 
   /// Shown when a name search finds no contact.
   final String noContactsFound;
+
+  /// Above today's messages in a conversation.
+  final String today;
 
   /// "Yesterday", for message times.
   final String yesterday;

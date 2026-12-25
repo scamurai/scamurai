@@ -10,6 +10,17 @@ void main() {
     expect(format(DateTime(2026, 11, 27, 9, 5)), '09:05');
   });
 
+  test('the line above a day says today, yesterday or the date', () {
+    String day(DateTime time) =>
+        formatDay(time, today: 'היום', yesterday: 'אתמול', now: now);
+    expect(day(now), 'היום');
+    expect(day(DateTime(now.year, now.month, now.day)), 'היום');
+    expect(day(DateTime(now.year, now.month, now.day - 1, 23, 59)), 'אתמול');
+    final older = DateTime(now.year, now.month, now.day - 2, 10);
+    expect(day(older), format(older));
+    expect(day(DateTime(now.year - 1, 3, 4)), '4.3.${(now.year - 1) % 100}');
+  });
+
   test('yesterday shows the word', () {
     expect(format(DateTime(2026, 11, 26, 23, 59)), 'אתמול');
   });

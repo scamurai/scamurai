@@ -47,6 +47,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | Component | Use it for | Main parameters | Used today in |
 |---|---|---|---|
 | `MessageBubble` | One message, sent or received, with its time. | `message`, `onRetry`, `hasTail`, `highlight`, `isCurrentResult` | Conversation |
+| `DayHeading` | The line with the day, above the first message of each day. The bubbles under it have `showDay: false`. | the time | Conversation |
 | `ReplyBox` | The text field with "Send", which shows once something is typed. | `onSend` | Conversation |
 | `HeaderFade` | The white that messages scroll away under, behind a floating header. | `child` | Conversation |
 | `GlassPanel` | A rounded white panel floating on a soft shadow. | `radius`, `child` | Conversation |

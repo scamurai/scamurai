@@ -737,6 +737,38 @@ class HeaderFade extends StatelessWidget {
   );
 }
 
+/// The day of the messages under it, once for each day of a conversation.
+class DayHeading extends StatelessWidget {
+  /// Creates the line for the day of [time].
+  const DayHeading(this.time, {super.key});
+
+  /// Any time on that day.
+  final DateTime time;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Center(
+        child: Semantics(
+          // By itself, not as a part of the message under it.
+          container: true,
+          header: true,
+          child: Text(
+            formatDay(time, today: strings.today, yesterday: strings.yesterday),
+            style: const TextStyle(
+              fontSize: kMinTextSize,
+              fontWeight: FontWeight.bold,
+              color: kQuietTextColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One message. Incoming messages sit on the reading-start side (right in
 /// Hebrew), sent messages on the other side, like other messaging apps.
 class MessageBubble extends StatelessWidget {
@@ -748,10 +780,14 @@ class MessageBubble extends StatelessWidget {
     this.hasTail = true,
     this.highlight,
     this.isCurrentResult = false,
+    this.showDay = true,
   });
 
   /// The message to show.
   final Message message;
+
+  /// Shows the day before the time. False under a [DayHeading].
+  final bool showDay;
 
   /// Sends a [Message.failed] message again; null hides the button.
   final Future<void> Function(Message message)? onRetry;
@@ -816,7 +852,9 @@ class MessageBubble extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          _timeLabel(message.timestamp, strings),
+                          showDay
+                              ? _timeLabel(message.timestamp, strings)
+                              : formatClock(message.timestamp),
                           style: TextStyle(
                             fontSize: kMinTextSize,
                             color: incoming ? kIncomingTimeColor : foreground,

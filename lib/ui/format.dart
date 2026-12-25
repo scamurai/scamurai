@@ -18,6 +18,22 @@ String formatMessageTime(
   return '${time.day}.${time.month}.${time.year % 100}';
 }
 
+/// Formats the day of [time] for the line above a day's messages: the words
+/// [today] and [yesterday], otherwise the date as in [formatMessageTime].
+String formatDay(
+  DateTime time, {
+  required String today,
+  required String yesterday,
+  DateTime? now,
+}) {
+  final day = formatMessageTime(time, yesterday: yesterday, now: now);
+  return day == formatClock(time) ? today : day;
+}
+
+/// Whether [a] and [b] are on the same day.
+bool isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 /// Formats the clock time of [time] as `HH:mm`.
 String formatClock(DateTime time) {
   String two(int n) => n.toString().padLeft(2, '0');
