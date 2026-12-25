@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../sms/message_repository.dart';
@@ -807,6 +808,137 @@ class HeaderFade extends StatelessWidget {
   );
 }
 
+/// The part of a message from [start] to [end] that opens [uri].
+@immutable
+class MessageLink {
+  /// Creates the link.
+  const MessageLink(this.start, this.end, this.uri);
+
+  /// Where it begins in the text.
+  final int start;
+
+  /// Where it ends in the text.
+  final int end;
+
+  /// Where it goes.
+  final Uri uri;
+}
+
+/// The name of a website, large and whole, so that the user can see where a
+/// link goes.
+class WebsiteName extends StatelessWidget {
+  /// Creates the text for [host].
+  const WebsiteName(this.host, {super.key});
+
+  /// Such as `www.example.com`.
+  final String host;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    host,
+    textDirection: TextDirection.ltr,
+    style: const TextStyle(
+      fontSize: kLargeInputTextSize,
+      fontWeight: FontWeight.bold,
+      color: kTextColor,
+    ),
+  );
+}
+
+/// [MergeSemantics] unless there is something inside, such as a link, that a
+/// screen reader must be able to reach by itself.
+class MergeSemanticsIf extends StatelessWidget {
+  /// Merges [child] when [merge] is true.
+  const MergeSemanticsIf(this.merge, {super.key, required this.child});
+
+  /// Whether a screen reader reads [child] as one item.
+  final bool merge;
+
+  /// What to read.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      merge ? MergeSemantics(child: child) : child;
+}
+
+/// Text with [links] in blue and underlined, which open on a tap.
+class _LinkedText extends StatefulWidget {
+  const _LinkedText(
+    this.text, {
+    required this.links,
+    required this.onOpen,
+    required this.style,
+  });
+
+  final String text;
+  final List<MessageLink> links;
+  final void Function(Uri uri)? onOpen;
+  final TextStyle style;
+
+  @override
+  State<_LinkedText> createState() => _LinkedTextState();
+}
+
+class _LinkedTextState extends State<_LinkedText> {
+  var _taps = <TapGestureRecognizer>[];
+
+  void _disposeTaps() {
+    for (final tap in _taps) {
+      tap.dispose();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _createTaps();
+  }
+
+  @override
+  void didUpdateWidget(_LinkedText old) {
+    super.didUpdateWidget(old);
+    _disposeTaps();
+    _createTaps();
+  }
+
+  void _createTaps() => _taps = [
+    for (final link in widget.links)
+      TapGestureRecognizer()..onTap = () => widget.onOpen?.call(link.uri),
+  ];
+
+  @override
+  void dispose() {
+    _disposeTaps();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.text;
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final (i, link) in widget.links.indexed) {
+      spans
+        ..add(TextSpan(text: text.substring(at, link.start)))
+        ..add(
+          TextSpan(
+            text: text.substring(link.start, link.end),
+            recognizer: _taps[i],
+            style: const TextStyle(
+              color: kPrimaryColor,
+              decoration: TextDecoration.underline,
+              decorationColor: kPrimaryColor,
+            ),
+          ),
+        );
+      at = link.end;
+    }
+    spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(TextSpan(children: spans), style: widget.style);
+  }
+}
+
 /// The day of the messages under it, once for each day of a conversation.
 class DayHeading extends StatelessWidget {
   /// Creates the line for the day of [time].
@@ -851,6 +983,8 @@ class MessageBubble extends StatelessWidget {
     this.highlight,
     this.isCurrentResult = false,
     this.showDay = true,
+    this.links = const [],
+    this.onOpenLink,
   });
 
   /// The message to show.
@@ -858,6 +992,13 @@ class MessageBubble extends StatelessWidget {
 
   /// Shows the day before the time. False under a [DayHeading].
   final bool showDay;
+
+  /// The parts of the text that open a website. Not while [highlight] marks
+  /// something in it.
+  final List<MessageLink> links;
+
+  /// Called with the address of a tapped link.
+  final void Function(Uri uri)? onOpenLink;
 
   /// Sends a [Message.failed] message again; null hides the button.
   final Future<void> Function(Message message)? onRetry;
@@ -906,8 +1047,10 @@ class MessageBubble extends StatelessWidget {
                   // long press, which confused seniors and cost time to build.
                   // A screen reader hears the text and its time as one item,
                   // and "me:" before a message the user sent (sighted users
-                  // tell the two sides apart by colour and position).
-                  MergeSemantics(
+                  // tell the two sides apart by colour and position). With a
+                  // link they stay apart, so that the link can be opened.
+                  MergeSemanticsIf(
+                    links.isEmpty,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1022,6 +1165,14 @@ extension on MessageBubble {
   /// The message text, with every match of [highlight] in black on yellow.
   Widget _body({String? semanticsLabel, required TextStyle style}) {
     final marked = highlightSpan(message.body, highlight);
+    if (marked == null && links.isNotEmpty) {
+      return _LinkedText(
+        message.body,
+        links: links,
+        onOpen: onOpenLink,
+        style: style,
+      );
+    }
     if (marked == null) {
       return Text(message.body, semanticsLabel: semanticsLabel, style: style);
     }

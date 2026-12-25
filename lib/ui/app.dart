@@ -11,6 +11,7 @@ import 'home_gate.dart';
 import 'inbox_screen.dart';
 import 'message_trust.dart';
 import 'mode_screen.dart';
+import 'message_links.dart';
 import 'notification_taps.dart';
 import 'pin_gate.dart';
 import 'report_button.dart';
@@ -122,7 +123,7 @@ class SafeSmsApp extends StatelessWidget {
                   controller: reports,
                   child: ScamWebsitesScope(
                     controller: scamWebsites,
-                    child: child!,
+                    child: ContactsScope(contacts: contacts, child: child!),
                   ),
                 ),
               ),

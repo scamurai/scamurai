@@ -32,6 +32,9 @@ class ScamWebsitesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the list is loaded. Until then no link can be checked.
+  bool get isLoaded => _websites != null;
+
   /// Whether [text] links to a known scam website.
   bool isLinkedIn(String text) => _websites?.isLinkedIn(text) ?? false;
 }

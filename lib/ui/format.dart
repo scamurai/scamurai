@@ -1,3 +1,5 @@
+import '../filter/sender_trust.dart';
+
 /// Formats [time] for a message list: `HH:mm` today, the word [yesterday]
 /// for yesterday, otherwise `d.M` (or `d.M.yy` in another year).
 ///
@@ -54,20 +56,13 @@ bool isPhoneNumber(String address) =>
 
 /// True when [a] and [b] are the same sender, even if the phone wrote the
 /// number differently: `+972 50-123-4567`, `0501234567` and `972501234567`
-/// all match. Phone numbers are compared on their last 9 digits (the length
-/// of an Israeli number without its 0 or 972); sender names such as
-/// `Clinic` must match exactly, ignoring case.
+/// all match (see [senderKey]). The whole number counts: one abroad can end
+/// with the same digits. Sender names such as `Clinic` must match exactly,
+/// ignoring case.
 bool sameAddress(String a, String b) {
-  if (a == b) return true;
-  if (!isPhoneNumber(a) || !isPhoneNumber(b)) {
-    return a.toLowerCase() == b.toLowerCase();
-  }
-  final digitsA = a.replaceAll(RegExp(r'\D'), '');
-  final digitsB = b.replaceAll(RegExp(r'\D'), '');
-  const significant = 9;
-  if (digitsA.length < significant || digitsB.length < significant) {
-    return digitsA == digitsB; // Short codes such as 5555 match exactly.
-  }
-  return digitsA.substring(digitsA.length - significant) ==
-      digitsB.substring(digitsB.length - significant);
+  if (senderKey(a) == senderKey(b)) return true;
+  if (!isPhoneNumber(a) || !isPhoneNumber(b)) return false;
+  // A number abroad, written with and without its plus.
+  final notDigit = RegExp(r'\D');
+  return a.replaceAll(notDigit, '') == b.replaceAll(notDigit, '');
 }

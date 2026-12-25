@@ -127,6 +127,11 @@ class Strings {
     required this.unblockSender,
     required this.scamLinkLabel,
     required this.scamLinkWarning,
+    required this.openLinkQuestion,
+    required this.openLinkConfirm,
+    required this.openLinkUnknown,
+    required this.openLinkFailed,
+    required this.openLinkStopped,
   });
 
   static const appName = 'SafeSMS';
@@ -267,6 +272,11 @@ class Strings {
     scamLinkWarning:
         'זהירות! בהודעה הזאת יש קישור לאתר הונאה מוכר. '
         'אל תיכנסו אליו, גם אם אתם מכירים את השולח.',
+    openLinkQuestion: 'לפתוח את האתר הזה?',
+    openLinkConfirm: 'כן, לפתוח',
+    openLinkUnknown: 'אי אפשר לדעת מראש לאן הקישור הזה מוביל.',
+    openLinkFailed: 'לא הצלחנו לפתוח את האתר.',
+    openLinkStopped: 'לא פתחנו את הקישור, כי אי אפשר לוודא שהוא בטוח.',
   );
 
   /// Arabic.
@@ -404,6 +414,11 @@ class Strings {
     scamLinkWarning:
         'احذروا! في هذه الرسالة رابط لموقع احتيال معروف. '
         'لا تدخلوا إليه، حتى لو كنتم تعرفون المرسل.',
+    openLinkQuestion: 'هل تريد فتح هذا الموقع؟',
+    openLinkConfirm: 'نعم، افتح',
+    openLinkUnknown: 'لا يمكن أن نعرف مسبقًا إلى أين يؤدي هذا الرابط.',
+    openLinkFailed: 'تعذّر فتح الموقع.',
+    openLinkStopped: 'لم نفتح الرابط، لأنه لا يمكن التأكد من أنه آمن.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -770,4 +785,19 @@ class Strings {
 
   /// The warning above the message, in the conversation.
   final String scamLinkWarning;
+
+  /// Asked before a link in a message opens, above the website's name.
+  final String openLinkQuestion;
+
+  /// The button that opens it.
+  final String openLinkConfirm;
+
+  /// Shown for a link shortener and for a site where anyone can publish.
+  final String openLinkUnknown;
+
+  /// Shown when no app on the phone could open the website.
+  final String openLinkFailed;
+
+  /// Shown when the check after the yes no longer allows the link.
+  final String openLinkStopped;
 }

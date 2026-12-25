@@ -65,6 +65,10 @@ void main() {
     expect(sameAddress('+972501234567', '0501234567'), isTrue);
     expect(sameAddress('+972 50-123-4567', '972501234567'), isTrue);
     expect(sameAddress('0501234567', '0501234568'), isFalse);
+    expect(sameAddress('+16505551234', '16505551234'), isTrue);
+    // Abroad, with the same last digits.
+    expect(sameAddress('+972500002191', '+16500002191'), isFalse);
+    expect(sameAddress('0500002191', '+16500002191'), isFalse);
   });
 
   test('sender names match exactly, ignoring case; short codes exactly', () {
