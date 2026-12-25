@@ -14,12 +14,16 @@ task. GitHub does not enforce them; you do.
 - Branch `feature/<issue>-<title>` or `bugfix/<issue>-<title>` from `develop`.
 - Start the PR description with `Closes #<issue>`. After the PR is merged,
   confirm the issue is closed, and close it if it is still open.
+- For release and hotfix branches, follow the GitFlow section of `README.md`.
 
 ## Before opening a PR
 
 - Run `dart format .`, `flutter analyze` and `flutter test`. All must pass.
-- If the change touches receiving SMS, also run `bash tool/ci_device_test.sh`
-  on an emulator.
+- If the change touches `server/`, also run `npm ci --ignore-scripts` and
+  `npm test` in that folder.
+- If the change touches receiving SMS, also run `flutter build apk --debug` and
+  then `bash tool/ci_device_test.sh` on an emulator. The script installs the
+  APK that is already built, so without a new build it tests old code.
 - Live test the change yourself: run the app on an emulator and use the
   changed feature the way a user would. Tests passing is not a live test, and
   the developer does not do it for you.
@@ -50,7 +54,10 @@ task. GitHub does not enforce them; you do.
 - Merge only after another person's account has posted an approving GitHub
   review, the author and the reviewer have both live tested and shown proof,
   and CI is green.
-- Never merge a change that has not been live tested, however small.
+- Never merge a change that has not been live tested, however small. The one
+  exception is a PR that changes only documents (`.md` files): it has nothing to
+  run, so instead of live testing, the author and the reviewer each check its
+  facts, commands and links and write in the PR what they checked.
 
 ## UI theme
 
@@ -75,8 +82,6 @@ task. GitHub does not enforce them; you do.
 
 - In `lib/ui/strings.dart`, which everyone edits, keep your strings in one
   block per feature.
-- Do not change Kotlin files until PR #90 is merged. It moves them all to a
-  new package.
 
 ## Privacy and secrets
 

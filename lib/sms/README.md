@@ -21,7 +21,7 @@
 | `cleanup_record.dart` | Remembers that the cleanup checked every message, with which rules, and after which change of the default SMS app (`cleanup_done.txt`), so it does not run at every start |
 | `background.dart` | Loads the bundled rule filter once and runs the handler in the headless engine |
 
-The Kotlin side of the channel is `android/app/src/main/kotlin/com/safesms/app/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
+The Kotlin side of the channel is `android/app/src/main/kotlin/com/technion/scamurai/sms/` (`SmsChannel` passes calls to `SmsStore`, which queries the Telephony provider).
 
 - Reading needs `READ_SMS`; writing (sent messages, safe incoming messages) only works once SafeSMS is the **default SMS app**. Until then reads return an empty list.
 - Picture messages are read and stored by `MmsStore.kt`. The app shows only those it received itself: older ones never went through the filter. A group message shows in the conversation with its sender.
