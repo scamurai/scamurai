@@ -326,9 +326,27 @@ void main() {
   });
 
   test('the note starts with the warning, which a small phone shows above '
-      'the keyboard', () {
-    expect(Strings.he.pinChooseNote, startsWith('אי אפשר לשחזר את הקוד.'));
-    expect(Strings.ar.pinChooseNote, startsWith('لا يمكن استعادة الرمز.'));
+      'the keyboard, then says to write the PIN down and what it protects', () {
+    for (final (strings, parts) in [
+      (
+        Strings.he,
+        [
+          'אי אפשר לשחזר את הקוד.',
+          'רשמו אותו במקום בטוח.',
+          'הקוד מגן על ההגדרות ועל ההודעות שנחסמו כהונאה.',
+        ],
+      ),
+      (
+        Strings.ar,
+        [
+          'لا يمكن استعادة الرمز.',
+          'اكتبه في مكان آمن.',
+          'يحمي الرمز الإعدادات والرسائل المحظورة كاحتيال.',
+        ],
+      ),
+    ]) {
+      expect(strings.pinChooseNote, parts.join(' '));
+    }
   });
 
   for (final locale in supportedLanguages) {
