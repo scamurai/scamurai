@@ -132,7 +132,8 @@ ThemeData buildSafeSmsTheme() {
         backgroundColor: kPrimaryColor,
         foregroundColor: Colors.white,
         minimumSize: const Size(64, 64),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        // The space above and below shows when large text takes two lines.
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kButtonRadius),
