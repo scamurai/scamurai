@@ -153,11 +153,17 @@ void main() {
   });
 
   test('the note is honest and does not mention AI', () {
-    for (final strings in [Strings.he, Strings.ar]) {
+    for (final (strings, folder) in [
+      (Strings.he, 'לתיקיית הספאם'),
+      (Strings.ar, Strings.ar.spamFolder),
+    ]) {
       expect(strings.modeFilterNote, contains('100%'));
       for (final number in ['22', '23', '21']) {
         expect(strings.modeFilterNumbers, contains(number));
       }
+      // Both notes call the folder by the name it has on the screen.
+      expect(strings.modeStrictNote, contains(folder));
+      expect(strings.modeFilterNote, contains(folder));
       final all = strings.modeFilterNote + strings.modeFilterNumbers;
       for (final word in ['AI', 'בינה', 'ذكاء']) {
         expect(all, isNot(contains(word)));
