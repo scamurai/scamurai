@@ -402,10 +402,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// with the phone's text size, because the messages do too.
   static const _fullHeaderMinHeight = 460.0;
 
-  /// Below this height, such as on a phone on its side, the messages would
-  /// have no room beside the sender's bar.
+  /// Below this height, such as on a phone on its side or a small one with
+  /// very large text, the messages would have no room beside the sender's bar.
   static double _shortHeight(TextScaler textScaler) =>
-      260 + textScaler.scale(140);
+      260 + 220 * _growth(textScaler);
+
+  /// How much larger the messages are than at the normal text size. Android
+  /// makes large sizes grow less than small ones, so a height such as 460
+  /// must not be scaled as if it were a text size.
+  static double _growth(TextScaler textScaler) =>
+      textScaler.scale(kBodyTextSize) / kBodyTextSize;
 
   Widget _scaffold(BuildContext context, Strings strings) {
     final textScaler = MediaQuery.textScalerOf(context);
@@ -416,9 +422,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compact =
-                _searching ||
-                constraints.maxHeight < textScaler.scale(_fullHeaderMinHeight);
             final short = constraints.maxHeight < _shortHeight(textScaler);
             // At the top, far from the reply box, so that it is not pressed
             // by mistake while writing. The messages start under it. On a
@@ -434,6 +437,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   )
                 : null;
             final fixedBar = short ? null : senderBar;
+            // The picture gives way sooner when the bar needs room as well.
+            final compact =
+                _searching ||
+                short ||
+                constraints.maxHeight <
+                    textScaler.scale(_fullHeaderMinHeight) +
+                        (fixedBar == null ? 0 : 100);
             final floating = !compact && fixedBar == null;
             // Room above the oldest message, clear of the floating header.
             final top = !floating
