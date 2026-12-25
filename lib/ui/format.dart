@@ -8,15 +8,38 @@ String formatMessageTime(
   DateTime? now,
 }) {
   final today = now ?? DateTime.now();
-  final day = DateTime(time.year, time.month, time.day);
-  final startOfToday = DateTime(today.year, today.month, today.day);
-  final daysAgo = startOfToday.difference(day).inDays;
+  // In UTC every day has 24 hours, also when the clocks change here.
+  final day = DateTime.utc(time.year, time.month, time.day);
+  final daysAgo = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(day).inDays;
 
   if (daysAgo <= 0) return formatClock(time);
   if (daysAgo == 1) return yesterday;
   if (time.year == today.year) return '${time.day}.${time.month}';
   return '${time.day}.${time.month}.${time.year % 100}';
 }
+
+/// Formats the day of [time] for the line above a day's messages: the words
+/// [today] and [yesterday], otherwise the date as in [formatMessageTime].
+String formatDay(
+  DateTime time, {
+  required String today,
+  required String yesterday,
+  DateTime? now,
+}) {
+  final current = now ?? DateTime.now();
+  if (isSameDay(time, current)) return today;
+  // A message can come from a phone whose clock is ahead.
+  if (time.isAfter(current)) return '${time.day}.${time.month}';
+  return formatMessageTime(time, yesterday: yesterday, now: current);
+}
+
+/// Whether [a] and [b] are on the same day.
+bool isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 /// Formats the clock time of [time] as `HH:mm`.
 String formatClock(DateTime time) {

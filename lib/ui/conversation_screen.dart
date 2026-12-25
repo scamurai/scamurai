@@ -720,6 +720,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 hasTail: hasTail,
                 highlight: isMatch ? _query.trim() : null,
                 isCurrentResult: isMatch && _matchIds[_current] == message.id,
+                showDay: false,
               );
               if (!warnUnderPicture) return bubble;
               return Column(
@@ -728,14 +729,26 @@ class _ConversationScreenState extends State<ConversationScreen> {
               );
             },
           );
-          return _Tracked(
+          final row = _reportable(
+            message,
+            message.isIncoming ? _received(message, bubble) : bubble,
+          );
+          final startsDay =
+              at == 0 ||
+              !isSameDay(messages[at - 1].timestamp, message.timestamp);
+          // The heading is outside: a search scrolls to the message alone.
+          return Column(
             key: ValueKey(message.id),
-            id: message.id,
-            built: _built,
-            child: _reportable(
-              message,
-              message.isIncoming ? _received(message, bubble) : bubble,
-            ),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (startsDay) DayHeading(message.timestamp),
+              _Tracked(
+                key: const ValueKey('message'),
+                id: message.id,
+                built: _built,
+                child: row,
+              ),
+            ],
           );
         },
       ),

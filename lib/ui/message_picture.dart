@@ -85,12 +85,6 @@ class _Time extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = message.timestamp;
-    final day = formatMessageTime(
-      time,
-      yesterday: Strings.of(context).yesterday,
-    );
-    final clock = formatClock(time);
     return Align(
       alignment: message.isIncoming
           ? AlignmentDirectional.centerStart
@@ -98,7 +92,7 @@ class _Time extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(34, 3, 34, 12),
         child: Text(
-          day == clock ? clock : '$day $clock',
+          formatClock(message.timestamp),
           style: const TextStyle(
             fontSize: kMinTextSize,
             color: kIncomingTimeColor,

@@ -59,6 +59,7 @@ void main() {
       ar.toNumber,
       ar.writeTo,
       ar.noContactsFound,
+      ar.today,
       ar.yesterday,
       ar.setupTitle,
       ar.setupExplanation,
