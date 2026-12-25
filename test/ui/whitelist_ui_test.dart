@@ -210,6 +210,9 @@ void main() {
       testWidgets('the trust button is at the top, far from the reply box, and '
           'covers no message (text size $textScale)', (tester) async {
         smallPhone(tester, textScale: textScale);
+        // On a small one with large text it scrolls with the messages; see
+        // landscape_conversation_test.dart.
+        if (textScale > 1) tester.view.physicalSize = const Size(393, 807);
         await pumpApp(tester);
         await tester.scrollUntilVisible(
           find.text('+972500000099'),
