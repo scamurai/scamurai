@@ -721,16 +721,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
           final startsDay =
               at == 0 ||
               !isSameDay(messages[at - 1].timestamp, message.timestamp);
-          return _Tracked(
+          // The heading is outside: a search scrolls to the message alone.
+          return Column(
             key: ValueKey(message.id),
-            id: message.id,
-            built: _built,
-            child: startsDay
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [DayHeading(message.timestamp), row],
-                  )
-                : row,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (startsDay) DayHeading(message.timestamp),
+              _Tracked(
+                key: const ValueKey('message'),
+                id: message.id,
+                built: _built,
+                child: row,
+              ),
+            ],
           );
         },
       ),
