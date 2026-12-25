@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'message_repository.dart';
 
@@ -44,6 +45,23 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<List<Message>> search(
+    String text, {
+    String? address,
+    int limit = messagePageSize,
+  }) async {
+    final needle = text.trim().toLowerCase();
+    if (needle.isEmpty) return const [];
+    final found =
+        _messages
+            .where((m) => address == null || m.address == address)
+            .where((m) => m.body.toLowerCase().contains(needle))
+            .toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return found.take(limit).toList();
+  }
+
+  @override
   Future<void> send(String address, String body) async {
     final known = _messages.where((m) => m.address == address);
     _store(
@@ -72,6 +90,9 @@ class FakeMessageRepository implements MessageRepository {
 
   @override
   Future<void> saveIncoming(Message message) async => _store(message);
+
+  @override
+  Future<Uint8List?> picture(String id) async => null;
 
   @override
   Future<String?> contactName(String address) async {

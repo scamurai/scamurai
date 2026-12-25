@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/ui/app.dart';
@@ -55,6 +56,73 @@ void main() {
     expect(find.text(Strings.he.inboxTitle), findsOneWidget);
   });
 
+  group('through the Android channel', () {
+    const channel = MethodChannel('safesms/open');
+    String? launch;
+
+    setUp(() {
+      launch = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method != 'takeLaunchConversation') return null;
+            final address = launch;
+            launch = null;
+            return address;
+          });
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, null);
+      channel.setMethodCallHandler(null);
+    });
+
+    /// What `MainActivity.onNewIntent` sends.
+    Future<void> tapFromAndroid(WidgetTester tester, String address) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(
+            MethodCall('openConversation', address),
+          ),
+          (_) {},
+        );
+
+    String openAddress(WidgetTester tester) => tester
+        .widget<ConversationScreen>(find.byType(ConversationScreen))
+        .address;
+
+    testWidgets('a tap that arrives before the inbox is ready opens its '
+        'conversation, once', (tester) async {
+      final taps = AndroidNotificationTaps();
+      // Android had closed the app: the tap comes while it is starting. An
+      // older launch must not win over it.
+      launch = '+972500000099';
+      await tapFromAndroid(tester, '+972500000001');
+      await tester.pumpWidget(
+        SafeSmsApp(repository: FakeMessageRepository(), notificationTaps: taps),
+      );
+      await tester.pumpAndSettle();
+      expect(openAddress(tester), '+972500000001');
+      expect(await taps.takeLaunchConversation(), isNull);
+    });
+
+    testWidgets('a tap while the inbox is open still opens its conversation', (
+      tester,
+    ) async {
+      final taps = AndroidNotificationTaps();
+      await tester.pumpWidget(
+        SafeSmsApp(repository: FakeMessageRepository(), notificationTaps: taps),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ConversationScreen), findsNothing);
+      await tapFromAndroid(tester, '+972500000001');
+      await tester.pumpAndSettle();
+      expect(openAddress(tester), '+972500000001');
+      expect(await taps.takeLaunchConversation(), isNull);
+    });
+  });
+
   testWidgets('a chat opened from a notification shows the contact name and '
       'label, not the number', (tester) async {
     await tester.pumpWidget(
@@ -67,7 +135,7 @@ void main() {
     expect(find.byType(ConversationScreen), findsOneWidget);
     expect(find.text('מיכל'), findsWidgets);
     expect(find.text('+972500000001'), findsNothing);
-    expect(find.text(Strings.he.knownContact), findsOneWidget);
+    expect(find.text(Strings.he.knownContact), findsWidgets);
   });
 
   testWidgets('a chat with no messages yet asks the contacts for the name', (

@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'about_screen.dart';
 import 'compose_screen.dart';
 import 'conversation_screen.dart';
 import 'format.dart';
+import 'highlight.dart';
+import 'message_picture.dart';
+import 'message_trust.dart';
 import 'notification_taps.dart';
+import 'scam_link_warning.dart';
+import 'settings_screen.dart';
+import 'spam_folder_screen.dart';
 import 'strings.dart';
 import 'theme.dart';
+import 'whitelist_scope.dart';
 import 'widgets.dart';
 
 /// The list of conversations, newest first. Updates live when a message is
@@ -41,6 +49,33 @@ class _InboxScreenState extends State<InboxScreen> {
   StreamSubscription<Message>? _subscription;
   StreamSubscription<String>? _tapSubscription;
 
+  /// Reads the names again when the user returns to the app: they may have
+  /// just saved a sender as a contact.
+  late final AppLifecycleListener _lifecycle;
+
+  /// Number of the newest [_load]; older loads drop their result.
+  int _loadGeneration = 0;
+
+  /// How many [_load] calls are waiting for the repository.
+  int _loadsRunning = 0;
+
+  /// True while the search bar is open (the "new message" button hides).
+  bool _searching = false;
+  final _searchController = TextEditingController();
+
+  /// The text searched for, as typed.
+  String _query = '';
+
+  /// Messages whose text contains [_query], newest first; null while the
+  /// search for the current text is still running.
+  List<Message>? _messageHits;
+
+  /// Number of the newest message search; older ones drop their result.
+  int _searchGeneration = 0;
+
+  /// Waits for a pause in typing before searching the SMS store.
+  Timer? _searchDelay;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +87,7 @@ class _InboxScreenState extends State<InboxScreen> {
       });
     }
     _subscription = widget.repository.newMessages.listen(_onNewMessage);
+    _lifecycle = AppLifecycleListener(onResume: _load);
     _load();
   }
 
@@ -59,21 +95,30 @@ class _InboxScreenState extends State<InboxScreen> {
   void dispose() {
     _subscription?.cancel();
     _tapSubscription?.cancel();
+    _lifecycle.dispose();
+    _searchDelay?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
-  /// Moves the conversation of [message] to the top with it as the preview,
-  /// without reading the whole SMS store again (that made the open chat
-  /// stutter on every new message). Unknown senders still reload.
+  /// Shows [message] as the preview of its conversation and moves that to its
+  /// place by time, usually the top, without reading the whole SMS store again
+  /// (that made the open chat stutter on every new message). Unknown senders
+  /// still reload.
   void _onNewMessage(Message message) {
     final conversations = _conversations;
     final index =
         conversations?.indexWhere((c) => c.address == message.address) ?? -1;
-    if (conversations == null || index < 0) {
-      _load();
+    // A load that is still running may have read the store before this
+    // message was saved; start a newer one so its result is not shown.
+    if (conversations == null || index < 0 || _loadsRunning > 0) _load();
+    if (conversations == null || index < 0) return;
+    final previous = conversations[index];
+    // A message released from the spam folder can be older than the preview.
+    if (message.id != previous.id &&
+        message.timestamp.isBefore(previous.timestamp)) {
       return;
     }
-    final previous = conversations[index];
     final updated = Message(
       id: message.id,
       address: message.address,
@@ -81,19 +126,29 @@ class _InboxScreenState extends State<InboxScreen> {
       timestamp: message.timestamp,
       isIncoming: message.isIncoming,
       contactName: message.contactName ?? previous.contactName,
+      pictures: message.pictures,
+      hasOtherFile: message.hasOtherFile,
     );
-    setState(() {
-      _conversations = [
-        updated,
-        for (var i = 0; i < conversations.length; i++)
-          if (i != index) conversations[i],
-      ];
-    });
+    final others = [...conversations]..removeAt(index);
+    final newer = others
+        .takeWhile((c) => c.timestamp.isAfter(updated.timestamp))
+        .length;
+    setState(() => _conversations = others..insert(newer, updated));
   }
 
+  /// Reads the conversations again. Reads can finish out of order, so only
+  /// the result of the newest load is shown: an older one that lands late
+  /// would put back a list without the latest message.
   Future<void> _load() async {
-    final conversations = await widget.repository.conversations();
-    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    _loadsRunning++;
+    final List<Message> conversations;
+    try {
+      conversations = await widget.repository.conversations();
+    } finally {
+      _loadsRunning--;
+    }
+    if (!mounted || generation != _loadGeneration) return;
     setState(() => _conversations = conversations);
   }
 
@@ -118,7 +173,9 @@ class _InboxScreenState extends State<InboxScreen> {
     await _load();
   }
 
-  Future<void> _open(Message latest) async {
+  /// Opens the conversation of [latest]. From a search result, [searchFor]
+  /// opens it with that search showing, at the tapped message [latest].
+  Future<void> _open(Message latest, {String? searchFor}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ConversationScreen(
@@ -126,25 +183,144 @@ class _InboxScreenState extends State<InboxScreen> {
           address: latest.address,
           contactName: latest.contactName,
           onSeen: widget.notificationTaps?.clear,
+          searchFor: searchFor,
+          showMessageId: searchFor == null ? null : latest.id,
         ),
       ),
     );
     await _load();
+    if (_searching) _searchMessages(_query, delay: Duration.zero);
+  }
+
+  // ---------------------------------------------------------------- search
+
+  void _openSearch() => setState(() => _searching = true);
+
+  void _closeSearch() {
+    _searchDelay?.cancel();
+    _searchGeneration++;
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _query = '';
+      _messageHits = null;
+    });
+  }
+
+  void _onQueryChanged(String text) {
+    setState(() {
+      _query = text;
+      _messageHits = null;
+    });
+    _searchMessages(text);
+  }
+
+  /// Searches the text of every message, after a short pause in typing so
+  /// the SMS store is not read on every letter.
+  void _searchMessages(
+    String text, {
+    Duration delay = const Duration(milliseconds: 300),
+  }) {
+    _searchDelay?.cancel();
+    final generation = ++_searchGeneration;
+    if (text.trim().isEmpty) return;
+    _searchDelay = Timer(delay, () async {
+      List<Message> hits;
+      try {
+        hits = await widget.repository.search(text.trim());
+      } catch (e) {
+        // Show "nothing found" rather than a spinner that never stops.
+        debugPrint('SafeSMS: inbox search failed: $e');
+        hits = const [];
+      }
+      if (!mounted || generation != _searchGeneration) return;
+      setState(() => _messageHits = hits);
+    });
+  }
+
+  /// Conversations whose contact name or number has [_query] in it. A
+  /// number matches however it is written: 050-123, 050123 or +97250123.
+  List<Message> _matchingConversations(List<Message> conversations) {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return const [];
+    final digits = _localDigits(query);
+    final isNumber =
+        digits.length >= 2 && RegExp(r'^[\d\s+\-()]+$').hasMatch(query);
+    return [
+      for (final c in conversations)
+        if ((c.contactName?.toLowerCase().contains(query) ?? false) ||
+            c.address.toLowerCase().contains(query) ||
+            (isNumber && _localDigits(c.address).contains(digits)))
+          c,
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.inboxTitle)),
-      body: _body(strings),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _compose,
-        icon: const Icon(Icons.edit, size: 28),
-        label: Text(strings.newMessage),
+    return PopScope(
+      // While searching, "back" closes the search, not the app.
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: _searching
+              ? _searchBody(strings)
+              : Column(
+                  children: [
+                    _header(strings),
+                    if (SpamFolderScreen.isAvailable(context))
+                      const SpamFolderRow(),
+                    Expanded(child: _body(strings)),
+                  ],
+                ),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+        floatingActionButton: _searching
+            ? null
+            : FloatingPillButton(
+                icon: Icons.edit_outlined,
+                label: strings.newMessage,
+                onPressed: _compose,
+              ),
       ),
     );
   }
+
+  /// The large title, with settings and search across from it. "About" is
+  /// inside settings: a third button does not fit on a small phone.
+  Widget _header(Strings strings) => LargeTitleHeader(
+    title: strings.inboxTitle,
+    trailing: ConstrainedBox(
+      // With large text the word "search" is cut before the title is lost.
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 2 / 3,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (WhitelistScope.maybeOf(context) != null)
+            GlassIconButton.icon(
+              icon: Icons.settings,
+              label: strings.settings,
+              onPressed: () => SettingsScreen.open(context),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.info_outline, color: kQuietTextColor),
+              tooltip: strings.about,
+              onPressed: () => AboutScreen.open(context),
+            ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: SearchPill(label: strings.searchAll, onTap: _openSearch),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _compose() async {
     await Navigator.of(context).push(
@@ -161,14 +337,18 @@ class _InboxScreenState extends State<InboxScreen> {
   Widget _body(Strings strings) {
     final conversations = _conversations;
     if (conversations == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingIndicator();
     }
     if (conversations.isEmpty) {
-      return Center(child: Text(strings.inboxEmpty));
+      return EmptyState(
+        icon: Icons.forum_outlined,
+        message: strings.inboxEmpty,
+      );
     }
-    return ListView.separated(
+    return ListView.builder(
+      // Room to scroll the last row clear of the floating button.
+      padding: const EdgeInsets.only(bottom: 100),
       itemCount: conversations.length,
-      separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) => _ConversationTile(
         latest: conversations[index],
         onTap: () => _open(conversations[index]),
@@ -177,6 +357,157 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 }
 
+extension on _InboxScreenState {
+  /// The search bar, and under it: the matching conversations, then the
+  /// matching messages. With no text typed yet, the usual list.
+  Widget _searchBody(Strings strings) {
+    final query = _query.trim();
+    final conversations = _matchingConversations(_conversations ?? const []);
+    final hits = _messageHits;
+    final results = <Widget>[];
+    if (query.isNotEmpty) {
+      if (conversations.isNotEmpty) {
+        results.add(SectionHeading(strings.searchConversations));
+        for (final c in conversations) {
+          results.add(_ConversationTile(latest: c, onTap: () => _open(c)));
+        }
+      }
+      if (hits == null) {
+        results.add(
+          const Padding(padding: EdgeInsets.all(24), child: LoadingIndicator()),
+        );
+      } else if (hits.isNotEmpty) {
+        results.add(SectionHeading(strings.searchMessages));
+        for (final m in hits) {
+          results
+            ..add(
+              _MessageHitTile(
+                message: m,
+                query: query,
+                onTap: () => _open(m, searchFor: query),
+              ),
+            )
+            ..add(const Divider(height: 1));
+        }
+      } else if (conversations.isEmpty) {
+        results.add(
+          EmptyState(
+            icon: Icons.search_off,
+            message: strings.searchNothingFound,
+          ),
+        );
+      }
+    }
+    return Column(
+      children: [
+        Material(
+          color: kSearchPanelColor,
+          elevation: 2,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: SearchField(
+              controller: _searchController,
+              hint: strings.searchAllHint,
+              closeLabel: strings.closeSearch,
+              onChanged: _onQueryChanged,
+              onClose: _closeSearch,
+            ),
+          ),
+        ),
+        Expanded(
+          child: query.isEmpty
+              ? _body(strings)
+              : ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: results,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Digits of a phone number as written inside the country: +972 50... and
+/// 050... both give 50...
+String _localDigits(String text) {
+  var digits = text.replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('972')) digits = digits.substring(3);
+  if (digits.length > 1 && digits.startsWith('0')) digits = digits.substring(1);
+  return digits;
+}
+
+/// One message found by the search: who it is with, when, and the text
+/// around the match with the searched words marked.
+class _MessageHitTile extends StatelessWidget {
+  const _MessageHitTile({
+    required this.message,
+    required this.query,
+    required this.onTap,
+  });
+
+  final Message message;
+  final String query;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    final snippet = snippetAround(message.body, query);
+    final text = message.isIncoming ? snippet : '${strings.youPrefix}$snippet';
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final marked = highlightSpan(text, query);
+    return TappableRow(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SenderName(
+                    address: message.address,
+                    contactName: message.contactName,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  formatMessageTime(
+                    message.timestamp,
+                    yesterday: strings.yesterday,
+                  ),
+                  style: const TextStyle(
+                    fontSize: kMinTextSize,
+                    color: kQuietTextColor,
+                  ),
+                ),
+              ],
+            ),
+            if (message.isIncoming) MessageTrustLabel(message),
+            const SizedBox(height: 6),
+            marked == null
+                ? Text(
+                    text,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  )
+                : Text.rich(
+                    marked,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One conversation in the list: who, when, and the newest message.
 class _ConversationTile extends StatelessWidget {
   const _ConversationTile({required this.latest, required this.onTap});
 
@@ -186,82 +517,38 @@ class _ConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    final preview = latest.isIncoming
-        ? latest.body
-        : '${strings.youPrefix}${latest.body}';
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Avatar(contactName: latest.contactName),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SenderName(
-                          address: latest.address,
-                          contactName: latest.contactName,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        formatMessageTime(
-                          latest.timestamp,
-                          yesterday: strings.yesterday,
-                        ),
-                        style: const TextStyle(
-                          fontSize: kMinTextSize,
-                          color: Color(0xFF333333),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (latest.contactName != null) ...[
-                    const SizedBox(height: 4),
-                    const KnownContactLabel(),
-                  ],
-                  const SizedBox(height: 6),
-                  Text(
-                    preview,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    final text = messageText(latest, strings);
+    final preview = latest.isIncoming ? text : '${strings.youPrefix}$text';
+    final trust = trustLevelOf(context, latest);
+    // The user's own message needs no label, but the row still says who a
+    // contact or a trusted sender is.
+    final showTrust =
+        latest.isIncoming ||
+        trust == TrustLevel.knownContact ||
+        trust == TrustLevel.trustedSender;
+    return PersonRow(
+      avatar: ContactAvatar(contactName: latest.contactName),
+      title: SenderName(
+        address: latest.address,
+        contactName: latest.contactName,
       ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.contactName});
-
-  final String? contactName;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = contactName;
-    return CircleAvatar(
-      radius: 28,
-      backgroundColor: name != null ? kPrimaryColor : const Color(0xFF616161),
-      foregroundColor: Colors.white,
-      child: name != null && name.isNotEmpty
-          ? Text(
-              name.characters.first,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-            )
-          : const Icon(Icons.person, size: 32),
+      trailing: Text(
+        formatMessageTime(latest.timestamp, yesterday: strings.yesterday),
+        style: const TextStyle(fontSize: kMinTextSize, color: kQuietTextColor),
+      ),
+      lines: [
+        if (showTrust) MessageTrustLabel(latest),
+        const SizedBox(height: 2),
+        Text(
+          preview,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: kQuietTextColor),
+        ),
+      ],
+      onTap: onTap,
     );
   }
 }

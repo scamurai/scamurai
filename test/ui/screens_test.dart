@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -8,6 +10,9 @@ import 'package:safesms/ui/theme.dart';
 import 'package:safesms/ui/strings.dart';
 
 Future<FakeMessageRepository> _pumpApp(WidgetTester tester) async {
+  // Tall enough for every sample conversation.
+  tester.view.physicalSize = const Size(2400, 2700);
+  addTearDown(tester.view.reset);
   final repo = FakeMessageRepository();
   await tester.pumpWidget(SafeSmsApp(repository: repo));
   await tester.pumpAndSettle();
@@ -30,12 +35,13 @@ void main() {
     expect(find.text('+972500000099'), findsOneWidget);
   });
 
-  testWidgets('known contacts get the label, unknown senders do not', (
+  testWidgets('known contacts and unknown senders each get their label', (
     tester,
   ) async {
     await _pumpApp(tester);
     // Three saved contacts in the fake data: מיכל, יונתן, רחל.
     expect(find.text(Strings.he.knownContact), findsNWidgets(3));
+    expect(find.text(Strings.he.unknownSender), findsNWidgets(2));
   });
 
   testWidgets('no text on the inbox is smaller than 20', (tester) async {
@@ -57,6 +63,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('בוקר טוב אמא, איך ישנת?'), findsOneWidget);
     expect(find.text('אל תשכחי לקחת את הכדורים'), findsOneWidget);
+    expect(find.byType(ReplyBox), findsOneWidget);
+  });
+
+  testWidgets('"send" shows only once something is written', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.send), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(find.text(Strings.he.send), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'תודה');
+    await tester.pump();
     expect(find.text(Strings.he.send), findsOneWidget);
   });
 
@@ -66,6 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'תודה רבה!');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
 
@@ -107,6 +129,7 @@ void main() {
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('0501112222'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'היי');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
     expect(find.text('היי'), findsOneWidget);
@@ -130,9 +153,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReplyBox), findsOneWidget);
     expect(find.text('רחל'), findsOneWidget);
+    // Once, with her name.
     expect(find.text(Strings.he.knownContact), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'מגיעה עוד שעה');
+    await tester.pump();
     await tester.tap(find.text(Strings.he.send));
     await tester.pumpAndSettle();
     expect(find.text('מגיעה עוד שעה'), findsOneWidget);
@@ -264,6 +289,90 @@ void main() {
     expect(find.text('הודעה חדשה למעלה'), findsOneWidget);
     expect(repo.conversationReads, reads);
   });
+
+  testWidgets('a released older message does not become the preview or move '
+      'its conversation', (tester) async {
+    final repo = await _pumpApp(tester);
+    final before = tester.getTopLeft(find.text('Clinic')).dy;
+    await repo.saveIncoming(
+      Message(
+        id: 'released',
+        address: 'Clinic',
+        body: 'released from the spam folder',
+        timestamp: DateTime.now().subtract(const Duration(days: 9)),
+        isIncoming: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('released from the spam folder'), findsNothing);
+    expect(tester.getTopLeft(find.text('Clinic')).dy, before);
+  });
+
+  testWidgets('an older inbox load that finishes late does not overwrite a '
+      'newer one', (tester) async {
+    final repo = _HeldLoadsRepository();
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pump();
+    expect(repo.held, hasLength(1)); // The first load, still reading.
+
+    // A message from a new sender arrives and starts a second load.
+    await repo.saveIncoming(
+      Message(
+        id: 'late-1',
+        address: '+972500000077',
+        body: 'הגעתי',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+      ),
+    );
+    await tester.pump();
+    expect(repo.held, hasLength(2));
+
+    // The newer load finishes first, then the older one lands.
+    repo.held[1].complete();
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי'), findsOneWidget);
+    repo.held[0].complete();
+    await tester.pumpAndSettle();
+    expect(find.text('הגעתי'), findsOneWidget);
+    expect(find.text('+972500000077'), findsOneWidget);
+  });
+
+  testWidgets('a message that arrives while the inbox is loading is not '
+      'lost when that load finishes', (tester) async {
+    final repo = _HeldLoadsRepository()..hold = false;
+    await tester.pumpWidget(SafeSmsApp(repository: repo));
+    await tester.pumpAndSettle();
+
+    // Leaving a chat reloads the inbox; hold that load.
+    await tester.tap(find.text('רחל'));
+    await tester.pumpAndSettle();
+    repo.hold = true;
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(repo.held, hasLength(1));
+
+    // A listed sender writes while the load is still reading.
+    await repo.saveIncoming(
+      Message(
+        id: 'late-2',
+        address: '+972500000001',
+        body: 'אני בדרך',
+        timestamp: DateTime.now(),
+        isIncoming: true,
+        contactName: 'מיכל',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('אני בדרך'), findsOneWidget);
+
+    // The load that started before the message lands: the preview stays.
+    for (final gate in List.of(repo.held)) {
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('אני בדרך'), findsOneWidget);
+    }
+  });
 }
 
 class _CountingRepository extends FakeMessageRepository {
@@ -273,5 +382,27 @@ class _CountingRepository extends FakeMessageRepository {
   Future<List<Message>> conversations() {
     conversationReads++;
     return super.conversations();
+  }
+}
+
+/// A repository whose inbox reads wait until the test lets them finish, in
+/// any order. Each read takes its snapshot when it is asked for, like a
+/// real read that started before a later message was stored.
+class _HeldLoadsRepository extends FakeMessageRepository {
+  /// Reads that were asked for and not finished yet, oldest first.
+  final held = <Completer<void>>[];
+
+  /// When false, reads finish at once.
+  bool hold = true;
+
+  @override
+  Future<List<Message>> conversations() async {
+    final snapshot = await super.conversations();
+    if (hold) {
+      final gate = Completer<void>();
+      held.add(gate);
+      await gate.future;
+    }
+    return snapshot;
   }
 }

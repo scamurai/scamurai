@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Scheduled list downloads need a network and resume after a reboot. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- A2: read the SMS store, send SMS, show contact names -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -11,9 +15,11 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
-        android:label="SafeSMS"
+        android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -48,8 +54,13 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".lists.ListUpdateJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- A1: native pass-throughs every default SMS app must declare.
-             Only SmsDeliverReceiver does real work: it hands each SMS to Dart. -->
+             SmsDeliverReceiver and MmsDeliverReceiver hand each message to Dart. -->
         <receiver
             android:name=".receive.SmsDeliverReceiver"
             android:exported="true"
@@ -65,6 +76,27 @@
             <intent-filter>
                 <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
                 <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+        <!-- Downloading an MMS: the result, the file it is written to, trying again -->
+        <receiver
+            android:name=".receive.MmsDownloadReceiver"
+            android:exported="false" />
+        <provider
+            android:name=".receive.MmsFileProvider"
+            android:authorities="${applicationId}.mms"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <service
+            android:name=".receive.MmsRetryJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Android tells the old and the new default SMS app about the change -->
+        <receiver
+            android:name=".receive.DefaultSmsAppReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.action.DEFAULT_SMS_PACKAGE_CHANGED" />
             </intent-filter>
         </receiver>
         <!-- A2: Android's "sent / not sent" result for messages we send -->

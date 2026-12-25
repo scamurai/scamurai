@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 /// The inbox listens to it and opens that conversation, so a tap lands on
 /// the message instead of on the app's first screen.
 abstract interface class NotificationTaps {
-  /// The conversation of the notification that started the app, or null.
-  /// Answers once; later calls return null.
+  /// The conversation of the notification that started the app, or that was
+  /// tapped before anything listened to [taps]; null when there is none.
+  /// Answers once; later calls return null. Listen to [taps] first, so that
+  /// no tap is lost in between.
   Future<String?> takeLaunchConversation();
 
   /// Conversations of notifications tapped while the app is open.
@@ -26,7 +28,14 @@ class AndroidNotificationTaps implements NotificationTaps {
     : _channel = channel ?? const MethodChannel('safesms/open') {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'openConversation' && call.arguments is String) {
-        _taps.add(call.arguments as String);
+        final address = call.arguments as String;
+        // When Android had closed the app, the tap arrives while the app is
+        // still starting, before the inbox is there to open it.
+        if (_taps.hasListener) {
+          _taps.add(address);
+        } else {
+          _waiting = address;
+        }
       }
       return null;
     });
@@ -35,12 +44,21 @@ class AndroidNotificationTaps implements NotificationTaps {
   final MethodChannel _channel;
   final _taps = StreamController<String>.broadcast();
 
+  /// The last conversation tapped while nothing listened to [taps].
+  String? _waiting;
+
   @override
   Future<String?> takeLaunchConversation() async {
+    final waiting = _waiting;
+    _waiting = null;
     try {
-      return await _channel.invokeMethod<String>('takeLaunchConversation');
+      // Always asked, so that the older launch is not opened later.
+      final launch = await _channel.invokeMethod<String>(
+        'takeLaunchConversation',
+      );
+      return waiting ?? launch;
     } on PlatformException {
-      return null;
+      return waiting;
     }
   }
 

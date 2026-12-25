@@ -28,6 +28,9 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Pictures a failed golden test leaves behind
+/test/**/failures/
+
 # Symbolication related
 app.*.symbols
 
@@ -65,3 +68,9 @@ google-services.json
 /android/**/build/
 *.apk
 *.aab
+
+# Cloudflare Worker local state and secrets
+/.wrangler/
+/server/.wrangler/
+/server/.dev.vars*
+/server/.env*

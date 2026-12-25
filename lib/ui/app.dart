@@ -2,12 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../contacts/contacts_repository.dart';
+import '../filter/protection_mode.dart';
 import '../setup/default_sms_role.dart';
+import '../setup/pin_store.dart';
+import '../sms/hidden_messages.dart';
 import '../sms/message_repository.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
+import 'message_trust.dart';
+import 'mode_screen.dart';
+import 'message_links.dart';
 import 'notification_taps.dart';
+import 'pin_gate.dart';
+import 'report_button.dart';
+import 'scam_link_warning.dart';
+import 'spam_folder_screen.dart';
+import 'strings.dart';
 import 'theme.dart';
+import 'whitelist_scope.dart';
 
 /// The languages SafeSMS speaks. Both are right-to-left.
 const supportedLanguages = [Locale('he'), Locale('ar')];
@@ -36,6 +48,13 @@ class SafeSmsApp extends StatelessWidget {
     this.contacts,
     this.role,
     this.notificationTaps,
+    this.whitelist,
+    this.checkedMessages,
+    this.scamWebsites,
+    this.modeStore,
+    this.pinStore,
+    this.hiddenMessages,
+    this.reports,
     this.locale,
   });
 
@@ -51,6 +70,27 @@ class SafeSmsApp extends StatelessWidget {
   /// The default-SMS-app role, or null to skip setup.
   final DefaultSmsRole? role;
 
+  /// The trusted senders and websites; null hides their buttons.
+  final WhitelistController? whitelist;
+
+  /// Which messages passed the link checks; null means none (sample data).
+  final CheckedMessagesController? checkedMessages;
+
+  /// The known scam websites; null means no warnings (tests).
+  final ScamWebsitesController? scamWebsites;
+
+  /// Keeps the protection mode; null means the user is not asked for one.
+  final ProtectionModeStore? modeStore;
+
+  /// Keeps the PIN; null opens the settings without one (tests).
+  final PinStore? pinStore;
+
+  /// What the spam folder shows; null hides its button.
+  final HiddenMessages? hiddenMessages;
+
+  /// Reports websites and blocks senders; null hides the report buttons.
+  final ReportController? reports;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -60,13 +100,37 @@ class SafeSmsApp extends StatelessWidget {
     final contacts = this.contacts ?? FakeContactsRepository();
     final taps = notificationTaps;
     return MaterialApp(
-      title: 'SafeSMS',
+      title: Strings.appName,
       debugShowCheckedModeBanner: false,
       theme: buildSafeSmsTheme(),
       locale: locale,
       supportedLocales: supportedLanguages,
       localeListResolutionCallback: (locales, supported) => pickLocale(locales),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Around the navigator, so every screen finds it.
+      builder: (context, child) => WhitelistScope(
+        controller: whitelist,
+        child: CheckedMessagesScope(
+          controller: checkedMessages,
+          child: ModeScope(
+            store: modeStore,
+            canReadContacts: role?.canReadContacts,
+            child: PinScope(
+              store: pinStore,
+              child: HiddenMessagesScope(
+                messages: hiddenMessages,
+                child: ReportScope(
+                  controller: reports,
+                  child: ScamWebsitesScope(
+                    controller: scamWebsites,
+                    child: ContactsScope(contacts: contacts, child: child!),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       home: role == null
           ? InboxScreen(
               repository: repository,
@@ -78,6 +142,7 @@ class SafeSmsApp extends StatelessWidget {
               repository: repository,
               contacts: contacts,
               notificationTaps: taps,
+              modeStore: modeStore,
             ),
     );
   }

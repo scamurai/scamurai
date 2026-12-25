@@ -1,0 +1,10 @@
+﻿Dataset: test/data/sms_dataset.json (44 messages)
+Unsafe blocked: 22/23 (95.7%)
+Safe passed: 21/21 (100.0%)
+False blocks: 0/21 (0.0%)
+Exact verdict matches: 34/44
+Missed unsafe IDs: scam-23
+False-blocked safe IDs: none
+Sprint 0 numeric accuracy targets: PASS (>=90% unsafe blocked, no safe messages blocked).
+Confirm dataset labels and real-message sources manually.
+Phone timing and leak checks require separate device tests.

@@ -104,11 +104,43 @@ void main() {
     expect(blocked / unsafe, greaterThanOrEqualTo(0.9));
   });
 
-  test('saved contacts override even the domain blocklist', () {
-    expect(
-      filter.decide(sms('https://il-post-delivery.example', isContact: true)),
-      Verdict.safe,
-    );
+  test('every bundled host blocks links except from saved contacts', () {
+    final hosts = (jsonDecode(blocklistJson) as List).cast<String>();
+    expect(hosts, isNotEmpty);
+    final uniqueHosts = hosts.map((host) => host.toLowerCase()).toSet();
+    expect(uniqueHosts, hasLength(hosts.length));
+    for (final host in hosts) {
+      final link = 'https://$host/';
+      expect(filter.decide(sms(link)), Verdict.malicious, reason: host);
+      expect(filter.decide(sms('www.$host')), Verdict.malicious, reason: host);
+      expect(
+        filter.decide(sms(link, isContact: true)),
+        Verdict.safe,
+        reason: host,
+      );
+    }
+  });
+
+  test('official sites, shared shorteners and unrelated tenants pass', () {
+    for (final host in [
+      'israelpost.co.il',
+      'www.iec.co.il',
+      'service.kvish6.co.il',
+      'www.pango.co.il',
+      'www.leumi.co.il',
+      'www.btl.gov.il',
+      'www.max.co.il',
+      'www.golf-il.co.il',
+      'www.elal.com',
+      'www.gov.il',
+      'did.li',
+      'bit.ly',
+      'tinyurl.com',
+      'replit.app',
+      'another-project.replit.app',
+    ]) {
+      expect(filter.decide(sms('https://$host/')), Verdict.safe, reason: host);
+    }
   });
 
   test('ordinary unknown links, brands, urgency and OTPs alone pass', () {
@@ -121,6 +153,90 @@ void main() {
       '',
     ]) {
       expect(filter.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
+
+  test(
+    'offline rules hold international hosts, including trusted subdomains',
+    () {
+      final offline = RulesSmsFilter.fromJson('[]', '[]');
+      for (final text in [
+        'דוגמה.co.il',
+        'דוגמה.Com',
+        'דוגמה.net',
+        'مثال.org',
+        'пример.рф',
+        'pay.сom', // Cyrillic с
+        'pαy.shop', // Greek α
+        'пример.safe.example',
+        'ה-OTP.com',
+        'ה-OTP.אל:8443',
+        'ה-OTP.אל/x',
+        'https://בPartner.נתראה',
+        'bücher.example',
+        'pay.comשלום',
+        'xn--bcher-kva.example',
+        'מוכנה.Partner/x',
+        'מוכנה.Partner/',
+        'מוכנה.Partner./path',
+        'מוכנה.Partner?ref=123',
+        'מוכנה.Partner#section',
+        'קבלה.docx:8443',
+        'www.אושרה.Bank',
+        'https://מוכנה.Partner',
+        'пример.рф/x',
+        'www.דוגמה.com/שלום',
+        'https://مثال.com/track',
+        'https://www.gov.il/a пример.рф:8080/x',
+        'https://xn--bcher-kva.gov.il/x',
+        'https://לgov.il/x',
+        'пример。safe.example/x',
+        'пример．рф',
+        'whatsapp://send?text=https://пример.рф/x',
+      ]) {
+        expect(offline.decide(sms(text)), Verdict.suspicious, reason: text);
+        expect(
+          offline.decide(sms(text, isContact: true)),
+          Verdict.safe,
+          reason: text,
+        );
+      }
+    },
+  );
+
+  test('a missing space or filename alone does not hide an SMS', () {
+    for (final text in [
+      'החשבונית מוכנה.Partner',
+      'העסקה אושרה.Bank Leumi',
+      'הקוד שלך מוכן.Google',
+      'הקובץ קבלה.docx מחכה',
+      'ההזמנה נשלחה.KSP',
+      'הזינו את ה-OTP.אל תשתפו',
+      'הזמנתך ב-KSP.להסרה השיבו 1',
+      'תודה שקנית בPartner.נתראה',
+      'הורידו את ה-App.תודה',
+      'קוד ה-SMS.תקף לשעה',
+      'كود ال-SMS.صالح لساعة',
+      'המסמך מצורף.xlsx',
+      'تمت العملية.Bank',
+    ]) {
+      expect(filter.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
+
+  test('ordinary text and international navigation remain safe offline', () {
+    final offline = RulesSmsFilter.fromJson('[]', '[]');
+    for (final text in [
+      'היכנסו לgov.il/a.',
+      'https://gov.il/a לפרטים ב-gov.il',
+      'לפרטים.https://gov.il/a',
+      'لديك موعد.للتفاصيل https://gov.il/a',
+      'תודה.Dan https://www.gov.il/x',
+      'מצורפת חשבונית.pdf לצפייה https://www.gov.il/x',
+      'https://www.gov.il/דף?שם=דנה#صفحة',
+      'https://www.gov.il/?next=https://пример.рф',
+    ]) {
+      expect(offline.decide(sms(text)), Verdict.safe, reason: text);
     }
   });
 

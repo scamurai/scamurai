@@ -1,0 +1,17 @@
+{
+  "name": "scamurai-link-reputation",
+  "private": true,
+  "description": "Hostname-only reputation checks for Scamurai (#130).",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "tldts": "7.6.10"
+  }
+}

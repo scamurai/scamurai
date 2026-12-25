@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/filter/fake_sms_filter.dart';
+import 'package:safesms/filter/reputation_filter.dart';
 import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
@@ -84,6 +86,94 @@ void main() {
     final blocked = await hidden.all();
     expect(blocked.single.sender, 'IsraelPost');
     expect(blocked.single.verdict, 'malicious');
+  });
+
+  test(
+    'an unknown link is stored once and never shown when the server is off',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final endpoint = 'http://127.0.0.1:${server.port}';
+      await server.close();
+      final reputation = ReputationFilter.fromEndpoint(
+        endpoint,
+        allowLoopbackHttp: true,
+      )!;
+      handler = IncomingSmsHandler(
+        filter: const FakeSmsFilter(),
+        checkReputation: reputation.check,
+        repository: repo,
+        hiddenStore: hidden,
+        lookupContact: (_) async => null,
+        notify: (address, title, body) async => notifications.add(body),
+      );
+      final before = await storedCount();
+      expect(
+        await handler.handle(
+          sender: '+972500000077',
+          body: 'Read example.com/article',
+          timestamp: DateTime.utc(2026, 12, 15),
+        ),
+        Verdict.suspicious,
+      );
+      expect(await storedCount(), before);
+      expect(notifications, isEmpty);
+      expect((await hidden.all()).single.verdict, 'suspicious');
+    },
+  );
+
+  test('a scam the timeout already hid is left alone', () async {
+    final before = await storedCount();
+    await handler.handle(
+      sender: 'IsraelPost',
+      body: 'SCAM: pay now http://bad.example',
+      timestamp: DateTime(2026, 11, 27, 12),
+      claim: () async => false,
+    );
+    expect(await storedCount(), before);
+    expect(notifications, isEmpty);
+    expect(await hidden.all(), isEmpty);
+  });
+
+  test('a safe message the timeout hid is delivered late, '
+      'and leaves the hidden store', () async {
+    final time = DateTime(2026, 11, 27, 12);
+    BlockedSms timedOut(String body) => BlockedSms(
+      sender: '+972500000001',
+      body: body,
+      timestamp: time,
+      verdict: 'timeout',
+    );
+    // What the native side wrote when its timeout fired.
+    await hidden.add(timedOut('another one'));
+    await hidden.add(timedOut('אני בדרך'));
+    final before = await storedCount();
+
+    final verdict = await handler.handle(
+      sender: '+972500000001',
+      body: 'אני בדרך',
+      timestamp: time,
+      claim: () async => false,
+    );
+
+    expect(verdict, Verdict.safe);
+    expect(await storedCount(), before + 1);
+    expect(notifications, ['מיכל: אני בדרך']);
+    expect((await hidden.all()).single.body, 'another one');
+  });
+
+  test('a claimed message is handled as usual', () async {
+    var asked = 0;
+    await handler.handle(
+      sender: 'IsraelPost',
+      body: 'SCAM: pay now http://bad.example',
+      timestamp: DateTime(2026, 11, 27, 12),
+      claim: () async {
+        asked++;
+        return true;
+      },
+    );
+    expect(asked, 1);
+    expect((await hidden.all()).single.verdict, 'malicious');
   });
 
   test('a failing contact lookup counts as unknown, not a crash', () async {
@@ -211,6 +301,48 @@ void main() {
     expect(kept.single.body, 'חשוב');
   });
 
+  for (final lateDelivery in [false, true]) {
+    test('when both saves and the backup fail, '
+        '${lateDelivery ? "keep the timeout" : "signal the native fallback"} '
+        'without notifying', () async {
+      final sms = BlockedSms(
+        sender: '+972500000091',
+        body: 'See you soon',
+        timestamp: DateTime(2026, 11, 27),
+        verdict: 'timeout',
+      );
+      if (lateDelivery) await hidden.add(sms);
+      final phone = _FailingSaves(failures: 2);
+      final failing = IncomingSmsHandler(
+        filter: const FakeSmsFilter(),
+        repository: phone,
+        hiddenStore: _RefusedBackup(hidden.file),
+        lookupContact: (_) async => null,
+        notify: (_, _, body) async => notifications.add(body),
+      );
+
+      await expectLater(
+        failing.handle(
+          sender: sms.sender,
+          body: sms.body,
+          timestamp: sms.timestamp,
+          claim: () async => !lateDelivery,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(phone.attempts, 2);
+      expect(await phone.messages(sms.sender), isEmpty);
+      expect(notifications, isEmpty);
+      final records = await hidden.all();
+      if (lateDelivery) {
+        expect(records.single.toJson(), sms.toJson());
+      } else {
+        expect(records, isEmpty);
+      }
+    });
+  }
+
   test('a failing notification does not hide a stored safe SMS', () async {
     handler = IncomingSmsHandler(
       filter: const FakeSmsFilter(),
@@ -228,6 +360,16 @@ void main() {
     expect((await repo.messages('+972500000090')).single.body, 'בלי התראה');
     expect(await hidden.all(), isEmpty);
   });
+}
+
+/// Reads and removes real timeout records, but cannot save a backup.
+class _RefusedBackup extends HiddenStore {
+  _RefusedBackup(super.file);
+
+  @override
+  Future<void> add(BlockedSms sms, {DateTime? now, Uint8List? pdu}) async {
+    throw const FileSystemException('backup refused');
+  }
 }
 
 /// Fails the first [failures] saves, then stores like the fake repository.

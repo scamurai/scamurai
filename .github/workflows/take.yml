@@ -1,0 +1,57 @@
+name: Take issue
+
+# Comment `/take` on an issue to assign yourself, or `/drop` to unassign.
+# Works for every collaborator, including those with read-only access,
+# because GitHub allows assigning anyone who has commented on the issue.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  take:
+    if: >-
+      !github.event.issue.pull_request &&
+      (startsWith(github.event.comment.body, '/take') ||
+       startsWith(github.event.comment.body, '/drop'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const user = context.payload.comment.user.login;
+            const command = context.payload.comment.body.trim().split(/\s+/)[0];
+            const assignees = (context.payload.issue.assignees || []).map(a => a.login);
+
+            const react = (content) => github.rest.reactions.createForIssueComment({
+              owner, repo, comment_id: context.payload.comment.id, content,
+            });
+            const reply = (body) => github.rest.issues.createComment({
+              owner, repo, issue_number, body,
+            });
+
+            if (command === '/take') {
+              if (assignees.includes(user)) {
+                await react('+1');
+                return;
+              }
+              if (assignees.length > 0) {
+                await react('confused');
+                await reply(`@${user} this task is already taken by ${assignees.map(a => '@' + a).join(', ')}. Talk to them or to the PM before taking it.`);
+                return;
+              }
+              await github.rest.issues.addAssignees({ owner, repo, issue_number, assignees: [user] });
+              await react('rocket');
+            } else if (command === '/drop') {
+              if (!assignees.includes(user)) {
+                await react('confused');
+                return;
+              }
+              await github.rest.issues.removeAssignees({ owner, repo, issue_number, assignees: [user] });
+              await react('+1');
+            }

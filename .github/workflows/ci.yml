@@ -17,9 +17,28 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Test release helpers with a disposable key
+        run: python3 -B -m unittest discover -s tool/release
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
         run: flutter analyze
       - name: Test
         run: flutter test
+
+  # Hostname reputation service.
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Test
+        run: npm test
+      - name: Build the Docker image
+        run: docker build -f Dockerfile -t scamurai-link-reputation ..

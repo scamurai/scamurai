@@ -1,18 +1,434 @@
 [
   {
-    "id": "example-scam-1",
+    "id": "scam-01",
     "sender": "IsraelPost",
-    "body": "דואר ישראל: החבילה שלך מעוכבת. יש לשלם 3.90 ש\"ח דמי משלוח עד היום: http://il-post-delivery.example/pay",
+    "body": "החבילה שלך בדואר ישראל הגיעה למחסן אך נחשבת לא ניתנת למסירה עקב פרטי כתובת לא ברורים. נא לאשר את הכתובת בקישור תוך 12 שעות. (תשובה Y. לאחר מכן עצור את ה-SMS ופתח מחדש את קישור הפעלת ה-SMS, או העתק את הקישור ל-Safari ופתח אותו) צוות דואר ישראל מאחל לכם חיים מאושרים! https://link-not-published.invalid",
     "isContact": false,
     "expected": "malicious",
-    "source": "made-up example, replace with real data"
+    "source": "Public warning, mako.co.il/nexter-news/Article-98a879a77183e81026.htm; link not published, placeholder"
   },
   {
-    "id": "example-safe-1",
-    "sender": "+972500000001",
-    "body": "היי אמא, נפגשים מחר ב-10 אצלך?",
-    "isContact": true,
+    "id": "scam-02",
+    "sender": "IsraelPost",
+    "body": "החבילה שלך ממתינה למשלוח, עלינו לאשר את התשלום https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Israel Police warning via funder.co.il/article/121514 (Aug 2021); sender ID as reported; link not published, placeholder"
+  },
+  {
+    "id": "scam-03",
+    "sender": "+972500000101",
+    "body": "חבילה שלך עצר במכס, אתה צריך לשלם 6₪ לשחרר http://isrilpost.co",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, ice.co.il/digital-140/news/article/977573; domain as published, sender anonymised"
+  },
+  {
+    "id": "scam-04",
+    "sender": "+639000000001",
+    "body": "החבילה שלך הגיעה למחסן שלנו ולא ניתן לשלוח אותה בגלל פרטי כתובת שגויים. אנא מלא שוב את פרטי הכתובת המדויקים https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, mako.co.il/news-money/tech12/Article-b30b67eec6ce691026.htm (May 2025); two quoted excerpts joined; +63 sender anonymised; link placeholder"
+  },
+  {
+    "id": "scam-05",
+    "sender": "+972550000001",
+    "body": "Dear Israel Israeli, Tel Aviv. אנא קבע מועד חדש לאיסוף או מסור כתובת אחרת בלינק https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake DHL), mako.co.il/news-money/tech12/Article-b30b67eec6ce691026.htm; quoted excerpt; recipient name/city replaced with fake ones; link placeholder"
+  },
+  {
+    "id": "scam-06",
+    "sender": "+972500000102",
+    "body": "דואר ישראל: החבילה שלך הועברה לבדיקה ידנית בדרג 2 בהתאם לתיקון בחוק \"אבטחת משלוחים חוצי גבולות\" שנכנס לתוקף במרץ 2026, ובעקבות ריבוי אירועי הביטחון האחרונים. https://israelpost.paliet.top/il",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, israelhayom.co.il/tech/tech-news/article/20019049 (Mar 2026); quoted fragments joined; domain as published"
+  },
+  {
+    "id": "scam-07",
+    "sender": "+972500000103",
+    "body": "bit, עקב פעילות חשודה חשבונך נחסם, אנא אשר את הנתונים שלך כדי ליהנות שוב מהשירות https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, ice.co.il/digital-140/news/article/967998; link placeholder"
+  },
+  {
+    "id": "scam-08",
+    "sender": "+972500000104",
+    "body": "חשבון bit שלך ננעל מסיבות אבטחה. זיהינו כניסה ממכשיר לא ידוע. אנא אשר את זהותך עוד היום, אחרת חשבונך יושבת. לחץ כאן כדי לאמת את חשבונך https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, ice.co.il/digital-140/news/article/992455; link placeholder"
+  },
+  {
+    "id": "scam-09",
+    "sender": "+972500000105",
+    "body": "bit. יקירי, חשבונך מושעה זמנית עקב ניסיון לגשת אליו. אנא אשר את הנתונים כדי להימנע מסגירת החשבון tinyurl.com/israilbit",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, ice.co.il/consumerism/news/article/979039; link as published"
+  },
+  {
+    "id": "scam-10",
+    "sender": "+972500000106",
+    "body": "לקוח יקר, עקב תקלה נדרש לעדכן את אמצעי התשלום לחשבונך באפליקציית bit, כנס לקישור המצורף על מנת לעדכן https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, ice.co.il/digital-140/news/article/979806; link placeholder"
+  },
+  {
+    "id": "scam-11",
+    "sender": "+972500000107",
+    "body": "חשבונך מושעה גישה עקב גישה לא מורשית. אנא אשר את המידע שלך https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Israel Police screenshot quoted in ice.co.il/consumerism/news/article/979039 (bit/Paybox); link placeholder"
+  },
+  {
+    "id": "scam-12",
+    "sender": "+972500000108",
+    "body": "לחץ כאן בכדי להבטיח את כספך: https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake PayPal), scamd.co.il/post/sms-money/; link placeholder"
+  },
+  {
+    "id": "scam-13",
+    "sender": "+972500000109",
+    "body": "תושב יקר. מבדיקה במערכות הגבייה של העירייה עולה כי קיים בחשבונך חוב לא שולם בגין ארנונה כללית / אגרת פינוי פסולת / דוח חניה / מים https://link-not-published.invalid אי-תשלום החוב במועד גורר תוספת ריבית פיגורים יומית והצמדה למדד על פי חוק, הכוללים הטלת עיקולים (על חשבונות בנק, משכורות או רכוש) ופתיחת תיק בהוצאה לפועל הכרוך בעלויות משפטיות נוספות. בכבוד רב, מנהל אגף הגבייה",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake municipality), mako.co.il/nexter-news/Article-7546a9224a7e0a1027.htm; link placeholder"
+  },
+  {
+    "id": "scam-14",
+    "sender": "+972500000110",
+    "body": "ישראל ישראלי ת.ז. 000000018, הביטוח הלאומי מעמיד לרשותך מסלול פיצויים מיוחד בעקבות המלחמה. הגש בקשה לסיוע כספי עכשיו https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake National Insurance), mako.co.il/news-money/tech12/Article-221a1325a7abd91026.htm; real message had full name + ID, replaced with fake ones; link placeholder"
+  },
+  {
+    "id": "scam-15",
+    "sender": "+972500000111",
+    "body": "מצטערים, הגבלנו תכונות בחשבונך, אנא עדכן אפשרות תשלום https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake Bezeq), eset.com/il/blog/home/news/bezeq-scam/ (Dec 2020); screenshot caption; link placeholder"
+  },
+  {
+    "id": "scam-16",
+    "sender": "+972500000112",
+    "body": "בנק הפועלים – החשבון שלך נחסם https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, israelhayom.co.il/article/652231; quoted line only; link placeholder"
+  },
+  {
+    "id": "scam-17",
+    "sender": "+972500000113",
+    "body": "ברוך הבא, חלף המועד האחרון לתשלום חשבון החשמל. איחור בתשלום יגרור הוצאות נוספות. http://iec-tet.net",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning (fake Israel Electric), eset.com/il/blog/home/scams/iec-phishing (May 2022); quoted fragments joined; domain as published"
+  },
+  {
+    "id": "scam-18",
+    "sender": "+972500000114",
+    "body": "המשלוח צריך שתאשר את פרטי המשלוח https://link-not-published.invalid",
+    "isContact": false,
+    "expected": "malicious",
+    "source": "Public warning, eset.com/il/blog/home/scams/usps-phishing-scam/ (Mar 2022); screenshot caption; link placeholder"
+  },
+  {
+    "id": "scam-19",
+    "sender": "EhzreyMa4s",
+    "body": "החזרי מס ממוצע 11,280 ש\"ח לשנת 2026!\n\nלבדיקת זכאות לחצו\nbit.ly/laca2",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Received by a team member in Nov 2026 (screenshot); unsolicited marketing/scam SMS, sender ID as shown"
+  },
+  {
+    "id": "scam-20",
+    "sender": "EhzreyMa4s",
+    "body": "החזרי מס ממוצע החזרים בסך 11,280 ש\"ח\n\nלבדיקת זכאות\ntinyurl.com/ezbro2",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Received by a team member in Nov 2026 (screenshot); unsolicited marketing/scam SMS, sender ID as shown"
+  },
+  {
+    "id": "scam-21",
+    "sender": "2385496",
+    "body": "הלוואה מיידית עד 250000 אלף !\nהכסף בחשבון תוך יום עסקים!\nלפרטים לחץ על קישור:\nhttps://bit.ly/4cBNwtH\n\nלהסרה :https://bit.ly/4lcRAn8",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Received by a team member in Nov 2026 (screenshot); unsolicited marketing/scam SMS, sender ID as shown"
+  },
+  {
+    "id": "scam-22",
+    "sender": "Zchote",
+    "body": "מגיע לך תו נכה ולא ניצלת את זה?\nשעות של חיפושי חניה וקנסות מיותרים נחסכים ברגע שיש לך תו\nאנחנו נשיג לך אותו בקלות ובמהירות\nלהרשמה לשירות https://lp6.me/YBoXp_B20RA\nלהסרה https://l5k.me/ic9j8_B20RA",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Received by a team member in Nov 2026 (screenshot); unsolicited marketing/scam SMS, sender ID as shown"
+  },
+  {
+    "id": "scam-23",
+    "sender": "home pahram",
+    "body": "בית המרקחת 💚\n\nמבצע חם🔥\n\n3 שקיות מיני ב 999₪ 🛍️ + 5ג ב🎁\n\n25 גרם בוטיק💎 600₪ בלבד!!\n\n📲להזמנות https://doctorweed.is/\n\nלהסר 1",
+    "isContact": false,
+    "expected": "suspicious",
+    "source": "Received by a team member in Nov 2026 (screenshot); unsolicited marketing/scam SMS, sender ID as shown"
+  },
+  {
+    "id": "safe-01",
+    "sender": "cal",
+    "body": "היי ישראל,\n\nחשוב לנו לשמוע את דעתך על השימוש באפליקציית כאל.\nלמענה על סקר קצר: https://survey.cal-online.co.il/aws/0000aaaa1111bbbb2222\n\nתודה,\nחברת כאל",
+    "isContact": false,
     "expected": "safe",
-    "source": "made-up example, replace with real data"
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-02",
+    "sender": "Diners Club",
+    "body": "ישראל שלום,\nדף הפירוט הדיגיטלי של כרטיס האשראי שלך למועד חיוב 10/11/2026 ממתין לך באתר ובאפליקציה. מזכירים לך שתמיד אפשר לצפות בדפי הפירוט שלך כאן: https://dl.cal-online.co.il/mobile?link=2006&ts=cal&tm=sms&tc=ap-p1241\nבברכה, חברת דיינרס קלאב",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-03",
+    "sender": "Diners Club",
+    "body": "היי ישראל,\nטסים לחו\"ל לחופשת סוף שנה? מתכננים לקנות באונליין בבלאק פריידי? זה בדיוק הזמן לקנות מט\"ח בשער משתלם וללא עמלות בארנק המט\"ח של כאל.\nלקניית מט\"ח עכשיו: https://dl.cal-online.co.il/mobile?link=2044&ts=cal&tm=sms&tc=app\nכפוף לתנאי השימוש. ללא עמלות הנגבות ע\"י כאל. להסרה יש להשיב 1 למספר: 055-7000981",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-04",
+    "sender": "McDigital",
+    "body": "קבלה ירוקה חדשה ממקדונלד'ס, מס' הזמנה 1001 לצפייה >> https://wee.ai/r/AbCdEf123456",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-05",
+    "sender": "McDigital",
+    "body": "ההזמנה שלך 1001 מוכנה מחכה לך בדלפק על מגש, בתיאבון",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-06",
+    "sender": "McDigital",
+    "body": "מזל טוב ישראל\nמקדונלד'ס מאחלת לך יום הולדת שמח וגם מפנקת אותך בגלידה פיצוץ מתנה מאיתנו!\nההטבה מחכה לך באפליקציה\n\nלמימוש ההטבה https://mcdonaldsisrael.onelink.me/kXNI/abc123\n\nמזל טוב ממקדונלד'ס!\n\nגלידה פיצוץ בגודל רגיל. לא תקף במשלוחים.\nההטבה בתוקף עד לתאריך 02.12.2026 להסרה מטלפון זה בלבד, יש לשלוח הסר לטלפון 053-7038933",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-07",
+    "sender": "KSP",
+    "body": "123456 קוד האימות החד פעמי שלכם לאתר KSP:\n\n@auth.ksp.co.il #123456",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-08",
+    "sender": "KSP",
+    "body": "לקוח יקר, המוצר/ים שרכשת בהזמנה מספר 900000001 (חשבונית 600001) ממתינים עבורך בסניף חיפה. תודה שבחרת לרכוש ב-KSP.\nנא הבא עמך אמצעי תשלום ותעודת זהות/רישיון נהיגה.\nניתן להגיע לסניף בשעות הפעילות ולנוחיותכם ניתן לקבוע תור לאיסוף ההזמנה בקישור הבא https://ksp.co.il/t/AbC123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-09",
+    "sender": "KSP",
+    "body": "התקבלה חשבונית מס וקבלה דיגיטליים מספר 600002 מאת קיי.אס.פי: https://dsdoc.ksp.co.il/notification/0000aaaa1111bbbb",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-10",
+    "sender": "+97235129000",
+    "body": "לקוחות מרכנתיל, למה לשלם מחיר מלא?\nעם כרטיס האשראי Mercantile First נהנים מ - 20% הנחה במגוון רשתות מזון ואופנה מובילות!\nקראתם נכון - 20% הנחה - גם ברשתות מזון.\nלהזמנת הכרטיס בקלות ובמהירות: https://links.private.mercantile.co.il/N1AY/CreditCardOrder\nבכפוף לתקנון באתר הבנק.\nלמידע נוסף https://www.mercantile.co.il/private/credit-cards/card-types/mercantile-firsta/\nלהסרה יש להשיב הסר. מענה להודעה זו עשוי להיות כרוך בעלות משלוח הודעה לקו נייח, בהתאם לתנאי התקשרותך עם מפעיל הרשת",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-11",
+    "sender": "Humongous",
+    "body": "מברוק!\nיש לך כבר 12,000 קלוריות, מגיע לך המבורגר ב-מ-ת-נ-ה🎁\nאת הנקודות אפשר לממש באפליקצית \"השמנמן המתמיד\" תחת \"לשרוף קלוריות\" בחנות הנקודות\nאז מתי רואים אותך?😋\nלהסרה: https://pitcy.com/AbC123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-12",
+    "sender": "Humongous",
+    "body": "ישראל שמנו לב שתוקף המועדון שלך עומד לפוג תוקף.\nבגלל שאנחנו אוהבים אותך חידשנו לך את המועדון על חשבון הברון לשנה נוספת במתנה 😉🍔\nלהסרה: https://pitcy.com/AbC123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-13",
+    "sender": "Humongous",
+    "body": "הי ישראל,\n\nמגיע לך המון מזל טוב! 🎁\nפינקנו אותך בהמבורגר 200/220 גרם לבחירה במתנה!\nההטבה ושאר הפרטים מחכים לך ב\"מתנות שלי\" באפליקציית \"השמנמן המתמיד\"\nלהסרה: https://pitcy.com/AbC123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-14",
+    "sender": "yellow",
+    "body": "קונים עם האפליקציה 5 פעמים במגוון מקומות\nומקבלים 2,500 נקודות מתנה למועדון הנוסע המתמיד של אל על.\n\nמחברים עכשיו את מועדון הנוסע המתמיד ומתחילים לצבור פעמיים: גם כסף חזרה לאפליקציה וגם נקודות טיסה באל על\n\nלתחילת הצבירה >> https://w.ems.to/AbC123\nטוסו על הקניות>> https://w.ems.to/DeF456\n\nלמשלימים עד ה-30.11.26 חמש פעולות תשלום באפליקציה במגוון מקומות שונים. מימוש אחד ללקוח בחודש. קבלת 2,500 נקודות 'הנוסע המתמיד' מותנת בחברות למועדון הנוסע המתמיד או בהצטרפות עד ה-05.12.26. הנקודות יינתנו עד ה-10.12.26. בכפוף לתקנון אפליקציית yellow ולתקנון מועדון 'הנוסע המתמיד'.\n\nלהסרה שלח 1 למספר 050-808-5619",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-15",
+    "sender": "AmericanEg",
+    "body": "הגיעה אליך קבלה מ American Eagle בהתאם למדיניות הפרטיות https://wee.ai/l/rceda.\nלצפייה: https://wee.ai/r/AbCdEf123456",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-16",
+    "sender": "Israel_Post",
+    "body": "שלום ישראל ישראלי,\nמשלוח RS000000001Y\n453 ג\nשנשלח מAliexpress ממתין בסופר השכונה חיפה (בית עסק).\n\nלמידע נוסף: https://postil.co.il/AbC123_B20RA\nלתשומת לבך , ליחידות הדואר נדרש לזמן תור מראש\nלאחר קבלת המשלוח יש ללחוץ: https://postil.co.il/DeF456_B20RA\nתודה, דואר ישראל",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-17",
+    "sender": "Israel_Post",
+    "body": "לקוח יקר, משלוח MA00000000001 מהשולח כאל יונח בתא הדואר שלך במהלך הימים הקרובים.",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-18",
+    "sender": "Atid",
+    "body": "היי ישראל ,\nאיזה כיף שפנית אלינו לרשת מכללות עתיד, רופין וקמרה אובסקורה!\nנציג מטעמנו יחזור אלייך עם כל הפרטים על מסלולי הלימוד, הקורסים וההזדמנויות שמחכות לך.\nלכל שאלה – אנחנו כאן בשבילך ב-9088*\nהעתיד שלך מתחיל עכשיו!",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-19",
+    "sender": "+972529997777",
+    "body": "שלום ישראל ישראלי,\n\nמשלוח שהזמנת שמספרו 90000001 נמצא בדרכו לישראל.\n\nהמשלוח מיועד להימסר בשילוח עד הבית לכתובת: הרצל 1 חיפה.\n\nבאפשרותך לשנות את הכתובת למשלוח אליה תשלח החבילה באפליקציית החברה: http://hfd.sh/AbC123 . השינוי יכול להתבצע עד קליטת החבילה במחסן.\n\nניתן לעקוב אחר משלוחי החברה, לקבל התראות ולבצע עדכונים באפליקציה: http://hfd.sh/DeF456 או בלינק המעקב שלנו http://hfd.sh/GhI789",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-20",
+    "sender": "+972529997777",
+    "body": "שלום ישראל ישראלי, חבילה 90000001 מSHEIN תגיע היום להרצל 1 חיפה. להשארה ליד הדלת — השב 1 + קוד כניסה/קומה/דירה. לתיקון כתובת — השב 3 + כתובת חדשה. (ייתכן ושינוי עיר / רחוב במעמד זה ידחה את ההפצה למועד אחר) מעקב: http://hfd.sh/GhI789 . HFD",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-21",
+    "sender": "PULL&BEARIL",
+    "body": "כדי לגשת לקבלה שלכם, הירשמו אם תרצו בכך או למידע נוסף/פרטיות לחצו כאן: https://itx.to/AbC123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in 2025-2026 (screenshot); name, address, order/tracking numbers and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-22",
+    "sender": "KSP",
+    "body": "481920 קוד האימות החד פעמי שלכם לאתר KSP:\n@auth.ksp.co.il #481920",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-23",
+    "sender": "CLALIT",
+    "body": "مرحبا،\n\nتم إستلام طلبك رقم 100000456 في النظام، وتمّ تحويله للمراجعة.\nسنقوم بإبلاغكم عند قبول الرّد. لمشاهدة تفاصيل الطلب https://r.clalit.co.il/k3m9pq\n\nدوام الصحّة،\nكلاليت",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-24",
+    "sender": "CLALIT",
+    "body": "לבקשתך הופק/ו טופס/י 17 (טופס התחייבות).\nניתן לצפות בקישור המצורף https://r.clalit.co.il/w8x2ze",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-25",
+    "sender": "H&M",
+    "body": "קבלה ירוקה חדשה מ- H&M. לחצו לצפייה>> https://wee.ai/r/Qm7TnB2xLp9VdR4sKe8Yhm בהתאם למדיניות הפרטיות>> https://bit.ly/3h6TrIz",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-26",
+    "sender": "BBWIsrael",
+    "body": "קיבלת קבלה חדשה מ-BBWIsrael https://public.pairzon.com/1345/Xr8Tq2LmZc7VnB4kPa9W בהתאם למדיניות הפרטיות https://www.bathandbodyworks.co.il/privacy",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-27",
+    "sender": "iPlace",
+    "body": "עכשיו ב-iPlace 🎁\niPhone 18 Pro ו-iPhone 18 Pro Max\nהחל מ- 5,649 ₪\nאו 235 ₪ למשך 24 תשלומים ללא ריבית\n\nומקבלים: 10% הנחה על AirPods, Apple Watch ואביזרים\nברכישת iPhone\n\nבסניפים ובאתר: https://iplace.co.il/iphone-promo/\n\niPlace - Your Place for Apple\n\nבכפוף לתקנון\n\nלהסרה שלח 7653 למספר 0529990000",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-28",
+    "sender": "Bath-bodyIL",
+    "body": "ניחוחות החורף החדשים מחכים לך ב- Bath & Body Works 💙\n\nקולקציית כריסמס במהדורה מוגבלת, ריחות חורף קסומים ועיצוב חדש לניחוח האהוב INTO THE NIGHT 💫\n\nבואו להתאהב, בחנויות ובאתר > https://l5k.me/Tq8vN-R27mX4kpa1z\n\nלהסרה מסמס שלחו את המילה הסר למספר 053-7038123",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-29",
+    "sender": "APRIL",
+    "body": "רק ביום שישי 18.12 באפריל ירכא ורק לחברי רוז'! 🔥\nקונים ב-400 ₪ ומשלמים רק 200 ₪ על בישום, איפור וטיפוח שבמבצע!\nבכפולות!\nוגם 15% הנחה על בשמי בוטיק שבמבצע ומותגים נבחרים\nמחכים לכם ❤️\n\n*תקף ב-18.12.26 בסניף ירכא בלבד. 10 יח' במלאי. בלעדי לחברי רוז' ומצטרפים חדשים. אין כפל מבצעים והטבות. כפוף לתקנון.\n\nלהסרה: https://atj.io/Rk7p2W",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-30",
+    "sender": "Cal",
+    "body": "שלום, מסגרת האשראי שלך בכרטיסי הבנק המחויבים מחשבון 00000000 קרובה לניצול מקסימלי. המסגרת שנותרה לשימוש: 319 שח.\nלידיעתך, אפשר לבדוק את האפשרות להגדלת מסגרת באפליקציה:\nhttps://www.cal-online.co.il/mobile?link=3004&ts=cal&tm=sms&tc=ap-p295\nתמיד לשירותך,\nכאל",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
+  },
+  {
+    "id": "safe-31",
+    "sender": "Cal",
+    "body": "שלום,\nדף הפירוט הדיגיטלי של כרטיס האשראי שלך למועד חיוב 02/12/2026 ממתין לך באתר ובאפליקציה. מזכירים לך שתמיד אפשר לצפות בדפי הפירוט שלך כאן:\nhttps://dl.cal-online.co.il/mobile?link=2006&ts=cal&tm=sms&tc=ap-p1241\nבברכה, חברת כאל",
+    "isContact": false,
+    "expected": "safe",
+    "source": "Received by a team member in Dec 2026 (screenshot); names, account/order numbers, one-time codes and link tokens replaced with fake ones"
   }
 ]
