@@ -49,6 +49,15 @@ their license notices. Versions are pinned in [server/package-lock.json](server/
 | [`actions/setup-java@v4`](https://github.com/actions/setup-java/blob/v4/LICENSE), [`actions/upload-artifact@v4`](https://github.com/actions/upload-artifact/blob/v4/LICENSE), [`actions/download-artifact@v4`](https://github.com/actions/download-artifact/blob/v4/LICENSE) | MIT |
 | [`reactivecircus/android-emulator-runner@v2`](https://github.com/ReactiveCircus/android-emulator-runner/blob/v2/LICENSE) | Apache-2.0 |
 
+## Scam-call research
+
+| Component | License and notice |
+| --- | --- |
+| Synthetic transcripts by Pitipat Gumphusiri and Tuul Triyason | MIT at the [pinned GitHub source](https://github.com/BothBosu/Synthetic-Data-for-Scam-Detection-Leveraging-LLMs-to-Train-Deep-Learning-Models/tree/c27b7220cf709dedb5a9f4e6b816854d744dae41). The notebook downloads only synthetic data. The committed ASR cache includes source excerpts and machine transcriptions. [Retained MIT notice](research/experiment/data/LICENSE-transcripts-MIT.txt). |
+| NumPy 2.3.5, pandas 2.3.3, SciPy 1.18.1 and scikit-learn 1.7.2 | BSD-3-Clause. Used by the offline experiment. |
+| ipykernel 7.1.0 and nbconvert 7.17.1 | BSD-3-Clause. Notebook execution tools. |
+| Piper LibriTTS-R and Whisper tiny.en | The source archive used these models to generate the ASR cache. [Piper model card and training-data attribution](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium/MODEL_CARD) and [Whisper MIT license](https://github.com/openai/whisper/blob/main/LICENSE). |
+
 ## Adding dependencies or copied material
 
 Record new dependencies and copied material here and retain their original notices. For directly selected code and packages, use MIT, BSD, or Apache-2.0 unless the team approves another license. [Fossify Messages](https://github.com/FossifyOrg/Messages/blob/main/LICENSE) is GPL-3.0 and is a reference only.
