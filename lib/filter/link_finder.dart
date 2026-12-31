@@ -359,10 +359,7 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
 final _mailSeparator = RegExp(r'[@＠﹫]|%40');
 // Direction marks, zero-width spaces and other format characters, and the
 // marks that only choose how the character before them is drawn.
-final _hiddenCharacters = RegExp(
-  r'[\p{Cf}\u034F\uFE00-\uFE0F]',
-  unicode: true,
-);
+final _hiddenCharacters = RegExp(r'[\p{Cf}\u034F\uFE00-\uFE0F]', unicode: true);
 // The end of an email address can meet a question mark or a phone number
 // ("a@example.com?" or "a@example.com:03-1234567"). Neither is navigation.
 // A port does not start with 0, unless a path shows that it is one.
