@@ -1,0 +1,6 @@
+[
+  {"id": "number-lookalike-01", "sender": "+16500000701", "body": "Lookalike abroad check https://il-post-delivery.example/one", "isContact": false, "expected": "malicious"},
+  {"id": "number-unrelated-01", "sender": "+16500000709", "body": "Unrelated number check https://il-post-delivery.example/two", "isContact": false, "expected": "malicious"},
+  {"id": "number-contact-01", "sender": "+972500000701", "body": "Saved contact with prefix https://il-post-delivery.example/three", "isContact": true, "expected": "safe"},
+  {"id": "number-contact-02", "sender": "0500000701", "body": "Saved contact local form https://il-post-delivery.example/four", "isContact": true, "expected": "safe"}
+]

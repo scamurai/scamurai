@@ -87,8 +87,21 @@ sleep 15
 dart tool/device_test.dart check --fail-on-leak --require-timing \
   --require-verdicts
 mv build/device_test_report.md build/device_test_strict_report.md
+
+# Issue #222: a number abroad that ends like Dana's is not Dana. Her own
+# number is, written with +972 or with 0. Strict mode has the same check in
+# its dataset above.
+echo "==> Filter mode: a number that only ends like a contact's"
+put_file protection_mode.json '{"mode":"filter"}'
+dart tool/device_test.dart send --app-closed \
+  --dataset test/data/contact_number_cases.json
+sleep 15
+dart tool/device_test.dart check --fail-on-leak --require-verdicts
+mv build/device_test_report.md build/device_test_numbers_report.md
 {
   cat build/device_test_filter_report.md
   printf '\n\n# Strict mode\n\n'
   cat build/device_test_strict_report.md
+  printf '\n\n# Numbers that end like a contact\n\n'
+  cat build/device_test_numbers_report.md
 } > build/device_test_report.md
