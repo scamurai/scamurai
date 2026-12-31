@@ -16,15 +16,6 @@ This README describes [version 0.2.0](https://github.com/scamurai/scamurai/relea
 - **List updates.** The release APK downloads signed updates of the scam websites and trusted senders.
 - **Everyday messaging.** Read, write, reply and retry failed messages, receive picture messages (MMS), and search conversations and contacts, in large right-to-left text. The app is in Hebrew or Arabic, following the phone's language. Other languages get Hebrew.
 
-### Known limits
-
-- The filter can miss scams or hide legitimate messages. In the team's 54-message Android test it blocked 22 of 23 unsafe messages. Check the spam folder from time to time.
-- The app cannot send pictures.
-- The automatic online check of websites is off in the release.
-- A number that ends with the same digits as a contact's can be mistaken for that contact ([#222](https://github.com/scamurai/scamurai/issues/222)).
-- A protected screen can show briefly when returning to the app ([#190](https://github.com/scamurai/scamurai/issues/190)).
-- A forgotten PIN cannot be recovered.
-
 ## Install the APK
 
 You need a phone with Android 10 (API 29) or later and USB debugging, or an Android emulator with SMS support. Use a test phone, because SafeSMS takes over as the default SMS app. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and add its directory to your `PATH`. On a phone, accept the computer's USB debugging prompt.
