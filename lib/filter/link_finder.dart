@@ -81,8 +81,15 @@ bool hasUnreadableLink(String text) {
 ///
 /// Ordinary addresses and handles do not count, and neither does an `@`
 /// inside a web address, such as `www.example.com/@dana.cohen/video`.
-bool hasWebsiteAfterAt(String text) {
-  if (!_mailSeparator.hasMatch(text)) return false;
+///
+/// Characters that nobody sees do not change the answer. The text is also
+/// checked as it is, because a direction mark can end one link before another.
+bool hasWebsiteAfterAt(String text) =>
+    _mailSeparator.hasMatch(text) &&
+    (_hasWebsiteAfterAt(text) ||
+        _hasWebsiteAfterAt(text.replaceAll(_hiddenCharacters, '')));
+
+bool _hasWebsiteAfterAt(String text) {
   final websites = _websitesAfterAt
       .allMatches(text)
       .where((match) => !_priceOrAbbreviation.hasMatch(match[1]!))
@@ -350,11 +357,19 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
 // words or trimming navigation, or dana.cohen#work@example.com becomes
 // a lookup for dana.cohen. Leave the @ to protect the mail domain too.
 final _mailSeparator = RegExp(r'[@＠﹫]|%40');
+// Direction marks, zero-width spaces and other format characters, and the
+// marks that only choose how the character before them is drawn.
+final _hiddenCharacters = RegExp(
+  r'[\p{Cf}\u034F\uFE00-\uFE0F]',
+  unicode: true,
+);
 // The end of an email address can meet a question mark or a phone number
-// ("a@example.com?" or "a@example.com:0501234567"). Neither is navigation.
+// ("a@example.com?" or "a@example.com:03-1234567"). Neither is navigation.
+// A port does not start with 0, unless a path shows that it is one.
 final _websitesAfterAt = RegExp(
   r'(?:[@＠﹫]|%40)([\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+)'
-  r'\.?(?::[0-9]{1,5}(?![0-9])|/|[?#][\p{L}\p{N}%_&=/-])',
+  r'\.?(?::[1-9][0-9]{0,4}(?![0-9\u05BE\u2010-\u2015\u2212-])|'
+  r':[0-9]+[/?#]|/|[?#][\p{L}\p{N}%_&=/-])',
   unicode: true,
 );
 final _mailboxName = RegExp(
