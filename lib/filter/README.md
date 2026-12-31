@@ -219,6 +219,13 @@ message as suspicious. This also affects addresses with spaces such as
 `dana.cohen @ example.com`. A separate trusted link cannot clear these
 messages or earn them a “Checked” label.
 
+A website can also be written right after an `@`, as in
+`info@secure-pay.example/login` or `@secure-pay.example:8443`. An email
+address has no path, query, fragment or port, so the offline rules hold such
+a message from an unknown sender, and nothing about the address is sent. An
+`@` inside a web address, such as `www.example.com/@dana.cohen/video`, does
+not count.
+
 The phone still checks separate web links and sends only the website name for
 a clear link such as
 `https://example.com/login@il.co` or `www.example.com/pay?email=a@b.com`.
@@ -263,8 +270,8 @@ The Checked label requires `hasOnlyCheckableLinks` in `whitelist.dart` and
 a safe server result for every link. Trusting a website locally can allow
 delivery when the server does not answer, but it cannot earn that label.
 
-Setup cleanup keeps its previous offline rules. It skips the international
-hostname and organisation checks.
+Setup cleanup keeps its previous offline rules. It skips the checks for
+international hostnames, websites after an `@` and organisations.
 
 ### Android verification
 

@@ -52,7 +52,7 @@ bool hasUnreadableLink(String text) {
   // The trusted-site fallback and the "Checked" label must respect the
   // same uncertainty as the reputation check, even beside a trusted URL.
   final redacted = _hideEmailNames(text);
-  if (redacted.ambiguous) return true;
+  if (redacted.ambiguous || hasWebsiteAfterAt(redacted.text)) return true;
   // An address in a path or query is not a second link. Keep the bare
   // hostname so attached prefixes and malformed addresses are still checked.
   final rest = redacted.text.replaceAllMapped(_urls, (match) {
@@ -73,6 +73,35 @@ bool hasUnreadableLink(String text) {
       hasUrlSyntax: _addressSuffix.matchAsPrefix(rest, match.end) != null,
     );
   });
+}
+
+/// Whether [text] has a website written right after an `@`, such as
+/// `info@secure-pay.example/login`. It looks like an email address, but a
+/// path, a query, a fragment or a port only belongs to a website.
+///
+/// Ordinary addresses and handles do not count, and neither does an `@`
+/// inside a web address, such as `www.example.com/@dana.cohen/video`.
+bool hasWebsiteAfterAt(String text) {
+  if (!_mailSeparator.hasMatch(text)) return false;
+  final websites = _websitesAfterAt
+      .allMatches(text)
+      .where((match) => !_priceOrAbbreviation.hasMatch(match[1]!))
+      .toList();
+  if (websites.isEmpty) return false;
+  final urls = _urls.allMatches(text).toList();
+  return !websites.every(
+    (website) => urls.any((url) => _isInsideUrl(text, url, website.start)),
+  );
+}
+
+/// Whether the `@` at [position] is in the path or query of [url], or in the
+/// user information of a link that [findLinks] reads anyway.
+bool _isInsideUrl(String text, RegExpMatch url, int position) {
+  if (position <= url.start || position >= url.end) return false;
+  if (url[1] != null) return true;
+  // Without https://, "dana.cohen/work@" can also be the name of a mailbox.
+  final before = text.substring(url.start, position);
+  return before.endsWith('/') || _webNavigation.hasMatch(before);
 }
 
 /// Like [hasUnreadableLink], but only for what is clearly meant as a link: it
@@ -321,6 +350,13 @@ Iterable<({String head, String tail})> _webParts(String text) sync* {
 // words or trimming navigation, or dana.cohen#work@example.com becomes
 // a lookup for dana.cohen. Leave the @ to protect the mail domain too.
 final _mailSeparator = RegExp(r'[@＠﹫]|%40');
+// The end of an email address can meet a question mark or a phone number
+// ("a@example.com?" or "a@example.com:0501234567"). Neither is navigation.
+final _websitesAfterAt = RegExp(
+  r'(?:[@＠﹫]|%40)([\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+)'
+  r'\.?(?::[0-9]{1,5}(?![0-9])|/|[?#][\p{L}\p{N}%_&=/-])',
+  unicode: true,
+);
 final _mailboxName = RegExp(
   r'(^|\s|'
   '${_linkBoundary.pattern}'
@@ -374,7 +410,7 @@ final _possibleLink = RegExp(_domainPattern, caseSensitive: false);
 ({List<Uri> links, bool canTrustAll})? scanLinkHosts(String text) {
   final links = <Uri>[];
   final redacted = _hideEmailNames(text);
-  var canTrustAll = !redacted.ambiguous;
+  var canTrustAll = !redacted.ambiguous && !hasWebsiteAfterAt(redacted.text);
   for (final part in _webParts(redacted.text)) {
     final (:head, :tail) = part;
     if (head.isEmpty) {
