@@ -79,6 +79,7 @@ task. GitHub does not enforce them; you do.
   | Dev C, server, lists and releases | `server/`, `lib/filter/reputation_filter.dart`, list download, `.github/workflows/` |
   | Dev D, UI and theme | `lib/ui/theme.dart`, `lib/ui/widgets.dart`, screen layouts |
   | Dev E, guide | `docs/guide/` |
+  | Dev F (Rand), AI model | `ml/` |
 
 - In `lib/ui/strings.dart`, which everyone edits, keep your strings in one
   block per feature.
