@@ -9,6 +9,8 @@ import '../filter/protection_mode.dart';
 import '../filter/reputation_filter.dart';
 import '../filter/rules_sms_filter.dart';
 import '../filter/whitelist.dart';
+import '../guardian/guardian.dart';
+import '../guardian/guardian_alerts.dart';
 import '../lists/signed_lists.dart';
 import 'blocked_senders.dart';
 import 'checked_messages.dart';
@@ -80,6 +82,11 @@ Future<void> _start() async {
   final modeStore = ProtectionModeStore(
     File('$filesDir/${ProtectionModeStore.fileName}'),
   );
+  final alerts = GuardianAlerts(
+    store: GuardianStore(File('$filesDir/${GuardianStore.fileName}')),
+    file: File('$filesDir/${GuardianAlerts.fileName}'),
+    messages: repository,
+  );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
 
@@ -104,6 +111,10 @@ Future<void> _start() async {
     markChecked: CheckedMessages(
       File('$filesDir/${CheckedMessages.fileName}'),
     ).add,
+    scamKindOf: activeFilter.kindOf,
+    onScamBlocked: (kind, at) async {
+      if (mayNotify?.call() ?? true) await alerts.scamBlocked(kind, at);
+    },
     repository: repository,
     hiddenStore: hiddenStore,
     lookupContact: lookupContact,
