@@ -89,6 +89,11 @@ task. GitHub does not enforce them; you do.
 - Message text and sender numbers never leave the phone. The server may
   receive only a website name or a download request. Anything else that sends
   data off the phone needs the product owner's approval first.
+- One exception, approved by the product owner on 30.12.2026 (#232): when the
+  user asks the guardian about a hidden message, and says yes to the exact text
+  on the screen, that one message's text is sent to the guardian by SMS, with
+  its links made untappable. The sender's number is not sent, nothing goes to a
+  server, and nothing is sent without the yes.
 - Never commit a secret: no API keys, keystores, tokens or passwords. Keys
   live in GitHub Actions secrets or in the Worker's secrets.
 - New packages or copied code must be MIT, BSD or Apache-2.0 and listed in

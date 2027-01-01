@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
+import 'guardian_question.dart';
 
 /// Remembers the guardian: the one person from the contacts who helps the
 /// user with suspicious messages. A small file inside the app's own folder.
@@ -108,6 +109,20 @@ class GuardianController {
       await store.clear();
       rethrow;
     }
+  }
+
+  /// Asks [guardian] about a hidden message that says [body]. They get only
+  /// [guardianQuestion] of it. Call it only after the user saw that text and
+  /// [guardian], and said yes.
+  ///
+  /// Throws when it cannot be sent, and when [guardian] is not the guardian
+  /// any more.
+  Future<void> ask(Contact guardian, String body) async {
+    final current = await store.read();
+    if (current?.number != guardian.number) {
+      throw StateError('not the guardian');
+    }
+    await messages.send(guardian.number, guardianQuestion(body));
   }
 
   /// Leaves the user without a guardian. Nothing is sent.

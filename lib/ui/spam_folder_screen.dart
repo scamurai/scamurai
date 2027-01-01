@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../sms/hidden_messages.dart';
 import '../sms/hidden_store.dart';
 import '../sms/message_repository.dart';
+import 'ask_guardian.dart';
 import 'format.dart';
 import 'pin_gate.dart';
 import 'report_button.dart';
@@ -277,8 +278,8 @@ class _HiddenRow extends StatelessWidget {
 }
 
 /// One hidden message in full. The text is plain, so a link in it cannot be
-/// tapped, and there is no reply box. Under it, the user can move it back to
-/// the inbox, report it and trust its sender.
+/// tapped, and there is no reply box. Under it, the user can ask the guardian,
+/// move it back to the inbox, report it and trust its sender.
 class _HiddenMessageScreen extends StatefulWidget {
   const _HiddenMessageScreen({required this.sms, required this.messages});
 
@@ -351,6 +352,7 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: MessageBanner(message: Strings.of(context).hiddenPicture),
             ),
+          AskGuardian(body: sms.body),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: FilledButton.icon(
