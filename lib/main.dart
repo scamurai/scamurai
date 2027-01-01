@@ -8,6 +8,7 @@ import 'contacts/contacts_repository.dart';
 import 'filter/protection_mode.dart';
 import 'filter/reputation_filter.dart';
 import 'filter/whitelist.dart';
+import 'guardian/guardian.dart';
 import 'lists/list_updates.dart';
 import 'lists/signed_lists.dart';
 import 'setup/app_files.dart';
@@ -108,6 +109,12 @@ void main() {
           : null,
       pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
       hiddenMessages: onPhone ? const BackgroundHiddenMessages() : null,
+      guardian: onPhone
+          ? GuardianController(
+              GuardianStore(appFile(GuardianStore.fileName)),
+              repository,
+            )
+          : null,
       released: onPhone
           ? ReleasedMessages(appFile(ReleasedMessages.fileName))
           : null,

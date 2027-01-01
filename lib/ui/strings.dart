@@ -151,6 +151,8 @@ class Strings {
     required this.guardianGetsQuestionText,
     required this.guardianPrivacy,
     required this.guardianConfirm,
+    required this.guardianFirstSms,
+    required this.guardianFailed,
     required this.guardianRemove,
     required this.guardianRemoveQuestion,
     required this.guardianRemoveExplanationOf,
@@ -329,6 +331,9 @@ class Strings {
     guardianGetsQuestionText: 'רק ההודעה שבחרתם, ורק אחרי שתאשרו.',
     guardianPrivacy: 'תוכן ההודעות שלכם לא יישלח בלי שתאשרו.',
     guardianConfirm: 'כן, לבחור',
+    guardianFirstSms:
+        'הודעה מאפליקציית SafeSMS: נבחרתם לעזור לי לזהות הודעות הונאה. אם תיחסם אצלי הונאה, או שארצה לשאול על הודעה, תקבלו ממני SMS. כדי להפסיק, בקשו ממני להסיר אתכם בהגדרות האפליקציה.',
+    guardianFailed: 'זה לא הצליח. נסו שוב.',
     guardianRemove: 'הפסיקו את העזרה',
     guardianRemoveQuestion: 'להפסיק את העזרה?',
     guardianRemoveExplanationOf:
@@ -505,6 +510,9 @@ class Strings {
     guardianGetsQuestionText: 'الرسالة التي اخترتها فقط، وفقط بعد موافقتك.',
     guardianPrivacy: 'لن يُرسل محتوى رسائلك دون موافقتك.',
     guardianConfirm: 'نعم، أختاره',
+    guardianFirstSms:
+        'رسالة من تطبيق SafeSMS: اخترتك لمساعدتي في اكتشاف رسائل الاحتيال. إذا حُظرت عندي رسالة احتيال، أو أردت أن أسألك عن رسالة، فستصلك رسالة SMS مني. لإيقاف ذلك، اطلب مني أن أزيلك في إعدادات التطبيق.',
+    guardianFailed: 'لم ينجح ذلك. حاول مرة أخرى.',
     guardianRemove: 'أوقف المساعدة',
     guardianRemoveQuestion: 'هل تريد إيقاف المساعدة؟',
     guardianRemoveExplanationOf:
@@ -963,6 +971,13 @@ class Strings {
 
   /// Button that sets the guardian.
   final String guardianConfirm;
+
+  /// The SMS a new guardian gets: that they were named, what they will get
+  /// and how to stop it. Without links, so that it does not look like a scam.
+  final String guardianFirstSms;
+
+  /// Shown when the guardian could not be set or removed.
+  final String guardianFailed;
 
   /// Button that removes the guardian.
   final String guardianRemove;
