@@ -132,6 +132,11 @@ class Strings {
     required this.openLinkUnknown,
     required this.openLinkFailed,
     required this.openLinkStopped,
+    required this.openLinkInside,
+    required this.browserClose,
+    required this.browserLookOnly,
+    required this.browserNoDownloads,
+    required this.browserNoApps,
     required this.guardianSetting,
     required this.guardianExplanation,
     required this.guardianSearch,
@@ -300,6 +305,12 @@ class Strings {
     openLinkUnknown: 'אי אפשר לדעת מראש לאן הקישור הזה מוביל.',
     openLinkFailed: 'לא הצלחנו לפתוח את האתר.',
     openLinkStopped: 'לא פתחנו את הקישור, כי אי אפשר לוודא שהוא בטוח.',
+    openLinkInside:
+        'השולח לא מוכר, ולכן האתר ייפתח כאן, בתוך SafeSMS. אפשר להסתכל, אבל לא להקליד.',
+    browserClose: 'סגירת האתר',
+    browserLookOnly: 'אפשר רק להסתכל, לא להקליד',
+    browserNoDownloads: 'חסמנו הורדה של קובץ.',
+    browserNoApps: 'האתר ניסה לפתוח אפליקציה אחרת. חסמנו את זה.',
     guardianSetting: 'עזרה מהמשפחה',
     guardianExplanation:
         'בחרו אדם אחד שאתם סומכים עליו, למשל בת או נכד. אפשר יהיה לשאול אותו כשהודעה נראית חשודה.',
@@ -468,6 +479,12 @@ class Strings {
     openLinkUnknown: 'لا يمكن أن نعرف مسبقًا إلى أين يؤدي هذا الرابط.',
     openLinkFailed: 'تعذّر فتح الموقع.',
     openLinkStopped: 'لم نفتح الرابط، لأنه لا يمكن التأكد من أنه آمن.',
+    openLinkInside:
+        'المرسل غير معروف، لذلك سيُفتح الموقع هنا، داخل SafeSMS. يمكنك أن تنظر، لكن لا يمكنك الكتابة.',
+    browserClose: 'إغلاق الموقع',
+    browserLookOnly: 'للنظر فقط، لا يمكن الكتابة',
+    browserNoDownloads: 'منعنا تنزيل ملف.',
+    browserNoApps: 'حاول الموقع فتح تطبيق آخر. منعنا ذلك.',
     guardianSetting: 'مساعدة من العائلة',
     guardianExplanation:
         'اختر شخصًا واحدًا تثق به، مثل ابنتك أو حفيدك. يمكنك أن تسأله عندما تبدو رسالة ما مشبوهة.',
@@ -875,6 +892,23 @@ class Strings {
 
   /// Shown when the check after the yes no longer allows the link.
   final String openLinkStopped;
+
+  // The mini browser, for links of unknown senders.
+
+  /// Under the question, for a link that opens in the mini browser.
+  final String openLinkInside;
+
+  /// Read for the button that closes the mini browser.
+  final String browserClose;
+
+  /// Under the name of a website where typing is blocked.
+  final String browserLookOnly;
+
+  /// Shown when the website tried to download a file.
+  final String browserNoDownloads;
+
+  /// Shown when the website tried to open another app.
+  final String browserNoApps;
 
   // The guardian: one person from the contacts who helps the user.
 

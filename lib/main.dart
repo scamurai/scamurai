@@ -20,6 +20,7 @@ import 'sms/fake_message_repository.dart';
 import 'sms/hidden_messages.dart';
 import 'sms/message_repository.dart';
 import 'sms/website_report.dart';
+import 'sms/release_hidden_sms.dart';
 import 'ui/app.dart';
 import 'ui/message_trust.dart';
 import 'ui/notification_taps.dart';
@@ -88,6 +89,9 @@ void main() {
           : null,
       pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
       hiddenMessages: onPhone ? const BackgroundHiddenMessages() : null,
+      released: onPhone
+          ? ReleasedMessages(appFile(ReleasedMessages.fileName))
+          : null,
       reports: onPhone
           ? ReportController(
               WebsiteReporter(

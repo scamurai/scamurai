@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../contacts/contacts_repository.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
 import 'message_links.dart';
@@ -63,11 +62,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// notification passes no name when the inbox has not loaded yet.
   late String? _contactName = widget.contactName;
 
-  ContactsRepository? _contacts;
+  LinkScope? _linkScope;
 
   /// The numbers saved in the phone's contacts. Only they and trusted senders
   /// may send a link that opens.
-  Set<String> _savedNumbers = const {};
+  LinkFacts _linkFacts = LinkFacts.none;
 
   List<Message>? _messages;
   StreamSubscription<Message>? _subscription;
@@ -125,7 +124,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _readContactName();
-        _readSavedNumbers();
+        _readLinkFacts();
       },
     );
     _load();
@@ -135,10 +134,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final contacts = ContactsScope.maybeOf(context);
-    if (contacts == _contacts) return;
-    _contacts = contacts;
-    _readSavedNumbers();
+    final scope = LinkScope.maybeOf(context);
+    final old = _linkScope;
+    _linkScope = scope;
+    if (scope == null || (old != null && !scope.updateShouldNotify(old))) {
+      return;
+    }
+    _readLinkFacts();
   }
 
   @override
@@ -226,9 +228,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (mounted) setState(() => _contactName = name);
   }
 
-  Future<void> _readSavedNumbers() async {
-    final numbers = await readSavedNumbers(_contacts);
-    if (mounted) setState(() => _savedNumbers = numbers);
+  Future<void> _readLinkFacts() async {
+    final facts = await LinkFacts.read(_linkScope);
+    if (mounted) setState(() => _linkFacts = facts);
   }
 
   void _add(Message message) {
@@ -749,12 +751,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 highlight: isMatch ? _query.trim() : null,
                 isCurrentResult: isMatch && _matchIds[_current] == message.id,
                 showDay: false,
-                links: openableLinks(
-                  context,
-                  shown,
-                  savedNumbers: _savedNumbers,
-                ),
-                onOpenLink: (uri) => askToOpenLink(this.context, uri, shown),
+                links: openableLinks(context, shown, facts: _linkFacts),
+                onOpenLink: (uri) =>
+                    askToOpenLink(this.context, uri, shown, facts: _linkFacts),
               );
               if (!warnUnderPicture) return bubble;
               return Column(
@@ -850,7 +849,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// parts one by one: merged, it could report the message but not open the
   /// link.
   bool _hasLinks(Message message) =>
-      openableLinks(context, message, savedNumbers: _savedNumbers).isNotEmpty;
+      openableLinks(context, message, facts: _linkFacts).isNotEmpty;
 
   /// A received message, under "Checked" or a warning if it has one, read as
   /// one by a screen reader unless it [_hasLinks].
