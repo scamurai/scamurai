@@ -22,6 +22,9 @@ class ScamWebsites {
 
   final Set<String> _hosts;
 
+  /// Whether the website [host] is listed, or is a subdomain of one.
+  bool contains(String host) => isBlockedHost(host, _hosts);
+
   /// Whether a link in [text] goes to a listed website or its subdomain.
   bool isLinkedIn(String text) {
     final List<String> links;

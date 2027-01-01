@@ -5,9 +5,13 @@ import '../contacts/contacts_repository.dart';
 import '../filter/link_finder.dart';
 import '../filter/sender_trust.dart';
 import '../filter/whitelist.dart';
+import '../filter/sms_filter.dart' show Verdict;
 import '../sms/message_repository.dart';
+import '../sms/release_hidden_sms.dart';
 import 'format.dart';
 import 'message_trust.dart';
+import 'mini_browser_screen.dart';
+import 'report_button.dart';
 import 'scam_link_warning.dart';
 import 'strings.dart';
 import 'trust_sender_bar.dart';
@@ -16,24 +20,92 @@ import 'widgets.dart';
 /// Handled by `MainActivity`.
 const _channel = MethodChannel('safesms/links');
 
-/// Gives the conversation the phone's contacts, to check who sent a link.
-class ContactsScope extends InheritedWidget {
-  /// Provides [contacts] to [child].
-  const ContactsScope({
+/// Asks the server about one website, by its name only.
+/// See `ReputationFilter.checkWebsite`.
+typedef CheckWebsite = Future<Verdict?> Function(String host);
+
+/// Gives the conversation and the mini browser what they need to decide about
+/// a link: the phone's contacts, which messages were released from the spam
+/// folder, and the check of a website.
+class LinkScope extends InheritedWidget {
+  /// Provides [contacts] and [released] to [child].
+  const LinkScope({
     super.key,
     required this.contacts,
+    required this.released,
+    this.checkWebsite,
     required super.child,
   });
 
   /// The phone's contacts.
   final ContactsRepository contacts;
 
-  /// The contacts, or null without a scope (tests of one screen).
-  static ContactsRepository? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ContactsScope>()?.contacts;
+  /// The released messages; null when the app runs without a spam folder.
+  final ReleasedMessages? released;
+
+  /// Null when the app has no server.
+  final CheckWebsite? checkWebsite;
+
+  /// The scope, or null without one (tests of one screen).
+  static LinkScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LinkScope>();
 
   @override
-  bool updateShouldNotify(ContactsScope old) => contacts != old.contacts;
+  bool updateShouldNotify(LinkScope old) =>
+      contacts != old.contacts ||
+      released != old.released ||
+      checkWebsite != old.checkWebsite;
+}
+
+/// What the phone knows right now that decides whether a link opens.
+class LinkFacts {
+  /// Creates the facts.
+  const LinkFacts({required this.savedNumbers, required this.releasedScams});
+
+  /// Before anything was read: no link opens.
+  static const none = LinkFacts(savedNumbers: {}, releasedScams: null);
+
+  /// Reads the facts from [scope]. What cannot be read opens no link.
+  static Future<LinkFacts> read(LinkScope? scope) async {
+    final savedNumbers = await readSavedNumbers(scope?.contacts);
+    Set<String>? releasedScams;
+    try {
+      releasedScams = await scope?.released?.readScams() ?? const {};
+    } on Object catch (e) {
+      debugPrint('SafeSMS: reading the released messages failed: $e');
+    }
+    return LinkFacts(savedNumbers: savedNumbers, releasedScams: releasedScams);
+  }
+
+  /// The [senderKey] of every saved contact.
+  final Set<String> savedNumbers;
+
+  /// The keys of the messages that were hidden as a scam and then moved back
+  /// to the inbox; null when that is not known.
+  final Set<String>? releasedScams;
+
+  /// Whether [message] may have been judged a scam when it arrived.
+  bool _wasScam(Message message) {
+    final scams = releasedScams;
+    if (scams == null) return true;
+    return scams.isNotEmpty &&
+        scams.contains(
+          ReleasedMessages.keyOf(
+            message.address,
+            message.timestamp,
+            message.body,
+          ),
+        );
+  }
+}
+
+/// Where a link opens.
+enum LinkTarget {
+  /// The phone's own browser: a contact or a trusted sender sent it.
+  phoneBrowser,
+
+  /// [MiniBrowserScreen], inside the app: the sender is unknown.
+  miniBrowser,
 }
 
 /// The [senderKey] of every number that is saved in [contacts] right now.
@@ -54,32 +126,50 @@ Future<Set<String>> readSavedNumbers(ContactsRepository? contacts) async {
   }
 }
 
-/// The links of [message] that the user may open: none unless one of
-/// [savedNumbers] or a trusted sender sent it, and none when it links to a
-/// known scam website, when a link in it cannot be read, or while the list of
-/// scam websites is not loaded.
+/// Where the links of [message] open, or null when they stay closed: in a
+/// message that links to a known scam website or was judged a scam, from a
+/// sender the user blocked, and while the list of scam websites is not loaded.
+///
+/// With [inSpamFolder] the message is in the group of unknown senders, and its
+/// links open only in the mini browser.
 ///
 /// The check is on the phone. Nothing is sent anywhere.
-List<MessageLink> openableLinks(
+LinkTarget? linkTargetOf(
   BuildContext context,
   Message message, {
-  required Set<String> savedNumbers,
+  required LinkFacts facts,
+  bool inSpamFolder = false,
 }) {
-  if (!message.isIncoming) return const [];
+  if (!message.isIncoming) return null;
+  final scams = ScamWebsitesScope.maybeOf(context);
+  if (scams == null || !scams.isLoaded || scams.isLinkedIn(message.body)) {
+    return null;
+  }
+  if (inSpamFolder) return LinkTarget.miniBrowser;
   final sender = senderLevelOf(
     context,
     message.address,
-    isContact: savedNumbers.contains(senderKey(message.address)),
+    isContact: facts.savedNumbers.contains(senderKey(message.address)),
   );
-  if (sender != TrustLevel.knownContact && sender != TrustLevel.trustedSender) {
-    return const [];
+  if (sender == TrustLevel.knownContact || sender == TrustLevel.trustedSender) {
+    return LinkTarget.phoneBrowser;
   }
-  final scams = ScamWebsitesScope.maybeOf(context);
-  if (scams == null || !scams.isLoaded || scams.isLinkedIn(message.body)) {
-    return const [];
-  }
-  return readableLinks(message.body);
+  final reports = ReportScope.maybeOf(context);
+  if (reports?.isBlocked(message.address) ?? false) return null;
+  return facts._wasScam(message) ? null : LinkTarget.miniBrowser;
 }
+
+/// The links of [message] that the user may open; see [linkTargetOf].
+List<MessageLink> openableLinks(
+  BuildContext context,
+  Message message, {
+  required LinkFacts facts,
+  bool inSpamFolder = false,
+}) =>
+    linkTargetOf(context, message, facts: facts, inSpamFolder: inSpamFolder) ==
+        null
+    ? const []
+    : readableLinks(message.body);
 
 /// Where the links in [text] are and where they go. A link stays plain text
 /// when it is not clear where it ends, and all of them do when the app cannot
@@ -127,25 +217,47 @@ MessageLink? _linkOf(RegExpMatch word, List<String> hosts) {
 Future<void> askToOpenLink(
   BuildContext context,
   Uri uri,
-  Message message,
-) async {
+  Message message, {
+  required LinkFacts facts,
+  bool inSpamFolder = false,
+}) async {
   final strings = Strings.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final contacts = ContactsScope.maybeOf(context);
+  final scope = LinkScope.maybeOf(context);
+  LinkTarget? target(LinkFacts facts) =>
+      linkTargetOf(context, message, facts: facts, inSpamFolder: inSpamFolder);
   void say(String text) =>
       messenger.showSnackBar(SnackBar(content: Text(text)));
+  final asked = target(facts);
+  final explanation = [
+    if (isSharedLinkHost(uri.host)) strings.openLinkUnknown,
+    if (asked == LinkTarget.miniBrowser) strings.openLinkInside,
+  ];
   final agreed = await askYesNo(
     context,
     question: strings.openLinkQuestion,
     website: uri.host,
-    explanation: isSharedLinkHost(uri.host) ? strings.openLinkUnknown : null,
+    explanation: explanation.isEmpty ? null : explanation.join('\n\n'),
     yes: strings.openLinkConfirm,
   );
   if (!agreed) return;
-  final savedNumbers = await readSavedNumbers(contacts);
+  final now = await LinkFacts.read(scope);
   if (!context.mounted) return;
-  final links = openableLinks(context, message, savedNumbers: savedNumbers);
-  if (!links.any((link) => link.uri == uri)) {
+  final allowed = target(now);
+  final isInMessage = readableLinks(message.body).any((l) => l.uri == uri);
+  if (allowed == null || !isInMessage) {
+    say(strings.openLinkStopped);
+    return;
+  }
+  if (asked == LinkTarget.miniBrowser) {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MiniBrowserScreen(uri: uri)),
+    );
+    return;
+  }
+  // The user said yes to the phone's browser, and the sender is no longer
+  // someone they know.
+  if (allowed != LinkTarget.phoneBrowser) {
     say(strings.openLinkStopped);
     return;
   }
