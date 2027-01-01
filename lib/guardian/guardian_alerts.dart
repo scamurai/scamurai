@@ -121,9 +121,7 @@ class GuardianAlerts {
       return; // There is another guardian by now.
     }
     final waiting = state.waiting - (sent ? sending.waiting : 0);
-    await _write(
-      _State(state.number, sent ? state.lastSent : before, waiting),
-    );
+    await _write(_State(state.number, sent ? state.lastSent : before, waiting));
   }
 
   /// What is known about the alerts to [number]. Another guardian starts
