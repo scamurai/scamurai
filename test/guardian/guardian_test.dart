@@ -39,6 +39,16 @@ void main() {
       expect(await saved(), ('דנה', '050-000-0201'));
     });
 
+    test('remembers in which language they were told', () async {
+      expect(await store.language(), 'he');
+      await store.write(_dana, language: 'ar');
+      expect(await GuardianStore(File(file.path)).language(), 'ar');
+      await store.write(_gil);
+      expect(await store.language(), 'he');
+      await file.writeAsString('{');
+      expect(await store.language(), 'he');
+    });
+
     test('keeps only one guardian', () async {
       await store.write(_dana);
       await store.write(_gil);

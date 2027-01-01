@@ -18,13 +18,17 @@ const _gil = Contact(name: 'Gil', number: '+972500000202');
 /// In memory: widget tests cannot wait for real files.
 class _MemoryGuardian implements GuardianStore {
   Contact? guardian;
+  String? toldIn;
   bool broken = false;
 
   @override
   Future<Contact?> read() async => guardian;
 
   @override
-  Future<void> write(Contact guardian) async => this.guardian = guardian;
+  Future<void> write(Contact guardian, {String language = 'he'}) async {
+    this.guardian = guardian;
+    toldIn = language;
+  }
 
   @override
   Future<void> clear() async {
@@ -157,6 +161,7 @@ void main() {
       await tap(tester, find.text(strings.guardianConfirm));
       expect(store.guardian?.number, _gil.number);
       expect(messages.sent, [(_gil.number, strings.guardianFirstSms)]);
+      expect(store.toldIn, language);
       expect(find.text(strings.guardianQuestion), findsNothing);
       expect(find.text(strings.guardianRemove), findsOneWidget);
       expect(find.text('Dana'), findsNothing);

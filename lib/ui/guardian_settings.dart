@@ -141,6 +141,7 @@ class _GuardianQuestionState extends State<_GuardianQuestion> {
       await widget.controller.name(
         widget.contact,
         firstSms: strings.guardianFirstSms,
+        language: Localizations.localeOf(context).languageCode,
       );
     } on Object catch (e) {
       // Without the error's text, which can hold the number.

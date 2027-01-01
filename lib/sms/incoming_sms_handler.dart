@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../filter/link_finder.dart';
 import '../filter/protection_mode.dart';
+import '../filter/rules_sms_filter.dart';
 import '../filter/sms_filter.dart';
 import '../filter/whitelist.dart';
 import 'hidden_store.dart';
@@ -22,7 +23,8 @@ typedef Notify =
 /// 2. ask the [SmsFilter],
 /// 3. in strict mode, hide what is left from senders the user does not know,
 /// 4. safe: store in the phone's SMS store and notify;
-///    anything else: put in the [HiddenStore] only.
+///    anything else: put in the [HiddenStore] only, and tell the guardian when
+///    it is a confirmed scam.
 ///
 /// Pure logic with injected parts, so it is tested without a phone.
 class IncomingSmsHandler {
@@ -38,6 +40,8 @@ class IncomingSmsHandler {
     this.readMode,
     this.canReadContacts,
     this.markChecked,
+    this.scamKindOf,
+    this.onScamBlocked,
   });
 
   /// Decides safe / suspicious / malicious.
@@ -65,6 +69,14 @@ class IncomingSmsHandler {
     required DateTime timestamp,
   })?
   markChecked;
+
+  /// The kind of a confirmed scam, or null when the message is not one by the
+  /// filter's own rules: the user may only have blocked its sender.
+  final ScamKind? Function(Sms)? scamKindOf;
+
+  /// Tells the guardian that a confirmed scam was hidden. It gets the kind and
+  /// the time and nothing else of the message.
+  final Future<void> Function(ScamKind kind, DateTime at)? onScamBlocked;
 
   /// Where safe messages are stored.
   final MessageRepository repository;
@@ -199,8 +211,22 @@ class IncomingSmsHandler {
         ),
         pdu: mms?.pdu,
       );
+      if (verdict == Verdict.malicious) await _tellGuardian(sms, localVerdict);
     }
     return verdict;
+  }
+
+  /// Only after the scam is hidden. A failure changes nothing for the message.
+  Future<void> _tellGuardian(Sms sms, Verdict localVerdict) async {
+    try {
+      // What the filter found safe, only the server knew as a scam website.
+      final kind = localVerdict == Verdict.safe
+          ? ScamKind.website
+          : scamKindOf?.call(sms);
+      if (kind != null) await onScamBlocked?.call(kind, sms.timestamp);
+    } on Object catch (e) {
+      _log('telling the guardian failed: ${e.runtimeType}');
+    }
   }
 
   /// The answer of [checkReputation] when the server may not be asked: as if

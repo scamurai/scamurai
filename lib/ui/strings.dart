@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../filter/rules_sms_filter.dart';
+
 /// Every text shown on the screens, in Hebrew ([he]) and Arabic ([ar]).
 ///
 /// The language follows the phone's language (see `pickLocale` in
@@ -147,6 +149,9 @@ class Strings {
     required this.guardianConfirm,
     required this.guardianFirstSms,
     required this.guardianFailed,
+    required this.guardianAlertOf,
+    required this.guardianAlertMoreOf,
+    required this.scamKinds,
     required this.guardianRemove,
     required this.guardianRemoveQuestion,
     required this.guardianRemoveExplanationOf,
@@ -320,6 +325,17 @@ class Strings {
     guardianFirstSms:
         'הודעה מאפליקציית SafeSMS: נבחרתם לעזור לי לזהות הודעות הונאה. אם תיחסם אצלי הונאה, או שארצה לשאול על הודעה, תקבלו ממני SMS. כדי להפסיק, בקשו ממני להסיר אתכם בהגדרות האפליקציה.',
     guardianFailed: 'זה לא הצליח. נסו שוב.',
+    guardianAlertOf:
+        'עדכון מאפליקציית SafeSMS: ב-{date} בשעה {time} נחסמה אצלי הודעת הונאה. הסוג: {kind}.',
+    guardianAlertMoreOf: 'הונאות נוספות שנחסמו מאז העדכון הקודם: {n}.',
+    scamKinds: {
+      ScamKind.website: 'קישור לאתר הונאה מוכר',
+      ScamKind.parcel: 'תשלום על חבילה',
+      ScamKind.account: 'אימות חשבון',
+      ScamKind.payment: 'עדכון אמצעי תשלום',
+      ScamKind.prize: 'זכייה בפרס',
+      ScamKind.tax: 'החזר מס',
+    },
     guardianRemove: 'הפסיקו את העזרה',
     guardianRemoveQuestion: 'להפסיק את העזרה?',
     guardianRemoveExplanationOf:
@@ -491,6 +507,17 @@ class Strings {
     guardianFirstSms:
         'رسالة من تطبيق SafeSMS: اخترتك لمساعدتي في اكتشاف رسائل الاحتيال. إذا حُظرت عندي رسالة احتيال، أو أردت أن أسألك عن رسالة، فستصلك رسالة SMS مني. لإيقاف ذلك، اطلب مني أن أزيلك في إعدادات التطبيق.',
     guardianFailed: 'لم ينجح ذلك. حاول مرة أخرى.',
+    guardianAlertOf:
+        'تحديث من تطبيق SafeSMS: في {date} الساعة {time} حُظرت عندي رسالة احتيال. النوع: {kind}.',
+    guardianAlertMoreOf: 'رسائل احتيال أخرى حُظرت منذ التحديث السابق: {n}.',
+    scamKinds: {
+      ScamKind.website: 'رابط إلى موقع احتيال معروف',
+      ScamKind.parcel: 'دفع رسوم طرد',
+      ScamKind.account: 'التحقق من حساب',
+      ScamKind.payment: 'تحديث وسيلة دفع',
+      ScamKind.prize: 'الفوز بجائزة',
+      ScamKind.tax: 'استرداد ضريبة',
+    },
     guardianRemove: 'أوقف المساعدة',
     guardianRemoveQuestion: 'هل تريد إيقاف المساعدة؟',
     guardianRemoveExplanationOf:
@@ -936,6 +963,27 @@ class Strings {
 
   /// Shown when the guardian could not be set or removed.
   final String guardianFailed;
+
+  /// The SMS about a blocked scam; see [guardianAlert].
+  final String guardianAlertOf;
+
+  /// Added to it when more were blocked since the last one.
+  final String guardianAlertMoreOf;
+
+  /// What each kind of scam is called in the alert.
+  final Map<ScamKind, String> scamKinds;
+
+  /// The SMS that tells the guardian about a scam of this [kind], blocked at
+  /// [at], and that [more] were blocked since the last alert.
+  String guardianAlert(ScamKind kind, DateTime at, {int more = 0}) {
+    final minute = at.minute.toString().padLeft(2, '0');
+    final alert = guardianAlertOf
+        .replaceAll('{date}', '${at.day}.${at.month}')
+        .replaceAll('{time}', '${at.hour}:$minute')
+        .replaceAll('{kind}', scamKinds[kind]!);
+    if (more == 0) return alert;
+    return '$alert ${guardianAlertMoreOf.replaceAll('{n}', '$more')}';
+  }
 
   /// Button that removes the guardian.
   final String guardianRemove;

@@ -39,13 +39,30 @@ class GuardianStore {
     return null;
   }
 
-  /// Makes [guardian] the only one. The new file replaces the old one in one
-  /// step. Throws when it cannot be saved; the old guardian then stays.
-  Future<void> write(Contact guardian) async {
+  /// The language in which the guardian was told, `he` or `ar`. The background
+  /// engine writes to them in it, because it does not know the app's language.
+  Future<String> language() async {
+    try {
+      final json = jsonDecode(await file.readAsString());
+      if (json is Map<String, Object?> && json['language'] == 'ar') return 'ar';
+    } on Exception catch (e) {
+      debugPrint('SafeSMS: reading the language failed: ${e.runtimeType}');
+    }
+    return 'he';
+  }
+
+  /// Makes [guardian] the only one, told in [language]. The new file replaces
+  /// the old one in one step. Throws when it cannot be saved; the old guardian
+  /// then stays.
+  Future<void> write(Contact guardian, {String language = 'he'}) async {
     await file.parent.create(recursive: true);
     final draft = File('${file.path}.tmp');
     await draft.writeAsString(
-      jsonEncode({'name': guardian.name, 'number': guardian.number}),
+      jsonEncode({
+        'name': guardian.name,
+        'number': guardian.number,
+        'language': language,
+      }),
       flush: true,
     );
     await draft.rename(file.path);
@@ -73,13 +90,18 @@ class GuardianController {
   /// The guardian right now, or null.
   Future<Contact?> read() => store.read();
 
-  /// Makes [contact] the guardian and sends them [firstSms], which says that
-  /// they were named and how to stop it. Call it only after the user's yes.
+  /// Makes [contact] the guardian and sends them [firstSms], which says in
+  /// [language] that they were named and how to stop it. Call it only after
+  /// the user's yes.
   ///
   /// Throws when it fails, and then there is no guardian: nobody is a
   /// guardian without having been told.
-  Future<void> name(Contact contact, {required String firstSms}) async {
-    await store.write(contact);
+  Future<void> name(
+    Contact contact, {
+    required String firstSms,
+    String language = 'he',
+  }) async {
+    await store.write(contact, language: language);
     try {
       await messages.send(contact.number, firstSms);
     } on Object {
