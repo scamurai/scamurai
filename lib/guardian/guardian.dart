@@ -26,8 +26,10 @@ class GuardianStore {
     try {
       if (!await file.exists()) return null;
       final json = jsonDecode(await file.readAsString());
-      if (json case {'name': final String name, 'number': final String number}
-          when number.trim().isNotEmpty) {
+      if (json is! Map<String, Object?>) return null;
+      final name = json['name'];
+      final number = json['number'];
+      if (name is String && number is String && number.trim().isNotEmpty) {
         return Contact(name: name, number: number);
       }
     } on Exception catch (e) {
