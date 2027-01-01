@@ -192,15 +192,22 @@ class MiniBrowser(
     }
 
     private fun allowTyping(allow: Boolean) {
+        val keyboard = activity.getSystemService(InputMethodManager::class.java)
+        // Open from a page where typing was allowed.
+        if (!allow) keyboard?.hideSoftInputFromWindow(web.windowToken, 0)
         web.typing = allow
+        // Android opens the keyboard only for a view that has the focus. The
+        // flag below is not enough: Android 10 looks at it only when the
+        // window gets the focus, and this window already has it.
+        web.isFocusable = allow
+        web.isFocusableInTouchMode = allow
         val flag = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
         if (allow) {
             activity.window.clearFlags(flag)
         } else {
-            // The keyboard never opens over this window.
             activity.window.addFlags(flag)
         }
-        activity.getSystemService(InputMethodManager::class.java)?.restartInput(web)
+        keyboard?.restartInput(web)
     }
 
     private fun tell(what: String, about: String?) {
