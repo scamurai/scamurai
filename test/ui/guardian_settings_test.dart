@@ -7,10 +7,11 @@ import 'package:safesms/contacts/contacts_repository.dart';
 import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/guardian/guardian.dart';
 import 'package:safesms/setup/pin_store.dart';
-import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/whitelist_scope.dart';
+
+import '../phone_messages.dart';
 
 const _dana = Contact(name: 'Dana', number: '+972500000201');
 const _gil = Contact(name: 'Gil', number: '+972500000202');
@@ -25,7 +26,12 @@ class _MemoryGuardian implements GuardianStore {
   Future<Contact?> read() async => guardian;
 
   @override
-  Future<void> write(Contact guardian, {String language = 'he'}) async {
+  Future<void> write(
+    Contact guardian, {
+    String language = 'he',
+    Future<void> Function()? tell,
+  }) async {
+    await tell?.call();
     this.guardian = guardian;
     toldIn = language;
   }
@@ -61,28 +67,14 @@ class _EmptyWhitelistStore implements PersonalWhitelistStore {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Notes what is sent; waits for [slow] and fails when [broken].
-class _Messages extends FakeMessageRepository {
-  final sent = <(String, String)>[];
-  Completer<void>? slow;
-  bool broken = false;
-
-  @override
-  Future<void> send(String address, String body) async {
-    sent.add((address, body));
-    await slow?.future;
-    if (broken) throw StateError('no signal');
-  }
-}
-
 void main() {
   const he = Strings.he;
   late _MemoryGuardian store;
-  late _Messages messages;
+  late PhoneMessages messages;
 
   setUp(() {
     store = _MemoryGuardian();
-    messages = _Messages();
+    messages = PhoneMessages();
   });
 
   Future<WhitelistController> trustedList(WidgetTester tester) async {
@@ -191,17 +183,17 @@ void main() {
     expect(find.text('Gil'), findsOneWidget);
   });
 
-  testWidgets('says so when the SMS cannot be sent, and tries again', (
+  testWidgets('without a signal nobody is named, and a second try works', (
     tester,
   ) async {
-    messages.broken = true;
+    messages.signal = false;
     await open(tester);
     await tap(tester, find.text('Gil'));
     await tap(tester, find.text(he.guardianConfirm));
     expect(find.text(he.guardianFailed), findsOneWidget);
     expect(store.guardian, isNull);
 
-    messages.broken = false;
+    messages.signal = true;
     await tap(tester, find.text(he.guardianConfirm));
     expect(store.guardian?.number, _gil.number);
     expect(find.text(he.guardianRemove), findsOneWidget);

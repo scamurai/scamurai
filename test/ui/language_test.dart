@@ -88,6 +88,8 @@ void main() {
       ar.guardianRemoveQuestion,
       ar.guardianRemoveExplanationOf,
       ar.guardianRemoveConfirm,
+      ar.guardianFirstSms,
+      ar.guardianFailed,
       ar.askGuardianOf,
       ar.askGuardianQuestion,
       ar.askGuardianOnlyThis,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../contacts/contacts_repository.dart';
+import '../sms/confirmed_send.dart';
 import '../sms/message_repository.dart';
 
 /// Remembers the guardian: the one person from the contacts who helps the
@@ -52,9 +53,14 @@ class GuardianStore {
   }
 
   /// Makes [guardian] the only one, told in [language]. The new file replaces
-  /// the old one in one step. Throws when it cannot be saved; the old guardian
-  /// then stays.
-  Future<void> write(Contact guardian, {String language = 'he'}) async {
+  /// the old one in one step. [tell] runs just before that step, when
+  /// everything else has worked. Throws when it cannot be saved or [tell]
+  /// throws; then nothing changes.
+  Future<void> write(
+    Contact guardian, {
+    String language = 'he',
+    Future<void> Function()? tell,
+  }) async {
     await file.parent.create(recursive: true);
     final draft = File('${file.path}.tmp');
     await draft.writeAsString(
@@ -65,6 +71,12 @@ class GuardianStore {
       }),
       flush: true,
     );
+    try {
+      await tell?.call();
+    } on Object {
+      await draft.delete();
+      rethrow;
+    }
     await draft.rename(file.path);
   }
 
@@ -90,25 +102,21 @@ class GuardianController {
   /// The guardian right now, or null.
   Future<Contact?> read() => store.read();
 
-  /// Makes [contact] the guardian and sends them [firstSms], which says in
-  /// [language] that they were named and how to stop it. Call it only after
-  /// the user's yes.
+  /// Sends [contact] the [firstSms], which says in [language] that they were
+  /// named and how to stop it, and makes them the guardian once it went out.
+  /// Call it only after the user's yes.
   ///
-  /// Throws when it fails, and then there is no guardian: nobody is a
-  /// guardian without having been told.
+  /// Throws when it fails, and then nothing changed: nobody is a guardian
+  /// without having been told, also when the app is closed meanwhile.
   Future<void> name(
     Contact contact, {
     required String firstSms,
     String language = 'he',
-  }) async {
-    await store.write(contact, language: language);
-    try {
-      await messages.send(contact.number, firstSms);
-    } on Object {
-      await store.clear();
-      rethrow;
-    }
-  }
+  }) => store.write(
+    contact,
+    language: language,
+    tell: () => sendSmsAndConfirm(messages, contact.number, firstSms),
+  );
 
   /// Leaves the user without a guardian. Nothing is sent.
   Future<void> remove() => store.clear();
