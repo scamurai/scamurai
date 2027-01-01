@@ -137,6 +137,7 @@ class Strings {
     required this.browserLookOnly,
     required this.browserNoDownloads,
     required this.browserNoApps,
+    required this.browserScam,
     required this.guardianSetting,
     required this.guardianExplanation,
     required this.guardianSearch,
@@ -311,6 +312,8 @@ class Strings {
     browserLookOnly: 'אפשר רק להסתכל, לא להקליד',
     browserNoDownloads: 'חסמנו הורדה של קובץ.',
     browserNoApps: 'האתר ניסה לפתוח אפליקציה אחרת. חסמנו את זה.',
+    browserScam:
+        'עצרנו את האתר הזה, כי הוא ידוע כאתר הונאה. הוא לא נפתח. אל תיכנסו אליו גם בדרך אחרת.',
     guardianSetting: 'עזרה מהמשפחה',
     guardianExplanation:
         'בחרו אדם אחד שאתם סומכים עליו, למשל בת או נכד. אפשר יהיה לשאול אותו כשהודעה נראית חשודה.',
@@ -485,6 +488,8 @@ class Strings {
     browserLookOnly: 'للنظر فقط، لا يمكن الكتابة',
     browserNoDownloads: 'منعنا تنزيل ملف.',
     browserNoApps: 'حاول الموقع فتح تطبيق آخر. منعنا ذلك.',
+    browserScam:
+        'أوقفنا هذا الموقع لأنه معروف كموقع احتيال. لم يُفتح. لا تدخلوا إليه بطريقة أخرى أيضًا.',
     guardianSetting: 'مساعدة من العائلة',
     guardianExplanation:
         'اختر شخصًا واحدًا تثق به، مثل ابنتك أو حفيدك. يمكنك أن تسأله عندما تبدو رسالة ما مشبوهة.',
@@ -909,6 +914,9 @@ class Strings {
 
   /// Shown when the website tried to open another app.
   final String browserNoApps;
+
+  /// Shown in place of a known scam website.
+  final String browserScam;
 
   // The guardian: one person from the contacts who helps the user.
 

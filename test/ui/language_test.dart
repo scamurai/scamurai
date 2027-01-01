@@ -70,6 +70,7 @@ void main() {
       ar.browserLookOnly,
       ar.browserNoDownloads,
       ar.browserNoApps,
+      ar.browserScam,
       ar.guardianSetting,
       ar.guardianExplanation,
       ar.guardianSearch,

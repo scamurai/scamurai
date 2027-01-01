@@ -56,6 +56,7 @@ class SafeSmsApp extends StatelessWidget {
     this.pinStore,
     this.hiddenMessages,
     this.released,
+    this.checkWebsite,
     this.reports,
     this.locale,
   });
@@ -93,6 +94,10 @@ class SafeSmsApp extends StatelessWidget {
   /// Which messages were released from the spam folder: the links of a
   /// released scam stay closed. Null without a spam folder.
   final ReleasedMessages? released;
+
+  /// Asks the server about a website before the mini browser loads it; null
+  /// without a server.
+  final CheckWebsite? checkWebsite;
 
   /// Reports websites and blocks senders; null hides the report buttons.
   final ReportController? reports;
@@ -132,6 +137,7 @@ class SafeSmsApp extends StatelessWidget {
                     child: LinkScope(
                       contacts: contacts,
                       released: released,
+                      checkWebsite: checkWebsite,
                       child: child!,
                     ),
                   ),
