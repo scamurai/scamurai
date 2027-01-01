@@ -5,6 +5,7 @@
 | File | What |
 |---|---|
 | `message_repository.dart` | App-team handshake: `Message`, `MessageRepository` |
+| `confirmed_send.dart` | Sends an SMS and waits until Android says whether it went out, for what the guardian gets |
 | `fake_message_repository.dart` | In-memory version with Hebrew sample conversations, for building screens |
 | `android_message_repository.dart` | Real version (A2): the phone's SMS store through the `safesms/sms` channel |
 | `incoming_sms_handler.dart` | A1: contact lookup → `SmsFilter.decide()` → store + notify, or hide |

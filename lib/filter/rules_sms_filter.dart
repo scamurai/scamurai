@@ -4,6 +4,28 @@ import 'link_finder.dart';
 import 'organisation_links.dart';
 import 'sms_filter.dart';
 
+/// The kind of a confirmed scam, in words that say nothing about the message
+/// itself: the guardian's alert names it.
+enum ScamKind {
+  /// It links to a known scam website.
+  website,
+
+  /// A payment for a parcel.
+  parcel,
+
+  /// "Verify your account".
+  account,
+
+  /// "Update your card".
+  payment,
+
+  /// A prize that costs money.
+  prize,
+
+  /// A tax refund.
+  tax,
+}
+
 /// Offline Sprint 0 filter. Parse bundled JSON once before receiving messages;
 /// [decide] then needs no file access, Flutter APIs, or network calls.
 class RulesSmsFilter implements SmsFilter {
@@ -83,8 +105,7 @@ class RulesSmsFilter implements SmsFilter {
         ? Verdict.suspicious
         : Verdict.safe;
     for (final rule in _rules) {
-      if (rule.requiresLink && hosts.isEmpty) continue;
-      if (rule.groups.every((group) => group.any(text.contains))) {
+      if (rule.matches(text, hasLink: hosts.isNotEmpty)) {
         if (rule.verdict == Verdict.malicious) return Verdict.malicious;
         verdict = Verdict.suspicious;
       }
@@ -94,6 +115,22 @@ class RulesSmsFilter implements SmsFilter {
       return Verdict.suspicious;
     }
     return verdict;
+  }
+
+  /// The kind of scam [sms] is, or null when [decide] does not call it
+  /// malicious. What the text says comes before "a known scam website", which
+  /// tells less.
+  ScamKind? kindOf(Sms sms) {
+    if (decide(sms) != Verdict.malicious) return null;
+    final hasLink = findLinkHosts(sms.body).isNotEmpty;
+    final text = _normalize(sms.body);
+    for (final rule in _rules) {
+      if (rule.verdict == Verdict.malicious &&
+          rule.matches(text, hasLink: hasLink)) {
+        return rule.kind;
+      }
+    }
+    return ScamKind.website;
   }
 }
 
@@ -159,4 +196,20 @@ class _Rule {
   final Verdict verdict;
   final bool requiresLink;
   final List<List<String>> groups;
+
+  /// Whether the normalized [text] has a phrase of every group.
+  bool matches(String text, {required bool hasLink}) =>
+      (hasLink || !requiresLink) &&
+      groups.every((group) => group.any(text.contains));
+
+  /// From the id, which is a language and a topic: `he-parcel-fee`.
+  ScamKind get kind => switch (id.substring(id.indexOf('-') + 1)) {
+    'parcel-fee' => ScamKind.parcel,
+    'account-verification' => ScamKind.account,
+    'payment-update' => ScamKind.payment,
+    'prize-fee' => ScamKind.prize,
+    'tax-refund' => ScamKind.tax,
+    // Every rule needs a link, so this is true of one without a kind.
+    _ => ScamKind.website,
+  };
 }

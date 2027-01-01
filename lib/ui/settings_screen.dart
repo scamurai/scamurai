@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../filter/protection_mode.dart';
 import 'about_screen.dart';
+import 'guardian_settings.dart';
 import 'mode_screen.dart';
 import 'pin_gate.dart';
 import 'strings.dart';
@@ -23,6 +24,8 @@ class SettingsScreen extends StatelessWidget {
     final strings = Strings.of(context);
     final modeStore = ModeScope.maybeOf(context);
     final pinStore = PinScope.maybeOf(context);
+    final guardian = GuardianScope.maybeOf(context);
+    final guardianController = guardian?.controller;
     final settings = Scaffold(
       body: SafeArea(
         child: Column(
@@ -49,6 +52,21 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
+                  if (guardian != null && guardianController != null) ...[
+                    NavigationRow(
+                      icon: Icons.family_restroom,
+                      title: strings.guardianSetting,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => GuardianSettings(
+                            controller: guardianController,
+                            contacts: guardian.contacts,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   NavigationRow(
                     icon: Icons.info,
                     title: strings.about,
