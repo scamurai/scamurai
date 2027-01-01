@@ -224,6 +224,75 @@ void main() {
     }
   });
 
+  test('offline rules hold a website written after an @', () {
+    final offline = RulesSmsFilter.fromJson('[]', '[]');
+    for (final text in [
+      'לתשלום info@secure-pay.example/login',
+      'לתשלום @secure-pay.example/login',
+      'info@secure-pay.example?id=1',
+      'info@secure-pay.example#pay',
+      'info@secure-pay.example:8443',
+      'info@secure-pay.example./login',
+      'info＠secure-pay.example/login',
+      'info%40secure-pay.example/login',
+      'mailto:info@secure-pay.example/login',
+      'dana.cohen/work@secure-pay.example/login',
+      'www.dana.cohen@secure-pay.example/login',
+      'info@192.0.2.1/login',
+      'info@מוכנה.קום/כניסה',
+      'info@secure-pay.example:0443/login',
+      'info@secure-pay.example\u200E/login',
+      'info@\u200Bsecure-pay.example/login',
+      'info\u2060@secure-pay\u00AD.example\u061C/login',
+      'https://www.gov.il/\u200Finfo@secure-pay.example/login',
+      'https://www.gov.il/a info@secure-pay.example/login',
+      'https://www.gov.il,info@secure-pay.example/login',
+    ]) {
+      expect(offline.decide(sms(text)), Verdict.suspicious, reason: text);
+      expect(
+        offline.decide(sms(text, isContact: true)),
+        Verdict.safe,
+        reason: text,
+      );
+      expect(
+        offline.withoutOrganisations.decide(sms(text)),
+        Verdict.safe,
+        reason: text,
+      );
+    }
+  });
+
+  test('email addresses, handles and an @ inside a link still arrive', () {
+    final offline = RulesSmsFilter.fromJson('[]', '[]');
+    for (final text in [
+      'dana.cohen@example.com',
+      'mailto:dana.cohen@example.com',
+      'dana.cohen+work@example.com.',
+      '@dan.cohen',
+      'כתבתם אל dana.cohen@example.com?',
+      'dana.cohen@example.com?! תודה',
+      'dana.cohen@example.com: תודה',
+      'dana.cohen@example.com:0501234567',
+      'Clinic: info@clinic.example:03-1234567',
+      'Clinic: info@clinic.example:050-1234567',
+      'Clinic: info@clinic.example:050 1234567',
+      'Clinic: info@clinic.example:1-700-123456',
+      'Clinic: info@clinic.example:03\u20111234567',
+      '\u2066dana.cohen@example.com\u2069',
+      'dana.cohen@example.com\u200F: תודה',
+      'עגבניות @3.90/ק"ג',
+      'https://www.example.com/@dana.cohen/video/1',
+      'www.example.com/@dana.cohen/video/1',
+      'ב-www.example.com/@dana.cohen/video/1',
+      'example.com/@dana.cohen/video/1',
+      'example.com/channel/@dana.cohen/videos',
+      'www.example.com/pay?email=dana@example.org/a',
+      'https://www.example.com/?mail=dana@example.org#top',
+    ]) {
+      expect(offline.decide(sms(text)), Verdict.safe, reason: text);
+    }
+  });
+
   test('ordinary text and international navigation remain safe offline', () {
     final offline = RulesSmsFilter.fromJson('[]', '[]');
     for (final text in [
