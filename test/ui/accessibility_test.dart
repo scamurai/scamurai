@@ -5,11 +5,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/contacts/contacts_repository.dart';
 import 'package:safesms/setup/default_sms_role.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/conversation_screen.dart';
+import 'package:safesms/ui/guardian_screens.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/theme.dart';
 
@@ -73,6 +75,54 @@ Future<void> _openRefusedSetup(WidgetTester tester) async {
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text(Strings.he.setupButton));
+  await tester.pumpAndSettle();
+}
+
+const _guardian = Contact(name: 'דנה', number: '+972500000201');
+
+/// Every guardian screen (issue #229), and the button that leads to one.
+final _guardianScreens = <String, Widget>{
+  'picking a guardian': GuardianScreen(
+    guardian: null,
+    contacts: FakeContactsRepository(),
+    onPicked: (_) {},
+    onRemove: () {},
+  ),
+  'the picked guardian': GuardianScreen(
+    guardian: _guardian,
+    contacts: FakeContactsRepository(),
+    onPicked: (_) {},
+    onRemove: () {},
+    error: Strings.he.trustSaveFailed,
+  ),
+  'the question before a guardian is set': GuardianConfirmScreen(
+    guardian: _guardian,
+    onYes: () {},
+  ),
+  'the question before a message is sent': AskGuardianScreen(
+    guardian: _guardian,
+    text: 'post[.]example/pay',
+    onYes: () {},
+  ),
+  'the button that asks a guardian': Scaffold(
+    body: Center(
+      child: AskGuardianButton(guardian: _guardian, onPressed: () {}),
+    ),
+  ),
+};
+
+/// Shows [screen], tall enough for all of it.
+Future<void> _pumpScreen(WidgetTester tester, Widget screen) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = const Size(393, 1400);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildSafeSmsTheme(),
+      home: Directionality(textDirection: TextDirection.rtl, child: screen),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -164,6 +214,13 @@ void main() {
       _expectNoSmallText(tester);
     });
 
+    for (final MapEntry(key: name, value: screen) in _guardianScreens.entries) {
+      testWidgets(name, (tester) async {
+        await _pumpScreen(tester, screen);
+        _expectNoSmallText(tester);
+      });
+    }
+
     testWidgets('the hint shown on a long press', (tester) async {
       await _openConversation(tester);
       await tester.longPress(find.byType(BackButton));
@@ -212,6 +269,17 @@ void main() {
       await _expectAccessible(tester);
       handle.dispose();
     });
+  });
+
+  group('labels, tap targets and contrast pass on', () {
+    for (final MapEntry(key: name, value: screen) in _guardianScreens.entries) {
+      testWidgets(name, (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pumpScreen(tester, screen);
+        await _expectAccessible(tester);
+        handle.dispose();
+      });
+    }
   });
 
   group('a screen reader hears', () {

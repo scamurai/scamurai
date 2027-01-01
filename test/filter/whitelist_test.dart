@@ -91,6 +91,8 @@ void main() {
       'https://gov.il/a OK (secure-pay.example/login) @support',
       'gov.il @support',
       'https://gov.il/a "dana.cohen work"@example.com',
+      'https://gov.il/a info@secure-pay.example/login',
+      'https://gov.il/a @secure-pay.example/login',
     ]) {
       expect(list.trustsLinksIn(body), isFalse, reason: body);
       expect(hasOnlyCheckableLinks(body), isFalse, reason: body);

@@ -512,6 +512,49 @@ class LargeTitleHeader extends StatelessWidget {
   }
 }
 
+/// A name with a time or date across from it. Where there is no room for
+/// both, such as with very large text on a small phone, the time goes under
+/// the name.
+class TitleWithTime extends StatelessWidget {
+  /// Creates the line.
+  const TitleWithTime({super.key, required this.title, required this.time});
+
+  /// Usually a [SenderName].
+  final Widget title;
+
+  /// When, usually a [Text] of [kMinTextSize].
+  final Widget time;
+
+  @override
+  Widget build(BuildContext context) {
+    // The longest date, such as 23.12.26, and a little of the name.
+    const letters = 8.5;
+    final letter = MediaQuery.textScalerOf(context).scale(kMinTextSize);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < letter * letters) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, time],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: title,
+              ),
+            ),
+            const SizedBox(width: 6),
+            time,
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// A row about one person: their picture, then [title] and the lines under
 /// it. The line under the row starts at the text, so the pictures stand in
 /// a clean column. Tapping it calls [onTap].
@@ -562,20 +605,10 @@ class PersonRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: title,
-                          ),
-                        ),
-                        if (trailing != null) ...[
-                          const SizedBox(width: 6),
-                          trailing,
-                        ],
-                      ],
-                    ),
+                    if (trailing == null)
+                      title
+                    else
+                      TitleWithTime(title: title, time: trailing),
                     ...lines,
                   ],
                 ),
@@ -937,6 +970,106 @@ class _LinkedTextState extends State<_LinkedText> {
     spans.add(TextSpan(text: text.substring(at)));
     return Text.rich(TextSpan(children: spans), style: widget.style);
   }
+}
+
+/// One thing that will happen: an icon, a bold [title] and a sentence. Read
+/// as one by a screen reader. For a short list of such things.
+class InfoPoint extends StatelessWidget {
+  /// Creates the point.
+  const InfoPoint({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  /// Decorative: [title] says the same.
+  final IconData icon;
+
+  /// When it happens, in a few words.
+  final String title;
+
+  /// What happens then.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                Text(text),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The text of a message, whole and plain, before it is sent or shown
+/// elsewhere. Its links cannot be tapped. [MessageBubble] is for a message
+/// that was already sent or received.
+class QuotedText extends StatelessWidget {
+  /// Creates the box with [text].
+  const QuotedText(this.text, {super.key});
+
+  /// Shown letter for letter.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    decoration: BoxDecoration(
+      color: kIncomingBubbleColor,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(text),
+  );
+}
+
+/// A full-width light blue button, for an action beside a [FilledButton] that
+/// matters more.
+class SoftButton extends StatelessWidget {
+  /// Creates the button. It is grey when [onPressed] is null.
+  const SoftButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  /// Decorative: [label] says the same.
+  final IconData icon;
+
+  /// What the button does.
+  final String label;
+
+  /// Called when the button is tapped.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: kInfoBackgroundColor,
+        foregroundColor: kPrimaryColor,
+      ),
+      icon: Icon(icon, size: kFieldIconSize),
+      label: Text(label),
+      onPressed: onPressed,
+    ),
+  );
 }
 
 /// The day of the messages under it, once for each day of a conversation.

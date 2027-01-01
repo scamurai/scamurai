@@ -310,6 +310,12 @@ void main() {
       'לתשלום *secure-pay.example/login@il.co',
       'לתשלום "secure-pay.example/login" @il.co',
       'OK (secure-pay.example/login) @support',
+      'לתשלום info@secure-pay.example/login',
+      'לתשלום @secure-pay.example/login',
+      'לתשלום info @ secure-pay.example/login',
+      'info@secure-pay.example?id=1',
+      'info@secure-pay.example#pay',
+      'info@secure-pay.example:8443',
     ]) {
       test('holds a link beside @ without a lookup: $body', () async {
         final checker = filter();

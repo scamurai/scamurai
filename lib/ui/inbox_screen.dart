@@ -464,26 +464,21 @@ class _MessageHitTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SenderName(
-                    address: message.address,
-                    contactName: message.contactName,
-                  ),
+            TitleWithTime(
+              title: SenderName(
+                address: message.address,
+                contactName: message.contactName,
+              ),
+              time: Text(
+                formatMessageTime(
+                  message.timestamp,
+                  yesterday: strings.yesterday,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  formatMessageTime(
-                    message.timestamp,
-                    yesterday: strings.yesterday,
-                  ),
-                  style: const TextStyle(
-                    fontSize: kMinTextSize,
-                    color: kQuietTextColor,
-                  ),
+                style: const TextStyle(
+                  fontSize: kMinTextSize,
+                  color: kQuietTextColor,
                 ),
-              ],
+              ),
             ),
             if (message.isIncoming) MessageTrustLabel(message),
             const SizedBox(height: 6),
