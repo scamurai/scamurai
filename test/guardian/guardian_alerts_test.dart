@@ -165,7 +165,7 @@ void main() {
     });
   });
 
-  test('a website that only the server knows is a known scam website', () async {
+  test('a website only the server knows is a known scam website', () async {
     await store.write(_dana);
     const body = 'שלום https://new-scam.example/a';
     expect(await receive(body, server: Verdict.malicious), Verdict.malicious);
@@ -220,8 +220,7 @@ void main() {
     });
   });
 
-  test('an alert that fails hides the scam all the same, and is counted in '
-      'the next one', () async {
+  test('a failed alert is counted in the next one', () async {
     await store.write(_dana);
     broken = true;
     expect(await receive(_parcel), Verdict.malicious);
