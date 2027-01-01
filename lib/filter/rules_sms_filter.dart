@@ -60,8 +60,9 @@ class RulesSmsFilter implements SmsFilter {
   final OrganisationLinks? _organisations;
   final bool _historical;
 
-  /// Keep organisation checks and the new international hostname rule out
-  /// of historical cleanup. Messages hidden at setup expire after 30 days.
+  /// Keep organisation checks and the rules for international hostnames and
+  /// for a website after an `@` out of historical cleanup. Messages hidden at
+  /// setup expire after 30 days.
   RulesSmsFilter get withoutOrganisations =>
       RulesSmsFilter._(_rules, _blockedDomains, null, true);
 
@@ -76,7 +77,9 @@ class RulesSmsFilter implements SmsFilter {
     }
 
     final text = _normalize(sms.body);
-    var verdict = !_historical && hasInternationalHostname(sms.body)
+    final hiddenLink =
+        hasInternationalHostname(sms.body) || hasWebsiteAfterAt(sms.body);
+    var verdict = !_historical && hiddenLink
         ? Verdict.suspicious
         : Verdict.safe;
     for (final rule in _rules) {
