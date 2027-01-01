@@ -93,6 +93,7 @@ class _GuardianSettingsState extends State<GuardianSettings> {
     }
     if (!mounted) return;
     setState(() => _error = error);
+    if (error != null) _showTop(context);
     await _load();
   }
 
@@ -106,6 +107,13 @@ class _GuardianSettingsState extends State<GuardianSettings> {
           onRemove: _remove,
           error: _error,
         );
+}
+
+/// Scrolls the screen of [context] to its top, where an error is shown. The
+/// button that failed is at the bottom, so the user would not see it.
+void _showTop(BuildContext context) {
+  final scroll = PrimaryScrollController.maybeOf(context);
+  if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
 }
 
 /// Asks about [contact], and names them after a yes.
@@ -142,6 +150,7 @@ class _GuardianQuestionState extends State<_GuardianQuestion> {
         _busy = false;
         _error = strings.guardianFailed;
       });
+      _showTop(context);
       return;
     }
     if (!mounted) return;
