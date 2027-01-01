@@ -8,6 +8,7 @@ import '../setup/default_sms_role.dart';
 import '../setup/pin_store.dart';
 import '../sms/hidden_messages.dart';
 import '../sms/message_repository.dart';
+import '../sms/release_hidden_sms.dart';
 import 'guardian_settings.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
@@ -56,6 +57,8 @@ class SafeSmsApp extends StatelessWidget {
     this.modeStore,
     this.pinStore,
     this.hiddenMessages,
+    this.released,
+    this.checkWebsite,
     this.reports,
     this.guardian,
     this.locale,
@@ -90,6 +93,14 @@ class SafeSmsApp extends StatelessWidget {
 
   /// What the spam folder shows; null hides its button.
   final HiddenMessages? hiddenMessages;
+
+  /// Which messages were released from the spam folder: the links of a
+  /// released scam stay closed. Null without a spam folder.
+  final ReleasedMessages? released;
+
+  /// Asks the server about a website before the mini browser loads it; null
+  /// without a server.
+  final CheckWebsite? checkWebsite;
 
   /// Reports websites and blocks senders; null hides the report buttons.
   final ReportController? reports;
@@ -129,8 +140,10 @@ class SafeSmsApp extends StatelessWidget {
                   controller: reports,
                   child: ScamWebsitesScope(
                     controller: scamWebsites,
-                    child: ContactsScope(
+                    child: LinkScope(
                       contacts: contacts,
+                      released: released,
+                      checkWebsite: checkWebsite,
                       child: GuardianScope(
                         controller: guardian,
                         contacts: contacts,

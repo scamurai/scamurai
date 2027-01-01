@@ -5,6 +5,14 @@ import 'package:safesms/filter/rules_sms_filter.dart';
 import 'package:safesms/filter/scam_websites.dart';
 
 void main() {
+  test('knows a listed website and its subdomains by name', () {
+    final websites = ScamWebsites.fromJson('["bad.example"]');
+    expect(websites.contains('bad.example'), isTrue);
+    expect(websites.contains('Pay.Bad.Example.'), isTrue);
+    expect(websites.contains('notbad.example'), isFalse);
+    expect(websites.contains('bad.example.org'), isFalse);
+  });
+
   final websites = ScamWebsites.fromJson('["scam.example"]');
 
   for (final (text, linked) in [
