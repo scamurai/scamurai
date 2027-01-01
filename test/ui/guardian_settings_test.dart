@@ -4,11 +4,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/contacts/contacts_repository.dart';
+import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/guardian/guardian.dart';
 import 'package:safesms/setup/pin_store.dart';
 import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/strings.dart';
+import 'package:safesms/ui/whitelist_scope.dart';
 
 const _dana = Contact(name: 'Dana', number: '+972500000201');
 const _gil = Contact(name: 'Gil', number: '+972500000202');
@@ -46,6 +48,15 @@ class _Pin implements PinStore {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The settings button is only there with a trusted list.
+class _EmptyWhitelistStore implements PersonalWhitelistStore {
+  @override
+  Future<PersonalWhitelist> read() async => const PersonalWhitelist();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Notes what is sent; waits for [slow] and fails when [broken].
 class _Messages extends FakeMessageRepository {
   final sent = <(String, String)>[];
@@ -70,6 +81,13 @@ void main() {
     messages = _Messages();
   });
 
+  Future<WhitelistController> trustedList(WidgetTester tester) async {
+    final whitelist = WhitelistController(_EmptyWhitelistStore());
+    addTearDown(whitelist.dispose);
+    await tester.runAsync(whitelist.load);
+    return whitelist;
+  }
+
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -89,6 +107,7 @@ void main() {
         key: UniqueKey(),
         repository: messages,
         contacts: FakeContactsRepository([_dana, _gil]),
+        whitelist: await trustedList(tester),
         guardian: GuardianController(store, messages),
         pinStore: _Pin(),
         locale: Locale(language),
@@ -106,7 +125,11 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      SafeSmsApp(repository: messages, locale: const Locale('he')),
+      SafeSmsApp(
+        repository: messages,
+        whitelist: await trustedList(tester),
+        locale: const Locale('he'),
+      ),
     );
     await tester.pumpAndSettle();
     await tap(tester, find.byTooltip(he.settings));
