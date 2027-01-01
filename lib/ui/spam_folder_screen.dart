@@ -4,6 +4,7 @@ import '../sms/hidden_messages.dart';
 import '../sms/hidden_store.dart';
 import '../sms/message_repository.dart';
 import 'format.dart';
+import 'message_links.dart';
 import 'pin_gate.dart';
 import 'report_button.dart';
 import 'strings.dart';
@@ -276,9 +277,10 @@ class _HiddenRow extends StatelessWidget {
   );
 }
 
-/// One hidden message in full. The text is plain, so a link in it cannot be
-/// tapped, and there is no reply box. Under it, the user can move it back to
-/// the inbox, report it and trust its sender.
+/// One hidden message in full, without a reply box. A link of an unknown
+/// sender opens in the mini browser; in a message blocked as scam the text is
+/// plain. Under it, the user can move it back to the inbox, report it and
+/// trust its sender.
 class _HiddenMessageScreen extends StatefulWidget {
   const _HiddenMessageScreen({required this.sms, required this.messages});
 
@@ -330,6 +332,15 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
   @override
   Widget build(BuildContext context) {
     final sms = widget.sms;
+    final message = Message(
+      id: 'hidden',
+      address: sms.sender,
+      body: _textOf(sms, Strings.of(context)),
+      timestamp: sms.timestamp,
+      isIncoming: true,
+    );
+    final canOpenLinks =
+        HiddenGroup.of(sms.verdict) == HiddenGroup.unknownSenders;
     return _TitledPage(
       // Isolated, so a "+" stays before the number in a right-to-left title.
       title: isPhoneNumber(sms.sender)
@@ -338,12 +349,21 @@ class _HiddenMessageScreenState extends State<_HiddenMessageScreen> {
       child: ListView(
         children: [
           MessageBubble(
-            message: Message(
-              id: 'hidden',
-              address: sms.sender,
-              body: _textOf(sms, Strings.of(context)),
-              timestamp: sms.timestamp,
-              isIncoming: true,
+            message: message,
+            links: canOpenLinks
+                ? openableLinks(
+                    context,
+                    message,
+                    facts: LinkFacts.none,
+                    inSpamFolder: true,
+                  )
+                : const [],
+            onOpenLink: (uri) => askToOpenLink(
+              context,
+              uri,
+              message,
+              facts: LinkFacts.none,
+              inSpamFolder: true,
             ),
           ),
           if (sms.hasFiles)

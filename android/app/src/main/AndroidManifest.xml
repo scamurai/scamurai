@@ -116,6 +116,13 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
+        <!-- The mini browser: no website names and no usage reports to Google -->
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
