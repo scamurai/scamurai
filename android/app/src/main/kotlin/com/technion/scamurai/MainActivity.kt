@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import com.technion.scamurai.browser.MiniBrowser
+import com.technion.scamurai.browser.MiniBrowserFactory
 import com.technion.scamurai.contacts.ContactsChannel
 import com.technion.scamurai.lists.ListUpdateJob
 import com.technion.scamurai.receive.Notifier
@@ -97,6 +99,10 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        // The web page inside lib/ui/mini_browser_screen.dart.
+        MiniBrowser.clearOldFiles(this)
+        flutterEngine.platformViewsController.registry
+            .registerViewFactory(MiniBrowserFactory.CHANNEL, MiniBrowserFactory(this, messenger))
         // A4: pass-through for the first-run setup screen (lib/setup/default_sms_role.dart).
         MethodChannel(messenger, SETUP_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

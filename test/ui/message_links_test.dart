@@ -7,6 +7,7 @@ import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/message_links.dart';
+import 'package:safesms/ui/mini_browser_screen.dart';
 import 'package:safesms/ui/scam_link_warning.dart';
 import 'package:safesms/ui/strings.dart';
 import 'package:safesms/ui/widgets.dart';
@@ -193,8 +194,8 @@ void main() {
     expect(opened, [_link]);
   });
 
-  testWidgets('a number abroad that ends like a contact opens nothing, also '
-      'under the name of the contact', (tester) async {
+  testWidgets("a number abroad that ends like a contact does not open the "
+      "phone's browser, also under the name of the contact", (tester) async {
     Message abroad(String id) => Message(
       id: id,
       address: '+16500002191',
@@ -209,15 +210,20 @@ void main() {
       saved: '0500002191',
       others: [abroad('stored')],
     );
-    expect(links(tester), [_link]);
+    const stored = 'https://other.example/stored';
+    expect(links(tester), unorderedEquals([_link, stored]));
+    await tester.tapOnText(find.textRange.ofSubstring(stored));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.openLinkInside), findsOneWidget);
+    await tester.tap(find.text(Strings.he.cancel));
+    await tester.pumpAndSettle();
     // Another that arrives now is not shown in this conversation at all.
     await repository.saveIncoming(abroad('new'));
     await tester.pumpAndSettle();
-    expect(links(tester), [_link]);
     expect(find.textContaining('other.example/new'), findsNothing);
   });
 
-  testWidgets('deleting the contact takes the link and the label away', (
+  testWidgets('after deleting the contact the link opens inside the app', (
     tester,
   ) async {
     await open(tester, _link);
@@ -231,8 +237,10 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
-    expect(links(tester), isEmpty);
     expect(find.text(Strings.he.knownContact), findsNothing);
+    await tester.tapOnText(find.textRange.ofSubstring(_link));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.he.openLinkInside), findsOneWidget);
   });
 
   testWidgets('a website that becomes a known scam during the question does '
@@ -260,9 +268,17 @@ void main() {
     expect(find.text(Strings.he.openLinkUnknown), findsOneWidget);
   });
 
-  testWidgets('a link of an unknown sender is plain text', (tester) async {
+  testWidgets("a link of an unknown sender does not go to the phone's "
+      'browser', (tester) async {
     await open(tester, _link, name: null);
-    expect(links(tester), isEmpty);
+    await tester.tapOnText(find.textRange.ofSubstring(_link));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Strings.he.openLinkConfirm));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(opened, isEmpty);
+    expect(find.byType(MiniBrowserScreen), findsOneWidget);
   });
 
   testWidgets("the user's own link is plain text", (tester) async {

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'android_message_repository.dart';
+import 'hidden_messages.dart';
 import 'hidden_store.dart';
 import 'message_repository.dart';
 import 'mms_pdu.dart';
@@ -29,6 +30,8 @@ Future<void> releaseHiddenSms(
   required ReadMessages readMessages,
   required Future<bool> Function(String id) isMmsSaved,
 }) => hiddenStore.moveInTurn(() async {
+  // Before it is in the inbox, so that its links never open there.
+  await released.add(sms);
   final mmsId = sms.mms;
   if (mmsId != null) {
     // By its id: two pictures without text can have the same sender and time.
@@ -49,8 +52,6 @@ Future<void> releaseHiddenSms(
     await hiddenStore.removeMessage(sms);
     return;
   }
-  // Only for an SMS: the cleanup never touches picture messages.
-  await released.add(sms);
   final message = messageOf(sms);
   if (!await isSaved(message, readMessages)) await save(message);
   // With any verdict: a check at the same moment may have changed it.
@@ -134,8 +135,11 @@ class BackgroundMessageRepository extends AndroidMessageRepository {
 /// Remembers which messages the user released. The cleanup runs again when
 /// the rules change and would hide a released scam without it.
 ///
+/// The links of a released scam also stay closed (see [readScams]).
+///
 /// The file has one line for each message, a hash: neither the text nor the
-/// sender can be read from it.
+/// sender can be read from it. A message that was only hidden because its
+/// sender is unknown has a second line, the hash after [_notScam].
 class ReleasedMessages {
   /// Creates the store on [file].
   const ReleasedMessages(this.file);
@@ -160,7 +164,29 @@ class ReleasedMessages {
     final key = keyOf(sms.sender, sms.timestamp, sms.body);
     // The line break comes first as well, so that a line that was cut off
     // (the phone went off) does not spoil this one.
-    await file.writeAsString('\n$key\n', mode: FileMode.append, flush: true);
+    final lines = [
+      if (HiddenGroup.of(sms.verdict) == HiddenGroup.unknownSenders)
+        '$_notScam$key',
+      key,
+    ];
+    await file.writeAsString(
+      '\n${lines.join('\n')}\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+  }
+
+  static const _notScam = 'not-scam:';
+
+  /// The keys of the released messages that were hidden as a scam. Also those
+  /// released before the app kept the difference.
+  Future<Set<String>> readScams() async {
+    final lines = await read();
+    return {
+      for (final line in lines)
+        if (!line.startsWith(_notScam) && !lines.contains('$_notScam$line'))
+          line,
+    };
   }
 
   /// The keys of every released message.
