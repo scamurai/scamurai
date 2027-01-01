@@ -22,9 +22,9 @@ class PhoneMessages extends FakeMessageRepository {
   Future<void> send(String address, String body) async {
     sent.add((address, body));
     if (broken) throw StateError('not taken');
+    final stored = newMessages.first;
     await super.send(address, body);
-    final stored = (await messages(address)).last;
-    unawaited(_answer(stored));
+    unawaited(_answer(await stored));
   }
 
   Future<void> _answer(Message stored) async {
