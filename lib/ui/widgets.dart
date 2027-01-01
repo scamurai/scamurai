@@ -512,6 +512,49 @@ class LargeTitleHeader extends StatelessWidget {
   }
 }
 
+/// A name with a time or date across from it. Where there is no room for
+/// both, such as with very large text on a small phone, the time goes under
+/// the name.
+class TitleWithTime extends StatelessWidget {
+  /// Creates the line.
+  const TitleWithTime({super.key, required this.title, required this.time});
+
+  /// Usually a [SenderName].
+  final Widget title;
+
+  /// When, usually a [Text] of [kMinTextSize].
+  final Widget time;
+
+  @override
+  Widget build(BuildContext context) {
+    // The longest date, such as 23.12.26, and a little of the name.
+    const letters = 8.5;
+    final letter = MediaQuery.textScalerOf(context).scale(kMinTextSize);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < letter * letters) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, time],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: title,
+              ),
+            ),
+            const SizedBox(width: 6),
+            time,
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// A row about one person: their picture, then [title] and the lines under
 /// it. The line under the row starts at the text, so the pictures stand in
 /// a clean column. Tapping it calls [onTap].
@@ -562,20 +605,10 @@ class PersonRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: title,
-                          ),
-                        ),
-                        if (trailing != null) ...[
-                          const SizedBox(width: 6),
-                          trailing,
-                        ],
-                      ],
-                    ),
+                    if (trailing == null)
+                      title
+                    else
+                      TitleWithTime(title: title, time: trailing),
                     ...lines,
                   ],
                 ),
