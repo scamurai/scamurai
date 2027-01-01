@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../filter/sms_filter.dart' show Verdict;
 import '../filter/whitelist.dart';
+import 'message_links.dart';
+import 'scam_link_warning.dart';
 import 'strings.dart';
 import 'whitelist_scope.dart';
 import 'widgets.dart';
@@ -12,6 +15,10 @@ import 'widgets.dart';
 /// The name of the website always stands above the page. Typing works only on
 /// a website of the trusted list. The page itself and its guards are in
 /// `MiniBrowser.kt`; it asks this screen before it loads another website.
+///
+/// Each website a link passes through is checked before it loads (#235): on
+/// the phone's lists, and then on the server by its name only. A scam website
+/// closes the page for good and shows a warning.
 class MiniBrowserScreen extends StatefulWidget {
   /// Opens [uri]. An `http` link opens as `https`.
   const MiniBrowserScreen({super.key, required this.uri});
@@ -31,16 +38,24 @@ class _MiniBrowserScreenState extends State<MiniBrowserScreen> {
 
   /// Kept, because the page asks when this screen does not build.
   Whitelist? _whitelist;
+  ScamWebsitesController? _scams;
+  CheckWebsite? _checkWebsite;
 
   /// The website that shows now, or the one that was tapped.
   late String _host = widget.uri.host;
   bool _loading = true;
   bool _failed = false;
 
+  /// A scam website was stopped. The page is gone then, so that nothing in it
+  /// can go on and cover the warning.
+  bool _isScam = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _whitelist = WhitelistScope.maybeOf(context)?.whitelist;
+    _scams = ScamWebsitesScope.maybeOf(context);
+    _checkWebsite = LinkScope.maybeOf(context)?.checkWebsite;
   }
 
   @override
@@ -50,6 +65,31 @@ class _MiniBrowserScreenState extends State<MiniBrowserScreen> {
   }
 
   bool _mayType(String host) => _whitelist?.trustsWebsite(host) ?? false;
+
+  /// Whether the user may type on [host], or null when it must not load.
+  ///
+  /// Without an answer of the server the website is unknown: it loads, and
+  /// typing is blocked. An answer "safe" does not allow typing either, only
+  /// the trusted list of the phone does.
+  Future<bool?> _visit(String host) async {
+    var isScam = _scams?.contains(host) ?? false;
+    if (!isScam) {
+      try {
+        isScam = await _checkWebsite?.call(host) == Verdict.malicious;
+      } on Object catch (e) {
+        debugPrint('SafeSMS: checking a website failed: ${e.runtimeType}');
+      }
+    }
+    if (!mounted || _isScam) return null;
+    if (isScam) {
+      setState(() {
+        _host = host;
+        _isScam = true;
+      });
+      return null;
+    }
+    return _mayType(host);
+  }
 
   void _onCreated(int id) {
     final channel = MethodChannel('${MiniBrowserScreen.viewType}/$id');
@@ -67,10 +107,11 @@ class _MiniBrowserScreenState extends State<MiniBrowserScreen> {
   /// What the page reports. The answer to `visit` is whether the user may
   /// type on that website; the website loads only after an answer.
   Future<Object?> _onCall(MethodCall call) async {
-    if (!mounted) return null;
+    // The page can still report while it closes.
+    if (!mounted || _isScam) return null;
     switch (call.method) {
       case 'visit':
-        return _mayType(call.arguments as String);
+        return _visit(call.arguments as String);
       case 'loading':
         setState(() {
           _loading = true;
@@ -111,7 +152,8 @@ class _MiniBrowserScreenState extends State<MiniBrowserScreen> {
   Future<void> _back() async {
     var wentBack = false;
     try {
-      wentBack = await _channel?.invokeMethod<bool>('back') ?? false;
+      wentBack =
+          !_isScam && (await _channel?.invokeMethod<bool>('back') ?? false);
     } on Object catch (e) {
       debugPrint('SafeSMS: going back failed: ${e.runtimeType}');
     }
@@ -133,39 +175,47 @@ class _MiniBrowserScreenState extends State<MiniBrowserScreen> {
             children: [
               _Header(
                 host: _host,
-                mayType: _mayType(_host),
+                mayType: _isScam || _mayType(_host),
                 onClose: () => Navigator.of(context).pop(),
               ),
               SizedBox(
                 height: 4,
-                child: _loading
+                child: _loading && !_isScam
                     ? LinearProgressIndicator(semanticsLabel: strings.loading)
                     : null,
               ),
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Under the message, a page that failed is not shown.
-                    ExcludeSemantics(
-                      excluding: _failed,
-                      child: AndroidView(
-                        viewType: MiniBrowserScreen.viewType,
-                        onPlatformViewCreated: _onCreated,
-                      ),
-                    ),
-                    if (_failed)
-                      ColoredBox(
-                        color: Theme.of(context).scaffoldBackgroundColor,
-                        child: SingleChildScrollView(
-                          child: EmptyState(
-                            icon: Icons.public_off,
-                            message: strings.openLinkFailed,
-                          ),
+                child: _isScam
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: MessageBanner(
+                          message: strings.browserScam,
+                          tone: BannerTone.error,
                         ),
+                      )
+                    : Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // Under the message, a page that failed is not shown.
+                          ExcludeSemantics(
+                            excluding: _failed,
+                            child: AndroidView(
+                              viewType: MiniBrowserScreen.viewType,
+                              onPlatformViewCreated: _onCreated,
+                            ),
+                          ),
+                          if (_failed)
+                            ColoredBox(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              child: SingleChildScrollView(
+                                child: EmptyState(
+                                  icon: Icons.public_off,
+                                  message: strings.openLinkFailed,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
             ],
           ),

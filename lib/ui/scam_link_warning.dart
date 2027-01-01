@@ -37,6 +37,9 @@ class ScamWebsitesController extends ChangeNotifier {
 
   /// Whether [text] links to a known scam website.
   bool isLinkedIn(String text) => _websites?.isLinkedIn(text) ?? false;
+
+  /// Whether the website [host] is a known scam website.
+  bool contains(String host) => _websites?.contains(host) ?? false;
 }
 
 /// Gives every screen under it the [ScamWebsitesController].

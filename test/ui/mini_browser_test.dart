@@ -1,11 +1,15 @@
 // Links of unknown senders open in the mini browser (issue #234). The page
 // itself is Android's; here a stand-in reports what it would.
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safesms/contacts/contacts_repository.dart';
+import 'package:safesms/filter/sms_filter.dart';
 import 'package:safesms/filter/whitelist.dart';
 import 'package:safesms/setup/pin_store.dart';
 import 'package:safesms/sms/blocked_senders.dart';
@@ -16,6 +20,7 @@ import 'package:safesms/sms/message_repository.dart';
 import 'package:safesms/sms/release_hidden_sms.dart';
 import 'package:safesms/sms/website_report.dart';
 import 'package:safesms/ui/app.dart';
+import 'package:safesms/ui/message_links.dart';
 import 'package:safesms/ui/mini_browser_screen.dart';
 import 'package:safesms/ui/report_button.dart';
 import 'package:safesms/ui/scam_link_warning.dart';
@@ -92,6 +97,13 @@ class _Trusted implements PersonalWhitelistStore {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The phone's list of scam websites.
+class _ScamList extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async =>
+      ByteData.sublistView(utf8.encode('["scam.example"]'));
 }
 
 /// Stands for `MiniBrowser.kt`.
@@ -330,20 +342,32 @@ void main() {
       WidgetTester tester, {
       String link = _link,
       Locale locale = const Locale('he'),
+      CheckWebsite? check,
     }) async {
       page = _Page(tester);
+      final scams = ScamWebsitesController(assets: _ScamList());
+      addTearDown(scams.dispose);
+      await tester.runAsync(scams.load);
       final whitelist = WhitelistController(_Trusted());
       addTearDown(whitelist.dispose);
       await tester.runAsync(whitelist.load);
       await tester.pumpWidget(
         WhitelistScope(
           controller: whitelist,
-          child: MaterialApp(
-            theme: buildSafeSmsTheme(),
-            locale: locale,
-            supportedLocales: const [Locale('he'), Locale('ar')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: const Scaffold(body: Text('before')),
+          child: ScamWebsitesScope(
+            controller: scams,
+            child: LinkScope(
+              contacts: FakeContactsRepository(),
+              released: null,
+              checkWebsite: check,
+              child: MaterialApp(
+                theme: buildSafeSmsTheme(),
+                locale: locale,
+                supportedLocales: const [Locale('he'), Locale('ar')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                home: const Scaffold(body: Text('before')),
+              ),
+            ),
           ),
         ),
       );
@@ -370,6 +394,85 @@ void main() {
       expect(find.text(he.browserLookOnly), findsNothing);
       await page.say('started', 'news.example');
       expect(find.text(he.browserLookOnly), findsOneWidget);
+    });
+
+    group('checks every website before it loads (#235):', () {
+      late List<String> asked;
+      Verdict? answer;
+      Future<Verdict?> check(String host) async {
+        asked.add(host);
+        return answer;
+      }
+
+      setUp(() {
+        asked = [];
+        answer = null;
+      });
+
+      void expectStopped(WidgetTester tester, String host) {
+        expect(find.text(he.browserScam), findsOneWidget);
+        expect(find.text(host), findsOneWidget);
+        // The page is gone, and with it everything it could still do.
+        expect(find.byType(AndroidView), findsNothing);
+        expect(page.disposed, isTrue);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+      }
+
+      testWidgets("a website on the phone's scam list is stopped without "
+          'asking the server', (tester) async {
+        await show(tester, check: check);
+        await page.say('visit', 'news.example');
+        await page.say('started', 'news.example');
+        expect(await page.say('visit', 'pay.scam.example'), isNull);
+        await tester.pump();
+        expectStopped(tester, 'pay.scam.example');
+        expect(asked, ['news.example']);
+      });
+
+      testWidgets('a website the server calls malicious is stopped, also a '
+          'trusted one', (tester) async {
+        answer = Verdict.malicious;
+        await show(tester, check: check);
+        expect(await page.say('visit', 'trusted.example'), isNull);
+        await tester.pump();
+        expectStopped(tester, 'trusted.example');
+        expect(asked, ['trusted.example']);
+        // Late reports of the page change nothing, and back leaves.
+        await page.say('failed');
+        await page.say('started', 'news.example');
+        expectStopped(tester, 'trusted.example');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(MiniBrowserScreen), findsNothing);
+      });
+
+      testWidgets('waits for the answer', (tester) async {
+        final later = Completer<Verdict?>();
+        await show(tester, check: (_) => later.future);
+        var answered = false;
+        final reply = page.say('visit', 'news.example')
+          ..then((_) => answered = true).ignore();
+        await Future<void>.value();
+        expect(answered, isFalse);
+        later.complete(null);
+        expect(await reply, isFalse);
+      });
+
+      for (final verdict in [null, Verdict.safe]) {
+        testWidgets('with the answer $verdict it loads, and only the trusted '
+            'list allows typing', (tester) async {
+          answer = verdict;
+          await show(tester, check: check);
+          expect(await page.say('visit', 'news.example'), isFalse);
+          expect(await page.say('visit', 'trusted.example'), isTrue);
+          expect(find.text(he.browserScam), findsNothing);
+        });
+      }
+
+      testWidgets('a check that fails counts as unknown', (tester) async {
+        await show(tester, check: (_) => throw StateError('broken'));
+        expect(await page.say('visit', 'news.example'), isFalse);
+      });
     });
 
     testWidgets('shows the website that is open, not one that only loads', (
@@ -471,6 +574,10 @@ void main() {
             await page.say('failed');
             expect(tester.takeException(), isNull);
             expect(find.text(strings.openLinkFailed), findsOneWidget);
+            await page.say('visit', 'scam.example');
+            await tester.pump();
+            expect(tester.takeException(), isNull);
+            expect(find.text(strings.browserScam), findsOneWidget);
           });
         }
       }

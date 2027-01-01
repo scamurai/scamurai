@@ -59,6 +59,68 @@ void main() {
     return result;
   }
 
+  group('one website, for the mini browser (#235)', () {
+    test('returns what the server knows', () async {
+      final checker = filter();
+      expect(await checker.checkWebsite('safe.example'), Verdict.safe);
+      expect(
+        await checker.checkWebsite('malicious.example'),
+        Verdict.malicious,
+      );
+      expect(await checker.checkWebsite('unknown.example'), isNull);
+      expect(await checker.checkWebsite('suspicious.example'), isNull);
+    });
+
+    test('sends only the name', () async {
+      await filter().checkWebsite('Shop.Safe.Example.');
+      // The server above also checks that there is nothing else.
+      expect(requests, [
+        {'hostname': 'shop.safe.example'},
+      ]);
+    });
+
+    test('sends nothing when it gets more than a name', () async {
+      final checker = filter();
+      for (final more in [
+        'https://safe.example',
+        'safe.example/private',
+        'safe.example?mail=dana',
+        'safe.example#private',
+        'dana@safe.example',
+        'safe.example:443',
+        'safe.example private',
+        'safe.example\nprivate',
+        'safe.example\n',
+        'private',
+        '',
+        '..',
+        '192.168.1.1',
+        '[::1]',
+        'router.local',
+        'דוגמה.example',
+        '${'a.' * 130}example',
+      ]) {
+        expect(await checker.checkWebsite(more), isNull, reason: more);
+      }
+      expect(requests, isEmpty);
+    });
+
+    test('is unknown when the server is slow, broken or gone', () async {
+      final late = Completer<void>();
+      respond = (response, _) => late.future;
+      final checker = filter(timeout: const Duration(milliseconds: 50));
+      expect(await checker.checkWebsite('safe.example'), isNull);
+      late.complete();
+      respond = (response, _) async {
+        response.statusCode = 500;
+        response.write('{"verdict":"safe"}');
+      };
+      expect(await filter().checkWebsite('safe.example'), isNull);
+      await server.close(force: true);
+      expect(await filter().checkWebsite('safe.example'), isNull);
+    });
+  });
+
   group('link privacy and trust (#176)', () {
     setUp(() {
       respond = (response, _) async => response.write('{"verdict":"safe"}');

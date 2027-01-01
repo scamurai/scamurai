@@ -137,6 +137,7 @@ class Strings {
     required this.browserLookOnly,
     required this.browserNoDownloads,
     required this.browserNoApps,
+    required this.browserScam,
   });
 
   static const appName = 'SafeSMS';
@@ -288,6 +289,8 @@ class Strings {
     browserLookOnly: 'אפשר רק להסתכל, לא להקליד',
     browserNoDownloads: 'חסמנו הורדה של קובץ.',
     browserNoApps: 'האתר ניסה לפתוח אפליקציה אחרת. חסמנו את זה.',
+    browserScam:
+        'עצרנו את האתר הזה, כי הוא ידוע כאתר הונאה. הוא לא נפתח. אל תיכנסו אליו גם בדרך אחרת.',
   );
 
   /// Arabic.
@@ -436,6 +439,8 @@ class Strings {
     browserLookOnly: 'للنظر فقط، لا يمكن الكتابة',
     browserNoDownloads: 'منعنا تنزيل ملف.',
     browserNoApps: 'حاول الموقع فتح تطبيق آخر. منعنا ذلك.',
+    browserScam:
+        'أوقفنا هذا الموقع لأنه معروف كموقع احتيال. لم يُفتح. لا تدخلوا إليه بطريقة أخرى أيضًا.',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -834,4 +839,7 @@ class Strings {
 
   /// Shown when the website tried to open another app.
   final String browserNoApps;
+
+  /// Shown in place of a known scam website.
+  final String browserScam;
 }

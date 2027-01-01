@@ -5,6 +5,7 @@ import '../contacts/contacts_repository.dart';
 import '../filter/link_finder.dart';
 import '../filter/sender_trust.dart';
 import '../filter/whitelist.dart';
+import '../filter/sms_filter.dart' show Verdict;
 import '../sms/message_repository.dart';
 import '../sms/release_hidden_sms.dart';
 import 'format.dart';
@@ -19,14 +20,20 @@ import 'widgets.dart';
 /// Handled by `MainActivity`.
 const _channel = MethodChannel('safesms/links');
 
-/// Gives the conversation what it needs to decide about a link: the phone's
-/// contacts, and which messages were released from the spam folder.
+/// Asks the server about one website, by its name only.
+/// See `ReputationFilter.checkWebsite`.
+typedef CheckWebsite = Future<Verdict?> Function(String host);
+
+/// Gives the conversation and the mini browser what they need to decide about
+/// a link: the phone's contacts, which messages were released from the spam
+/// folder, and the check of a website.
 class LinkScope extends InheritedWidget {
   /// Provides [contacts] and [released] to [child].
   const LinkScope({
     super.key,
     required this.contacts,
     required this.released,
+    this.checkWebsite,
     required super.child,
   });
 
@@ -36,13 +43,18 @@ class LinkScope extends InheritedWidget {
   /// The released messages; null when the app runs without a spam folder.
   final ReleasedMessages? released;
 
+  /// Null when the app has no server.
+  final CheckWebsite? checkWebsite;
+
   /// The scope, or null without one (tests of one screen).
   static LinkScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LinkScope>();
 
   @override
   bool updateShouldNotify(LinkScope old) =>
-      contacts != old.contacts || released != old.released;
+      contacts != old.contacts ||
+      released != old.released ||
+      checkWebsite != old.checkWebsite;
 }
 
 /// What the phone knows right now that decides whether a link opens.
