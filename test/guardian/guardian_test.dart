@@ -1,18 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/contacts/contacts_repository.dart';
 import 'package:safesms/guardian/guardian.dart';
-import 'package:safesms/sms/fake_message_repository.dart';
+import 'package:safesms/sms/confirmed_send.dart';
+
+import '../phone_messages.dart';
 
 const _dana = Contact(name: 'דנה', number: '050-000-0201');
 const _gil = Contact(name: 'Gil', number: '+972500000202');
-
-class _NoSignal extends FakeMessageRepository {
-  @override
-  Future<void> send(String address, String body) async =>
-      throw StateError('no signal');
-}
 
 void main() {
   late Directory dir;
@@ -74,25 +71,50 @@ void main() {
 
   group('the controller', () {
     test('names the guardian and sends them one SMS', () async {
-      final messages = FakeMessageRepository();
+      final messages = PhoneMessages();
       await GuardianController(store, messages).name(_gil, firstSms: 'hello');
       expect(await saved(), ('Gil', '+972500000202'));
       final sent = await messages.messages('+972500000202');
       expect(sent.map((m) => (m.body, m.isIncoming)), [('hello', false)]);
     });
 
-    test('nobody is a guardian when the SMS cannot be sent', () async {
-      final guardian = GuardianController(store, _NoSignal());
+    test('nobody is a guardian when the phone does not take the SMS', () async {
+      final messages = PhoneMessages()..broken = true;
       await expectLater(
-        guardian.name(_gil, firstSms: 'hello'),
+        GuardianController(store, messages).name(_gil, firstSms: 'hello'),
         throwsStateError,
       );
       expect(await saved(), isNull);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('nobody is a guardian when the SMS does not go out', () async {
+      final messages = PhoneMessages()..signal = false;
+      await expectLater(
+        GuardianController(store, messages).name(_gil, firstSms: 'hello'),
+        throwsA(isA<SmsNotSent>()),
+      );
+      expect(messages.sent, hasLength(1));
+      expect(await saved(), isNull);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('nobody is a guardian before the SMS went out', () async {
+      final messages = PhoneMessages()..slow = Completer();
+      final guardian = GuardianController(store, messages);
+      final naming = guardian.name(_gil, firstSms: 'hello');
+      while (messages.sent.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(await saved(), isNull);
+      messages.slow!.complete();
+      await naming;
+      expect(await saved(), ('Gil', '+972500000202'));
     });
 
     test('nothing is sent when the guardian cannot be saved', () async {
       await Directory('${file.path}.tmp').create();
-      final messages = FakeMessageRepository();
+      final messages = PhoneMessages();
       await expectLater(
         GuardianController(store, messages).name(_gil, firstSms: 'hello'),
         throwsA(isA<FileSystemException>()),
@@ -101,7 +123,7 @@ void main() {
     });
 
     test('removing sends nothing', () async {
-      final messages = FakeMessageRepository();
+      final messages = PhoneMessages();
       final guardian = GuardianController(store, messages);
       await guardian.name(_gil, firstSms: 'hello');
       await guardian.remove();

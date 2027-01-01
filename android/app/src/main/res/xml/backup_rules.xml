@@ -6,4 +6,5 @@
     <exclude domain="file" path="hidden_mms" />
     <exclude domain="file" path="mms" />
     <exclude domain="file" path="waiting_sms" />
+    <exclude domain="file" path="guardian.json" />
 </full-backup-content>
