@@ -16,9 +16,10 @@ object PhoneKey {
 
     /**
      * One spelling for each phone number: 0500002191 for +972 50-000-2191,
-     * 00972500002191, 972500002191 and 050-000-2191; 16500002191 for the same
-     * number abroad with or without its plus. Null for a sender name such as
-     * "Clinic", which is not a number.
+     * 00972500002191, 972500002191, 050-000-2191 and 500002191, which was
+     * saved without its first 0; 16500002191 for +1 650 000 2191 with or
+     * without its plus. Null for a sender name such as "Clinic", which is not
+     * a number.
      */
     fun of(address: String): String? {
         if (address.any { it.isLetter() }) return null
@@ -37,7 +38,9 @@ object PhoneKey {
         if (significant.startsWith("972") && (isInternational || significant.length >= 11)) {
             return "0" + significant.drop(3).trimStart('0')
         }
-        return if (isInternational && significant.isNotEmpty()) significant else digits
+        if (isInternational) return significant.ifEmpty { digits }
+        // An Israeli mobile number that was saved without its first 0.
+        return if (digits.length == 9 && digits.startsWith("5")) "0$digits" else digits
     }
 
     /** Whether [one] and [other] are the same phone number, however written. */

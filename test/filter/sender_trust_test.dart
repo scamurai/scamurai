@@ -81,6 +81,8 @@ void main() {
         '050\u2013123\u20134567',
         '050\u2212123\u22124567',
         '050\u00A0123\u00A04567',
+        '501234567',
+        '50-123-4567',
       ]) {
         expect(senderKey(spelling), '0501234567', reason: spelling);
       }
@@ -97,6 +99,9 @@ void main() {
       expect(senderKey('0012025550123'), '+12025550123');
       expect(senderKey('2025550123'), isNot(senderKey('+12025550123')));
       expect(senderKey('97255'), '97255');
+      expect(senderKey('+501234567'), '+501234567');
+      expect(senderKey('50123456'), '50123456');
+      expect(senderKey('401234567'), '401234567');
       expect(senderKey('2700'), isNot(senderKey('*2700')));
     });
 
