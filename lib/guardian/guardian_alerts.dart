@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import '../filter/rules_sms_filter.dart';
+import '../sms/confirmed_send.dart';
+import '../sms/message_repository.dart';
 import '../ui/strings.dart';
 import 'guardian.dart';
 
@@ -12,14 +15,16 @@ import 'guardian.dart';
 /// can end up in the alert.
 ///
 /// At most one alert is sent an hour. Scams that are blocked meanwhile are
-/// counted in the next alert, which goes out with the next scam after that.
+/// counted in the next alert, which goes out with the next scam after that. So
+/// are the scams of an alert that did not go out, and then the hour does not
+/// count.
 class GuardianAlerts {
   /// Creates the alerts for the guardian in [store]. [file] remembers the last
-  /// alert. [send] sends an SMS. [now] is the clock, for tests.
+  /// alert. The SMS goes out through [messages]. [now] is the clock, for tests.
   GuardianAlerts({
     required this.store,
     required this.file,
-    required this.send,
+    required this.messages,
     this.now = DateTime.now,
   });
 
@@ -35,20 +40,32 @@ class GuardianAlerts {
   /// Remembers when the last alert was sent and how many scams wait.
   final File file;
 
-  /// Sends the text to the number.
-  final Future<void> Function(String number, String text) send;
+  /// Sends the SMS.
+  final MessageRepository messages;
 
   /// The current time.
   final DateTime Function() now;
 
-  /// One scam after the other, so that two at once do not send two alerts.
+  /// One change after the other, so that two scams at once do not send two
+  /// alerts.
   Future<void> _last = Future<void>.value();
 
+  Future<void> _answered = Future<void>.value();
+
+  /// Done when Android's answer about the last alert is saved.
+  @visibleForTesting
+  Future<void> get answered => _answered;
+
   /// A confirmed scam of this [kind], received at [at], was blocked. Does
-  /// nothing without a guardian. Throws when the alert cannot be sent; the
-  /// scam is then counted in the next one.
-  Future<void> scamBlocked(ScamKind kind, DateTime at) {
-    final turn = _last.then((_) => _scamBlocked(kind, at));
+  /// nothing without a guardian. Throws when the phone does not take the alert.
+  ///
+  /// Does not wait for Android to say whether it went out, because the message
+  /// that was blocked must not wait for that.
+  Future<void> scamBlocked(ScamKind kind, DateTime at) =>
+      _inTurn(() => _scamBlocked(kind, at));
+
+  Future<void> _inTurn(Future<void> Function() change) {
+    final turn = _last.then((_) => change());
     _last = turn.then((_) {}, onError: (Object _) {});
     return turn;
   }
@@ -68,9 +85,13 @@ class GuardianAlerts {
       }
     }
     // First, so that the app stopping right now cannot lead to two alerts.
-    await _write(_State(guardian.number, time, 0));
+    // Until the alert went out, its scams still count for the next one.
+    final sending = _State(guardian.number, time, before.waiting + 1);
+    await _write(sending);
+    final SmsOnItsWay sms;
     try {
-      await send(
+      sms = await sendSms(
+        messages,
         guardian.number,
         Strings.forLanguage(
           await store.language(),
@@ -80,6 +101,27 @@ class GuardianAlerts {
       await _write(before.withOneMore);
       rethrow;
     }
+    _answered = sms.wentOut
+        .then((sent) => _inTurn(() => _answer(sending, lastSent, sent: sent)))
+        .onError((e, _) {
+          debugPrint('SafeSMS: saving the last alert failed: ${e.runtimeType}');
+        });
+  }
+
+  /// Android said whether the alert of [sending] went out. More scams may have
+  /// come since. [before] is when the alert before it was sent.
+  Future<void> _answer(
+    _State sending,
+    DateTime? before, {
+    required bool sent,
+  }) async {
+    final state = await _read(sending.number);
+    if (state.lastSent?.millisecondsSinceEpoch !=
+        sending.lastSent?.millisecondsSinceEpoch) {
+      return; // There is another guardian by now.
+    }
+    final waiting = state.waiting - (sent ? sending.waiting : 0);
+    await _write(_State(state.number, sent ? state.lastSent : before, waiting));
   }
 
   /// What is known about the alerts to [number]. Another guardian starts

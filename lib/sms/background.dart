@@ -85,7 +85,7 @@ Future<void> _start() async {
   final alerts = GuardianAlerts(
     store: GuardianStore(File('$filesDir/${GuardianStore.fileName}')),
     file: File('$filesDir/${GuardianAlerts.fileName}'),
-    send: repository.send,
+    messages: repository,
   );
   Future<bool> canReadContacts() async =>
       await _channel.invokeMethod<bool>('canReadContacts') ?? false;
