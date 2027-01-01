@@ -1,0 +1,91 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../contacts/contacts_repository.dart';
+import '../sms/message_repository.dart';
+
+/// Remembers the guardian: the one person from the contacts who helps the
+/// user with suspicious messages. A small file inside the app's own folder.
+/// The screens and the background engine that decides incoming SMS run
+/// separately, so the file is read each time instead of kept in memory.
+class GuardianStore {
+  /// Creates the store on [file].
+  const GuardianStore(this.file);
+
+  /// File name inside the app's files folder.
+  static const fileName = 'guardian.json';
+
+  /// Where the guardian is kept.
+  final File file;
+
+  /// The guardian, or null without one. A damaged file also gives null:
+  /// better no guardian than an SMS to a number the user did not choose.
+  Future<Contact?> read() async {
+    try {
+      if (!await file.exists()) return null;
+      final json = jsonDecode(await file.readAsString());
+      if (json case {'name': final String name, 'number': final String number}
+          when number.trim().isNotEmpty) {
+        return Contact(name: name, number: number);
+      }
+    } on Exception catch (e) {
+      // Without the error's text, which can hold the name and the number.
+      debugPrint('SafeSMS: reading the guardian failed: ${e.runtimeType}');
+    }
+    return null;
+  }
+
+  /// Makes [guardian] the only one. The new file replaces the old one in one
+  /// step. Throws when it cannot be saved; the old guardian then stays.
+  Future<void> write(Contact guardian) async {
+    await file.parent.create(recursive: true);
+    final draft = File('${file.path}.tmp');
+    await draft.writeAsString(
+      jsonEncode({'name': guardian.name, 'number': guardian.number}),
+      flush: true,
+    );
+    await draft.rename(file.path);
+  }
+
+  /// Leaves the user without a guardian. Throws when that fails.
+  Future<void> clear() async {
+    if (await file.exists()) await file.delete();
+  }
+}
+
+/// Names and removes the guardian. It all works by SMS from this phone: no
+/// server, no account and no app on the guardian's phone (#230).
+class GuardianController {
+  /// Creates it on [store]. The first SMS goes out through [messages], so the
+  /// user sees it in the conversation with the guardian.
+  const GuardianController(this.store, this.messages);
+
+  /// Keeps the guardian.
+  final GuardianStore store;
+
+  /// Sends the first SMS.
+  final MessageRepository messages;
+
+  /// The guardian right now, or null.
+  Future<Contact?> read() => store.read();
+
+  /// Makes [contact] the guardian and sends them [firstSms], which says that
+  /// they were named and how to stop it. Call it only after the user's yes.
+  ///
+  /// Throws when it fails, and then there is no guardian: nobody is a
+  /// guardian without having been told.
+  Future<void> name(Contact contact, {required String firstSms}) async {
+    await store.write(contact);
+    try {
+      await messages.send(contact.number, firstSms);
+    } on Object {
+      await store.clear();
+      rethrow;
+    }
+  }
+
+  /// Leaves the user without a guardian. Nothing is sent.
+  Future<void> remove() => store.clear();
+}

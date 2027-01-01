@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'contacts/contacts_repository.dart';
 import 'filter/protection_mode.dart';
 import 'filter/whitelist.dart';
+import 'guardian/guardian.dart';
 import 'lists/list_updates.dart';
 import 'lists/signed_lists.dart';
 import 'setup/app_files.dart';
@@ -88,6 +89,12 @@ void main() {
           : null,
       pinStore: onPhone ? PinStore(appFile(PinStore.fileName)) : null,
       hiddenMessages: onPhone ? const BackgroundHiddenMessages() : null,
+      guardian: onPhone
+          ? GuardianController(
+              GuardianStore(appFile(GuardianStore.fileName)),
+              repository,
+            )
+          : null,
       reports: onPhone
           ? ReportController(
               WebsiteReporter(

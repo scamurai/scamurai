@@ -3,10 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../contacts/contacts_repository.dart';
 import '../filter/protection_mode.dart';
+import '../guardian/guardian.dart';
 import '../setup/default_sms_role.dart';
 import '../setup/pin_store.dart';
 import '../sms/hidden_messages.dart';
 import '../sms/message_repository.dart';
+import 'guardian_settings.dart';
 import 'home_gate.dart';
 import 'inbox_screen.dart';
 import 'message_trust.dart';
@@ -55,6 +57,7 @@ class SafeSmsApp extends StatelessWidget {
     this.pinStore,
     this.hiddenMessages,
     this.reports,
+    this.guardian,
     this.locale,
   });
 
@@ -91,6 +94,9 @@ class SafeSmsApp extends StatelessWidget {
   /// Reports websites and blocks senders; null hides the report buttons.
   final ReportController? reports;
 
+  /// Names and removes the guardian; null hides the setting.
+  final GuardianController? guardian;
+
   /// Forces a language (for tests); null follows the phone.
   final Locale? locale;
 
@@ -123,7 +129,14 @@ class SafeSmsApp extends StatelessWidget {
                   controller: reports,
                   child: ScamWebsitesScope(
                     controller: scamWebsites,
-                    child: ContactsScope(contacts: contacts, child: child!),
+                    child: ContactsScope(
+                      contacts: contacts,
+                      child: GuardianScope(
+                        controller: guardian,
+                        contacts: contacts,
+                        child: child!,
+                      ),
+                    ),
                   ),
                 ),
               ),
