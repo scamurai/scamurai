@@ -190,7 +190,9 @@ void main() {
     });
   });
 
-  testWidgets('without a signal it says so, and a second try sends', (tester) async {
+  testWidgets('without a signal it says so, and a second try sends', (
+    tester,
+  ) async {
     messages.signal = false;
     await openMessage(tester);
     await tap(tester, he.askGuardian(_dana.name));
