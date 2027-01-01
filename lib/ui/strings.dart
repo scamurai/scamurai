@@ -137,6 +137,29 @@ class Strings {
     required this.browserLookOnly,
     required this.browserNoDownloads,
     required this.browserNoApps,
+    required this.guardianSetting,
+    required this.guardianExplanation,
+    required this.guardianSearch,
+    required this.guardianQuestion,
+    required this.guardianGetsOf,
+    required this.guardianGetsFirst,
+    required this.guardianGetsFirstText,
+    required this.guardianGetsAlert,
+    required this.guardianGetsAlertText,
+    required this.guardianGetsQuestion,
+    required this.guardianGetsQuestionText,
+    required this.guardianPrivacy,
+    required this.guardianConfirm,
+    required this.guardianRemove,
+    required this.guardianRemoveQuestion,
+    required this.guardianRemoveExplanationOf,
+    required this.guardianRemoveConfirm,
+    required this.askGuardianOf,
+    required this.askGuardianQuestion,
+    required this.askGuardianOnlyThis,
+    required this.askGuardianNote,
+    required this.askGuardianConfirm,
+    required this.askGuardianDoneOf,
   });
 
   static const appName = 'SafeSMS';
@@ -288,6 +311,32 @@ class Strings {
     browserLookOnly: 'אפשר רק להסתכל, לא להקליד',
     browserNoDownloads: 'חסמנו הורדה של קובץ.',
     browserNoApps: 'האתר ניסה לפתוח אפליקציה אחרת. חסמנו את זה.',
+    guardianSetting: 'עזרה מהמשפחה',
+    guardianExplanation:
+        'בחרו אדם אחד שאתם סומכים עליו, למשל בת או נכד. אפשר יהיה לשאול אותו כשהודעה נראית חשודה.',
+    guardianSearch: 'חיפוש שם',
+    guardianQuestion: 'לבחור באדם הזה?',
+    guardianGetsOf: 'מה יישלח אל {x}?',
+    guardianGetsFirst: 'עכשיו',
+    guardianGetsFirstText: 'הודעה אחת: שביקשתם עזרה, ואיך אפשר להפסיק.',
+    guardianGetsAlert: 'כשנחסמת הונאה',
+    guardianGetsAlertText:
+        'מתי זה קרה ואיזה סוג הונאה. לא יותר מהודעה אחת בשעה.',
+    guardianGetsQuestion: 'כשאתם שואלים על הודעה',
+    guardianGetsQuestionText: 'רק ההודעה שבחרתם, ורק אחרי שתאשרו.',
+    guardianPrivacy: 'תוכן ההודעות שלכם לא יישלח בלי שתאשרו.',
+    guardianConfirm: 'כן, לבחור',
+    guardianRemove: 'הפסיקו את העזרה',
+    guardianRemoveQuestion: 'להפסיק את העזרה?',
+    guardianRemoveExplanationOf:
+        'אל {x} לא יישלחו יותר הודעות. אפשר לבחור שוב בכל זמן.',
+    guardianRemoveConfirm: 'כן, להפסיק',
+    askGuardianOf: 'שאלו את {x}',
+    askGuardianQuestion: 'לשלוח את ההודעה?',
+    askGuardianOnlyThis: 'רק הטקסט הזה יישלח, ב-SMS:',
+    askGuardianNote: 'אי אפשר יהיה ללחוץ על קישורים. המספר של השולח לא יישלח.',
+    askGuardianConfirm: 'כן, לשלוח',
+    askGuardianDoneOf: 'ההודעה נשלחה אל {x}',
   );
 
   /// Arabic.
@@ -436,6 +485,32 @@ class Strings {
     browserLookOnly: 'للنظر فقط، لا يمكن الكتابة',
     browserNoDownloads: 'منعنا تنزيل ملف.',
     browserNoApps: 'حاول الموقع فتح تطبيق آخر. منعنا ذلك.',
+    guardianSetting: 'مساعدة من العائلة',
+    guardianExplanation:
+        'اختر شخصًا واحدًا تثق به، مثل ابنتك أو حفيدك. يمكنك أن تسأله عندما تبدو رسالة ما مشبوهة.',
+    guardianSearch: 'ابحث عن اسم',
+    guardianQuestion: 'هل تختار هذا الشخص؟',
+    guardianGetsOf: 'ماذا سيُرسل إلى {x}؟',
+    guardianGetsFirst: 'الآن',
+    guardianGetsFirstText: 'رسالة واحدة: أنك طلبت المساعدة، وكيف يمكن إيقافها.',
+    guardianGetsAlert: 'عند حظر رسالة احتيال',
+    guardianGetsAlertText:
+        'متى حدث ذلك وما نوع الاحتيال. رسالة واحدة في الساعة على الأكثر.',
+    guardianGetsQuestion: 'عندما تسأل عن رسالة',
+    guardianGetsQuestionText: 'الرسالة التي اخترتها فقط، وفقط بعد موافقتك.',
+    guardianPrivacy: 'لن يُرسل محتوى رسائلك دون موافقتك.',
+    guardianConfirm: 'نعم، أختاره',
+    guardianRemove: 'أوقف المساعدة',
+    guardianRemoveQuestion: 'هل تريد إيقاف المساعدة؟',
+    guardianRemoveExplanationOf:
+        'لن تُرسل رسائل أخرى إلى {x}. يمكنك الاختيار من جديد في أي وقت.',
+    guardianRemoveConfirm: 'نعم، أوقفها',
+    askGuardianOf: 'اسأل {x}',
+    askGuardianQuestion: 'هل تريد إرسال الرسالة؟',
+    askGuardianOnlyThis: 'سيُرسل هذا النص فقط، في رسالة SMS:',
+    askGuardianNote: 'لن يكون بالإمكان الضغط على الروابط. لن يُرسل رقم المرسل.',
+    askGuardianConfirm: 'نعم، أرسلها',
+    askGuardianDoneOf: 'أُرسلت الرسالة إلى {x}',
   );
 
   /// The strings for [languageCode]; Hebrew for anything but Arabic.
@@ -834,4 +909,92 @@ class Strings {
 
   /// Shown when the website tried to open another app.
   final String browserNoApps;
+
+  // The guardian: one person from the contacts who helps the user.
+
+  /// Settings row and title of the screen where one person is picked who
+  /// helps the user (the guardian).
+  final String guardianSetting;
+
+  /// Above the contacts.
+  final String guardianExplanation;
+
+  /// Label of the field that searches the contacts.
+  final String guardianSearch;
+
+  /// Title of the question before a guardian is set.
+  final String guardianQuestion;
+
+  /// With `{x}` for the name; see [guardianGets].
+  final String guardianGetsOf;
+
+  /// Heading over what will be sent to [name].
+  String guardianGets(String name) =>
+      guardianGetsOf.replaceAll('{x}', '\u2068$name\u2069');
+
+  /// When the first SMS is sent.
+  final String guardianGetsFirst;
+
+  /// What the first SMS says.
+  final String guardianGetsFirstText;
+
+  /// When an alert is sent.
+  final String guardianGetsAlert;
+
+  /// What an alert says.
+  final String guardianGetsAlertText;
+
+  /// When a hidden message is sent.
+  final String guardianGetsQuestion;
+
+  /// What is sent then.
+  final String guardianGetsQuestionText;
+
+  /// Under the list of what is sent.
+  final String guardianPrivacy;
+
+  /// Button that sets the guardian.
+  final String guardianConfirm;
+
+  /// Button that removes the guardian.
+  final String guardianRemove;
+
+  /// Asked before the guardian is removed.
+  final String guardianRemoveQuestion;
+
+  /// With `{x}` for the name; see [guardianRemoveExplanation].
+  final String guardianRemoveExplanationOf;
+
+  /// What stopping means, for [name].
+  String guardianRemoveExplanation(String name) =>
+      guardianRemoveExplanationOf.replaceAll('{x}', '\u2068$name\u2069');
+
+  /// Button that removes the guardian.
+  final String guardianRemoveConfirm;
+
+  /// With `{x}` for the name; see [askGuardian].
+  final String askGuardianOf;
+
+  /// Button on a hidden message that asks [name] about it.
+  String askGuardian(String name) =>
+      askGuardianOf.replaceAll('{x}', '\u2068$name\u2069');
+
+  /// Title of the question before a hidden message is sent to the guardian.
+  final String askGuardianQuestion;
+
+  /// Above the text that will be sent.
+  final String askGuardianOnlyThis;
+
+  /// Under the text that will be sent.
+  final String askGuardianNote;
+
+  /// Button that sends it.
+  final String askGuardianConfirm;
+
+  /// With `{x}` for the name; see [askGuardianDone].
+  final String askGuardianDoneOf;
+
+  /// Shown when the message went out to [name].
+  String askGuardianDone(String name) =>
+      askGuardianDoneOf.replaceAll('{x}', '\u2068$name\u2069');
 }
