@@ -939,6 +939,106 @@ class _LinkedTextState extends State<_LinkedText> {
   }
 }
 
+/// One thing that will happen: an icon, a bold [title] and a sentence. Read
+/// as one by a screen reader. For a short list of such things.
+class InfoPoint extends StatelessWidget {
+  /// Creates the point.
+  const InfoPoint({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  /// Decorative: [title] says the same.
+  final IconData icon;
+
+  /// When it happens, in a few words.
+  final String title;
+
+  /// What happens then.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: kFieldIconSize, color: kPrimaryColor),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                Text(text),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The text of a message, whole and plain, before it is sent or shown
+/// elsewhere. Its links cannot be tapped. [MessageBubble] is for a message
+/// that was already sent or received.
+class QuotedText extends StatelessWidget {
+  /// Creates the box with [text].
+  const QuotedText(this.text, {super.key});
+
+  /// Shown letter for letter.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    decoration: BoxDecoration(
+      color: kIncomingBubbleColor,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(text),
+  );
+}
+
+/// A full-width light blue button, for an action beside a [FilledButton] that
+/// matters more.
+class SoftButton extends StatelessWidget {
+  /// Creates the button. It is grey when [onPressed] is null.
+  const SoftButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  /// Decorative: [label] says the same.
+  final IconData icon;
+
+  /// What the button does.
+  final String label;
+
+  /// Called when the button is tapped.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: kInfoBackgroundColor,
+        foregroundColor: kPrimaryColor,
+      ),
+      icon: Icon(icon, size: kFieldIconSize),
+      label: Text(label),
+      onPressed: onPressed,
+    ),
+  );
+}
+
 /// The day of the messages under it, once for each day of a conversation.
 class DayHeading extends StatelessWidget {
   /// Creates the line for the day of [time].
