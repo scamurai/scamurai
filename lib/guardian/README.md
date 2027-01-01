@@ -14,5 +14,5 @@ The guardian is one person from the contacts who helps the user with suspicious 
 - An alert says when and what kind of scam, and nothing of the message. Only a message the rules, the blocklist or the server call malicious leads to one; not a suspicious one, a stranger hidden in strict mode, or a sender the user blocked.
 - At most one alert an hour. What is blocked meanwhile is counted in the next alert, which goes out with the next scam. There is no timer. An alert that did not go out is not an alert: its scams are counted in the next one, which does not wait for the hour.
 - The setup cleanup of old messages sends no alerts.
-- A question holds the text of that one message and nothing else: not its sender, and no explanation. The screen shows the SMS letter for letter before the yes. The guardian only advises; the user releases the message.
+- A question holds the text of that one message and nothing else: not its sender, and no explanation. The screen shows the SMS letter for letter before the yes. "Sent" is shown only once Android says that it went out. The guardian only advises; the user releases the message.
 - The setting is behind the PIN, in `lib/ui/guardian_settings.dart`.

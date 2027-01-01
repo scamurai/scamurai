@@ -123,14 +123,14 @@ class GuardianController {
   /// [guardianQuestion] of it. Call it only after the user saw that text and
   /// [guardian], and said yes.
   ///
-  /// Throws when it cannot be sent, and when [guardian] is not the guardian
-  /// any more.
+  /// Returns once it went out. Throws when it did not, and when [guardian] is
+  /// not the guardian any more.
   Future<void> ask(Contact guardian, String body) async {
     final current = await store.read();
     if (current?.number != guardian.number) {
       throw StateError('not the guardian');
     }
-    await messages.send(guardian.number, guardianQuestion(body));
+    await sendSmsAndConfirm(messages, guardian.number, guardianQuestion(body));
   }
 
   /// Leaves the user without a guardian. Nothing is sent.

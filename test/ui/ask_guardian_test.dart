@@ -6,12 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safesms/contacts/contacts_repository.dart';
 import 'package:safesms/guardian/guardian.dart';
 import 'package:safesms/setup/pin_store.dart';
-import 'package:safesms/sms/fake_message_repository.dart';
 import 'package:safesms/sms/hidden_messages.dart';
 import 'package:safesms/sms/hidden_store.dart';
 import 'package:safesms/ui/app.dart';
 import 'package:safesms/ui/spam_folder_screen.dart';
 import 'package:safesms/ui/strings.dart';
+
+import '../phone_messages.dart';
 
 const _dana = Contact(name: 'Dana', number: '+972500000201');
 const _sender = '0521234567';
@@ -53,20 +54,6 @@ class _Hidden implements HiddenMessages {
   Future<void> release(BlockedSms sms) async => released++;
 }
 
-/// Notes what is sent; waits for [slow] and fails when [broken].
-class _Messages extends FakeMessageRepository {
-  final sent = <(String, String)>[];
-  Completer<void>? slow;
-  bool broken = false;
-
-  @override
-  Future<void> send(String address, String body) async {
-    sent.add((address, body));
-    await slow?.future;
-    if (broken) throw StateError('no signal');
-  }
-}
-
 BlockedSms _sms(String body, [String verdict = 'unknown_sender']) => BlockedSms(
   sender: _sender,
   body: body,
@@ -77,12 +64,12 @@ BlockedSms _sms(String body, [String verdict = 'unknown_sender']) => BlockedSms(
 void main() {
   const he = Strings.he;
   late _MemoryGuardian store;
-  late _Messages messages;
+  late PhoneMessages messages;
   late _Hidden hidden;
 
   setUp(() {
     store = _MemoryGuardian();
-    messages = _Messages();
+    messages = PhoneMessages();
     hidden = _Hidden([_sms(_link), _sms('another message')]);
   });
 
@@ -203,16 +190,17 @@ void main() {
     });
   });
 
-  testWidgets('a failure is said, and a second try sends', (tester) async {
-    messages.broken = true;
+  testWidgets('without a signal it says so, and a second try sends', (tester) async {
+    messages.signal = false;
     await openMessage(tester);
     await tap(tester, he.askGuardian(_dana.name));
     await tap(tester, he.askGuardianConfirm);
     expect(find.text(he.sendFailed), findsOneWidget);
+    expect(find.text(he.askGuardianDone(_dana.name)), findsNothing);
     expect(find.text(he.askGuardianQuestion), findsOneWidget);
 
     messages
-      ..broken = false
+      ..signal = true
       ..sent.clear();
     await tap(tester, he.askGuardianConfirm);
     expect(messages.sent, [(_dana.number, _question)]);
