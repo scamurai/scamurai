@@ -87,8 +87,29 @@ sleep 15
 dart tool/device_test.dart check --fail-on-leak --require-timing \
   --require-verdicts
 mv build/device_test_report.md build/device_test_strict_report.md
+
+# Issue #222: a number abroad that ends like Dana's is not Dana. Her own
+# number is, written with +972 or with 0. Strict mode has the same check in
+# its dataset above.
+echo "==> Filter mode: a number that only ends like a contact's"
+# Gil is saved without the first 0 of his number, as some people do.
+adb shell content insert --uri "$contacts/raw_contacts" \
+  --bind account_type:n: --bind account_name:n:
+gil=$(adb shell content query --uri "$contacts/raw_contacts" \
+  --projection _id | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)
+adb shell content insert --uri "$contacts/data" \
+  --bind "raw_contact_id:i:$gil" \
+  --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:500000704
+put_file protection_mode.json '{"mode":"filter"}'
+dart tool/device_test.dart send --app-closed \
+  --dataset test/data/contact_number_cases.json
+sleep 15
+dart tool/device_test.dart check --fail-on-leak --require-verdicts
+mv build/device_test_report.md build/device_test_numbers_report.md
 {
   cat build/device_test_filter_report.md
   printf '\n\n# Strict mode\n\n'
   cat build/device_test_strict_report.md
+  printf '\n\n# Numbers that end like a contact\n\n'
+  cat build/device_test_numbers_report.md
 } > build/device_test_report.md

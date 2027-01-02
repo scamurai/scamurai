@@ -41,8 +41,11 @@ class MmsStore(private val context: Context) {
         return latest.values.mapNotNull { load(it) }
     }
 
-    /** The newest [limit] messages of [thread], before [before] (ms) when given; newest first. */
-    fun messages(thread: Long, before: Long?, limit: Int): List<Mms> {
+    /**
+     * The newest [limit] messages of [thread] whose sender [matches], before
+     * [before] (ms) when given; newest first.
+     */
+    fun messages(thread: Long, before: Long?, limit: Int, matches: (String) -> Boolean): List<Mms> {
         val where = StringBuilder("${Telephony.Mms.THREAD_ID} = ?")
         val args = arrayListOf(thread.toString())
         if (before != null) {
@@ -50,11 +53,18 @@ class MmsStore(private val context: Context) {
             where.append(" AND ${Telephony.Mms.DATE} <= ?")
             args.add(((before - 1) / 1000).toString())
         }
-        return rowsOrNone(where.toString(), args).take(limit).mapNotNull { load(it) }
+        return rowsOrNone(where.toString(), args).asSequence()
+            .mapNotNull { load(it) }
+            .filter { matches(it.address) }
+            .take(limit)
+            .toList()
     }
 
-    /** The newest [limit] messages with [text] in them, in [thread] when given; newest first. */
-    fun search(text: String, thread: Long?, limit: Int): List<Mms> {
+    /**
+     * The newest [limit] messages with [text] in them whose sender [matches],
+     * in [thread] when given; newest first.
+     */
+    fun search(text: String, thread: Long?, limit: Int, matches: (String) -> Boolean): List<Mms> {
         val rows = if (thread == null) {
             rowsOrNone()
         } else {
@@ -62,7 +72,7 @@ class MmsStore(private val context: Context) {
         }
         return rows.asSequence()
             .mapNotNull { load(it) }
-            .filter { it.body.contains(text, ignoreCase = true) }
+            .filter { it.body.contains(text, ignoreCase = true) && matches(it.address) }
             .take(limit)
             .toList()
     }

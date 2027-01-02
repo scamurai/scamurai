@@ -58,9 +58,10 @@ class SenderClassifier {
 /// One spelling for each sender, for comparing them.
 ///
 /// An Israeli number is the same with `+972`, `00972` or a leading `0`, and
-/// with or without spaces, brackets and any kind of dash. A sender name is the
-/// same in capital and small letters. Only whole senders are equal: `Leumi` is
-/// not `Leumi-Info`.
+/// with or without spaces, brackets and any kind of dash. A mobile number is
+/// also the same without its leading `0`. A sender name is the same in capital
+/// and small letters. Only whole senders are equal: `Leumi` is not
+/// `Leumi-Info`.
 String senderKey(String sender) {
   final text = sender.replaceAll(_invisibleCharacters, '').trim();
   if (!_phoneNumber.hasMatch(text)) {
@@ -74,7 +75,9 @@ String senderKey(String sender) {
   if (number.startsWith('972') && (isInternational || number.length >= 11)) {
     return '0${number.substring(3).replaceFirst(_leadingZeros, '')}';
   }
-  return isInternational ? '+$number' : digits;
+  if (isInternational) return '+$number';
+  // An Israeli mobile number that was written without its first 0.
+  return digits.length == 9 && digits.startsWith('5') ? '0$digits' : digits;
 }
 
 final _invisibleCharacters = RegExp(

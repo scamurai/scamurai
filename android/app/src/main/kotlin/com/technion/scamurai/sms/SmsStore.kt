@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.Telephony
-import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import java.util.concurrent.ConcurrentHashMap
 
@@ -37,24 +36,35 @@ class SmsStore(private val context: Context) {
     @Volatile private var contactCacheVersion = -1L
     @Volatile private var phoneBook: PhoneBook? = null
 
-    /** Latest message of every conversation, newest first. */
+    /**
+     * Latest message of every conversation, newest first. Android can keep
+     * two numbers that only end the same in one thread; each of them is a
+     * conversation of its own here.
+     */
     fun conversations(): List<Map<String, Any?>> {
-        val latestByThread = LinkedHashMap<Long, Map<String, Any?>>()
+        val latestByThread = LinkedHashMap<Long, MutableList<Map<String, Any?>>>()
         query(Telephony.Sms.CONTENT_URI, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
             var rows = 0
             while (c.moveToNext() && rows < MAX_ROWS) {
                 rows++
                 val thread = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID))
-                if (!latestByThread.containsKey(thread)) {
-                    toMessage(c)?.let { latestByThread[thread] = it }
+                val latest = latestByThread.getOrPut(thread) { ArrayList(1) }
+                val address = c.getString(c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)) ?: continue
+                if (latest.all { PhoneKey.isLookalike(addressOf(it), address) }) {
+                    toMessage(c)?.let { latest.add(it) }
                 }
             }
         }
         for (message in mms.latestPerThread()) {
-            val sms = latestByThread[message.thread]
-            if (sms == null || timeOf(sms) < message.timestamp) latestByThread[message.thread] = toMessage(message)
+            val latest = latestByThread.getOrPut(message.thread) { ArrayList(1) }
+            val index = latest.indexOfFirst { !PhoneKey.isLookalike(addressOf(it), message.address) }
+            if (index < 0) {
+                latest.add(toMessage(message))
+            } else if (timeOf(latest[index]) < message.timestamp) {
+                latest[index] = toMessage(message)
+            }
         }
-        return latestByThread.values.sortedByDescending { timeOf(it) }
+        return latestByThread.values.flatten().sortedByDescending { timeOf(it) }
     }
 
     /**
@@ -80,26 +90,61 @@ class SmsStore(private val context: Context) {
             args.add(before.toString())
         }
         val max = limit.coerceIn(1, 500)
-        val order = "${Telephony.Sms.DATE} DESC"
-        val cursor = try {
-            query(Telephony.Sms.CONTENT_URI, where.toString(), args.toTypedArray(), "$order LIMIT $max")
-        } catch (e: IllegalArgumentException) {
-            // Some phone makers' SMS stores refuse LIMIT; read and stop early.
-            query(Telephony.Sms.CONTENT_URI, where.toString(), args.toTypedArray(), order)
-        }
         // Null means that the provider failed. Throw, so that it is not
         // mistaken for a conversation without messages.
-        checkNotNull(cursor) { "The SMS store could not be read" }
-        val result = ArrayList<Map<String, Any?>>()
-        cursor.use { c ->
-            while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
+        val result = checkNotNull(newest(where.toString(), args.toTypedArray(), max, address)) {
+            "The SMS store could not be read"
         }
         checkReadable()
         if (thread != null) {
-            mms.messages(thread, before, max).mapTo(result) { toMessage(it) }
+            mms.messages(thread, before, max) { !PhoneKey.isLookalike(it, address) }
+                .mapTo(result) { toMessage(it) }
             result.sortByDescending { timeOf(it) }
         }
         return result.take(max).reversed()
+    }
+
+    /**
+     * The newest [max] SMS that match [where], newest first, or null when the
+     * store does not answer. With [address], leaves out the messages of
+     * another number that only ends the same: Android can keep both in one
+     * thread, and a stranger's message must not appear in a contact's chat.
+     */
+    private fun newest(
+        where: String,
+        args: Array<String>,
+        max: Int,
+        address: String?,
+    ): ArrayList<Map<String, Any?>>? {
+        val order = "${Telephony.Sms.DATE} DESC"
+        val limited = try {
+            query(Telephony.Sms.CONTENT_URI, where, args, "$order LIMIT $max")
+        } catch (e: IllegalArgumentException) {
+            // Some phone makers' SMS stores refuse LIMIT; read and stop early.
+            null
+        }
+        var leftOut = false
+        fun read(cursor: Cursor): ArrayList<Map<String, Any?>> {
+            val result = ArrayList<Map<String, Any?>>()
+            cursor.use { c ->
+                while (result.size < max && c.moveToNext()) {
+                    val message = toMessage(c) ?: continue
+                    if (address != null && PhoneKey.isLookalike(addressOf(message), address)) {
+                        leftOut = true
+                    } else {
+                        result.add(message)
+                    }
+                }
+            }
+            return result
+        }
+        if (limited != null) {
+            val result = read(limited)
+            // A page with messages left out may be short although older
+            // messages exist: then read on without the LIMIT.
+            if (!leftOut) return result
+        }
+        return query(Telephony.Sms.CONTENT_URI, where, args, order)?.let { read(it) }
     }
 
     /**
@@ -124,22 +169,12 @@ class SmsStore(private val context: Context) {
                 argList.add(address)
             }
         }
-        val args = argList.toTypedArray()
-        val selection = where.toString()
         val max = limit.coerceIn(1, 500)
-        val order = "${Telephony.Sms.DATE} DESC"
-        val cursor = try {
-            query(Telephony.Sms.CONTENT_URI, selection, args, "$order LIMIT $max")
-        } catch (e: IllegalArgumentException) {
-            query(Telephony.Sms.CONTENT_URI, selection, args, order)
-        }
-        val result = ArrayList<Map<String, Any?>>()
-        cursor?.use { c ->
-            while (result.size < max && c.moveToNext()) toMessage(c)?.let { result.add(it) }
-        }
+        val result = newest(where.toString(), argList.toTypedArray(), max, address) ?: ArrayList()
         // Without a conversation with this address there is nothing to find.
         if (address == null || thread != null) {
-            mms.search(needle, thread, max).mapTo(result) { toMessage(it) }
+            mms.search(needle, thread, max) { address == null || !PhoneKey.isLookalike(it, address) }
+                .mapTo(result) { toMessage(it) }
         }
         result.sortByDescending { timeOf(it) }
         return result.take(max)
@@ -368,7 +403,7 @@ class SmsStore(private val context: Context) {
      */
     private fun loadPhoneBook(): PhoneBook? =
         try {
-            val bySuffix = HashMap<String, MutableList<Pair<String, String>>>()
+            val names = HashMap<String, String>()
             resolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(
@@ -382,9 +417,9 @@ class SmsStore(private val context: Context) {
                 while (c.moveToNext()) {
                     val number = c.getString(0) ?: continue
                     val name = c.getString(1) ?: continue
-                    bySuffix.getOrPut(suffixOf(number)) { ArrayList() }.add(number to name)
+                    PhoneKey.of(number)?.let { names.putIfAbsent(it, name) }
                 }
-                PhoneBook(bySuffix)
+                PhoneBook(names)
                     // Refused contacts look like no contacts at all.
                     .takeIf { ReadAccess.contacts(context) }
             }
@@ -394,24 +429,15 @@ class SmsStore(private val context: Context) {
             null
         }
 
-    /** Saved numbers grouped by [suffixOf], each with its contact's name. */
-    private inner class PhoneBook(private val bySuffix: Map<String, List<Pair<String, String>>>) {
+    /** The name of each saved number's contact, by the number's [PhoneKey]. */
+    private class PhoneBook(private val names: Map<String, String>) {
         /**
          * Name of the contact whose number is [address], also when written
-         * another way (+972 54…, 972 54… or 054…). Sender names with letters ("Bank")
-         * are never a contact's number.
+         * another way (+972 54…, 972 54… or 054…). Sender names with letters
+         * ("Bank") are never a contact's number.
          */
-        fun nameFor(address: String): String? {
-            if (address.any { it.isLetter() }) return null
-            return bySuffix[suffixOf(address)]
-                ?.firstOrNull { (number, _) -> compareNumbers(address, number) }
-                ?.second
-        }
+        fun nameFor(address: String): String? = PhoneKey.of(address)?.let { names[it] }
     }
-
-    /** The last [SUFFIX_DIGITS] digits of [number] (all of them if fewer). */
-    private fun suffixOf(number: String): String =
-        number.filter { it.isDigit() }.takeLast(SUFFIX_DIGITS)
 
     /**
      * The conversation with [address]. Tries the exact address first, then
@@ -422,24 +448,7 @@ class SmsStore(private val context: Context) {
         exactThreadIdFor(address)
             ?: matchingThreadIdFor(address)
             // Someone who only ever sent pictures.
-            ?: mms.threadOf { it == address || isSameNumber(it, address) }
-
-    private fun isSameNumber(one: String, other: String): Boolean =
-        one.none { it.isLetter() } && other.none { it.isLetter() } &&
-            compareNumbers(one, other)
-
-    /**
-     * Android's comparison of two phone numbers, which does not see that
-     * 972 54… without the plus is +972 54…. Operators send picture messages
-     * that way, and people save contacts that way.
-     */
-    private fun compareNumbers(one: String, other: String): Boolean =
-        PhoneNumberUtils.compare(context, withPlus(one), withPlus(other))
-
-    private fun withPlus(number: String): String {
-        val plain = number.filterNot { it.isWhitespace() || it in "-()." }
-        return if (ISRAELI_WITHOUT_PLUS.matches(plain)) "+$plain" else number
-    }
+            ?: mms.threadOf { it == address || PhoneKey.isSame(it, address) }
 
     private fun exactThreadIdFor(address: String): Long? {
         // Only the newest row's thread id is needed, not every message.
@@ -457,7 +466,7 @@ class SmsStore(private val context: Context) {
     }
 
     private fun matchingThreadIdFor(address: String): Long? {
-        if (!address.any { it.isDigit() } || address.any { it.isLetter() }) return null
+        val key = PhoneKey.of(address) ?: return null
         resolver.query(
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS),
@@ -465,12 +474,14 @@ class SmsStore(private val context: Context) {
             null,
             "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
-            val seen = HashSet<Long>()
+            val seen = HashSet<Pair<Long, String>>()
             while (c.moveToNext()) {
                 val thread = c.getLong(0)
-                if (!seen.add(thread)) continue
                 val other = c.getString(1) ?: continue
-                if (compareNumbers(address, other)) return thread
+                // Not only the first message of a thread: Android can keep
+                // two numbers that end the same in one thread.
+                if (!seen.add(thread to other)) continue
+                if (PhoneKey.of(other) == key) return thread
             }
         }
         return null
@@ -508,6 +519,8 @@ class SmsStore(private val context: Context) {
 
     private fun timeOf(message: Map<String, Any?>): Long = message["timestamp"] as Long
 
+    private fun addressOf(message: Map<String, Any?>): String = message["address"] as String
+
     private fun message(
         uri: Uri?,
         address: String,
@@ -534,11 +547,6 @@ class SmsStore(private val context: Context) {
          * backup only: [ContactChanges] empties the cache at once.
          */
         const val CONTACT_CACHE_MS = 2 * 60 * 1000L
-
-        /** Digits compared first when matching a sender to a contact. */
-        const val SUFFIX_DIGITS = 7
-
-        val ISRAELI_WITHOUT_PLUS = Regex("972[1-9][0-9]{7,8}")
 
         /** Cached value for an address that is not a saved contact. */
         val NO_CONTACT = String(charArrayOf())

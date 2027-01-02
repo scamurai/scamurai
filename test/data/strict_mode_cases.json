@@ -20,5 +20,7 @@
   {"id": "strict-whitelist-04", "sender": "+972500000702", "body": "הזמנה חדשה התקבלה, תודה רבה", "isContact": false, "expected": "safe"},
   {"id": "strict-unknown-11", "sender": "+972500000811", "body": "הרכב שלכם מוכן לאיסוף מהמוסך", "isContact": false, "expected": "unknown_sender"},
   {"id": "strict-contact-06", "sender": "+972500000701", "body": "שלחתי לך תמונות מהטיול אתמול", "isContact": true, "expected": "safe"},
-  {"id": "strict-unknown-12", "sender": "+972500000812", "body": "נפתחה הרשמה לחוג הציור במרכז הקהילתי", "isContact": false, "expected": "unknown_sender"}
+  {"id": "strict-unknown-12", "sender": "+972500000812", "body": "נפתחה הרשמה לחוג הציור במרכז הקהילתי", "isContact": false, "expected": "unknown_sender"},
+  {"id": "strict-lookalike-01", "sender": "+16500000701", "body": "מספר מחוץ לארץ שנגמר כמו המספר של דנה", "isContact": false, "expected": "unknown_sender"},
+  {"id": "strict-contact-local-01", "sender": "0500000701", "body": "זאת דנה, המספר כתוב בלי קידומת המדינה", "isContact": true, "expected": "safe"}
 ]
