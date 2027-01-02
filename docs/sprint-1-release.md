@@ -102,6 +102,8 @@ flutter test
 ```
 
 `REPORT_ENDPOINT` lets users report a website. It sends nothing until the user confirms the name.
+It also lets the mini browser ask about each website a link passes through,
+after the user says yes to opening the link. Only the website's name is sent.
 
 Keep `REPUTATION_ENDPOINT` unset. It enables automatic checks of incoming
 messages. Signed list downloads run independently and send no message data.

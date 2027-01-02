@@ -34,6 +34,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 |---|---|---|---|
 | `FloatingPillButton` | The main action of a list, floating over it. | `icon`, `label`, `onPressed` | Inbox ("new message") |
 | `HeroButton` | The one big button of a first-run screen. | `label`, `onPressed` | Setup |
+| `SoftButton` | A full-width light blue button, beside a `FilledButton` that matters more. | `icon`, `label`, `onPressed` | Guardian screens |
 | `GlassIconButton` | A round floating button: `GlassIconButton.icon(...)`, or `GlassIconButton.back()` for the back button. | `icon`, `label`, `onPressed` | Conversation |
 
 ### Telling the user something
@@ -41,6 +42,8 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | Component | Use it for | Main parameters | Used today in |
 |---|---|---|---|
 | `MessageBanner` | An error, or a short note, that must be noticed. A screen reader announces it. | `message`, `tone`: `BannerTone.error` or `BannerTone.info` | Setup |
+| `InfoPoint` | One thing that will happen: an icon, a bold title and a sentence. | `icon`, `title`, `text` | Guardian screens |
+| `QuotedText` | The text of a message, whole and plain, before it is sent. Links in it cannot be tapped. | the text | Guardian screens |
 | `EmptyState` | A list with nothing in it: an icon and a sentence saying why. | `icon`, `message` | Inbox, new message |
 | `LoadingIndicator` | The spinning circle while something loads, announced to screen readers. | none | Inbox, conversation |
 
@@ -49,7 +52,7 @@ The list describes the Floating design (#135, #136), which is in `develop`. A sc
 | Component | Use it for | Main parameters | Used today in |
 |---|---|---|---|
 | `MessageBubble` | One message, sent or received, with its time. | `message`, `onRetry`, `hasTail`, `highlight`, `isCurrentResult`, `links`, `onOpenLink` | Conversation |
-| `WebsiteName` | The name of a website, large and whole. | the host | The question before a link opens |
+| `WebsiteName` | The name of a website, large and whole. | the host | The question before a link opens, and the mini browser |
 | `DayHeading` | The line with the day, above the first message of each day. The bubbles under it have `showDay: false`. | the time | Conversation |
 | `ReplyBox` | The text field with "Send", which shows once something is typed. | `onSend` | Conversation |
 | `HeaderFade` | The white that messages scroll away under, behind a floating header. | `child` | Conversation |
@@ -71,6 +74,19 @@ PersonRow(
   onTap: () => _open(message),
 )
 ```
+
+## The guardian screens
+
+[`lib/ui/guardian_screens.dart`](../lib/ui/guardian_screens.dart) (T-9.7, #229) has the finished layout. It saves and sends nothing: each screen gets what to show and says what was tapped. To click through them with made-up contacts, run `flutter run -t tool/design/guardian.dart`, with `--dart-define=LANG=ar` for Arabic.
+
+| Screen | Use it for | Main parameters | Needed by |
+|---|---|---|---|
+| `GuardianScreen` | The settings screen: picks a contact, or shows who was picked with a button to stop, which asks first. | `guardian`, `contacts`, `onPicked`, `onRemove`, `error` | #230 |
+| `GuardianConfirmScreen` | The question before a guardian is set, with what they will receive. | `guardian`, `onYes`, `error` | #230 |
+| `AskGuardianButton` | The button on a hidden message, above "move back". Show it only when there is a guardian. | `guardian`, `onPressed` | #232 |
+| `AskGuardianScreen` | The question before a message is sent. Give it exactly the text that will be sent, with its links already made untappable. | `guardian`, `text`, `onYes`, `error` | #232 |
+
+Pass `onYes: null` while it is being saved or sent, so that it cannot be tapped twice. The texts are in the guardian block of `strings.dart`; `askGuardianDone` is for after sending.
 
 ## Already styled by the theme
 

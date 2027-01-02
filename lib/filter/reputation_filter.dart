@@ -110,6 +110,23 @@ class ReputationFilter {
     ]).timeout(_timeout, onTimeout: () => Verdict.suspicious);
   }
 
+  /// Asks the server about one website: safe, malicious, or null when nobody
+  /// knows, also when the server cannot be reached in time.
+  ///
+  /// [hostname] is only a name. For anything else, such as a whole link,
+  /// nothing is sent and the answer is null.
+  Future<Verdict?> checkWebsite(String hostname) async {
+    final name = hostname.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+    final endpoint = _endpoint;
+    if (endpoint == null ||
+        name.length > 253 ||
+        !_onlyName.hasMatch(name) ||
+        _localOrNumericSuffix.hasMatch(name)) {
+      return null;
+    }
+    return _lookup(endpoint, name);
+  }
+
   Future<Verdict?> _lookup(Uri endpoint, String hostname) async {
     HttpClientRequest? pendingRequest;
     StreamIterator<List<int>>? bodyStream;
@@ -173,3 +190,5 @@ class ReputationFilter {
 final _localOrNumericSuffix = RegExp(
   r'\.(localhost|local|internal|lan|home|onion|\d+)$',
 );
+
+final _onlyName = RegExp(r'^[a-z0-9-]+(\.[a-z0-9-]+)+$');

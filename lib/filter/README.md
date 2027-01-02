@@ -13,7 +13,7 @@ The rules and link finder run offline. The optional reputation check runs after 
 | `organisation_links.dart` | `OrganisationLinks`: a message that names an organisation but links to a website that is not its own |
 | `scam_websites.dart` | `ScamWebsites`: whether a delivered message links to a listed domain, for the warning on a contact's message |
 | `link_finder.dart` | Link hosts and exact/subdomain blocklist matching |
-| `reputation_filter.dart` | Optional hostname lookups for incoming messages |
+| `reputation_filter.dart` | Optional hostname lookups for incoming messages, and of one website for the mini browser (`checkWebsite`) |
 | `data/rules.json` | 16 Hebrew/English rules, tuned on the real scam messages in `test/data/sms_dataset.json` |
 | `data/blocked_domains.json` | Reviewed hosts from scams targeting Israelis ([sources](#blocklist-sources)), plus the reserved demo domain `il-post-delivery.example` used by tests |
 | `data/trusted_senders.json` | Sender names that come trusted, each with its source |

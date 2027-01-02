@@ -16,10 +16,12 @@
 | `message_picture.dart` | B | The pictures of an MMS above its bubble, and the words that stand for a picture |
 | `message_trust.dart` | A | Picks the one trust label of a delivered message: known contact, trusted sender, checked or unknown sender |
 | `scam_link_warning.dart` | B | The trust label of a message, or a warning in its place when a saved contact sent a link to a known scam website |
-| `message_links.dart` | A3 | Which links of a message can be opened (only from contacts and trusted senders, after a check on the phone), and the question before one opens |
+| `message_links.dart` | A3 | Which links of a message can be opened and where: in the phone's browser from contacts and trusted senders, in the mini browser from unknown senders, never in a scam. And the question before one opens |
+| `mini_browser_screen.dart` | D | A website from the link of an unknown sender, inside the app: its name, a close button and the page, where the user types only on a trusted website. Each website is checked before it loads, and a scam website is stopped with a warning. The page and its guards are in `android/.../browser/MiniBrowser.kt` |
 | `notification_taps.dart` | A1 | Opens the conversation of a tapped notification; clears its notification when the chat is seen |
 | `spam_folder_screen.dart` | B | Spam folder: Unknown senders, and Blocked as scam behind the PIN; releasing a message and trusting its sender |
 | `report_button.dart` | B | Report button of a received message: sends the website name, or blocks the sender when there is none; and the bar that unblocks |
+| `guardian_screens.dart` | D | Layout of the guardian screens: picking one person, what they will receive, and asking them about a hidden message. Not connected yet |
 | `widgets.dart`, `format.dart`, `strings.dart` | A3 | Shared pieces |
 | `setup_screen.dart`, `home_gate.dart` | A4 | First-run screen with one big button; setup until SafeSMS is the default SMS app |
 

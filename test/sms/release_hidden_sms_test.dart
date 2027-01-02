@@ -413,7 +413,41 @@ void main() {
   test('the released list holds neither text nor sender', () async {
     await release();
     final text = await released.file.readAsString();
-    expect(text.trim(), matches(RegExp(r'^[0-9a-f]{64}$')));
+    for (final line in text.trim().split('\n')) {
+      expect(line, matches(RegExp(r'^(not-scam:)?[0-9a-f]{64}$')));
+    }
+  });
+
+  group('the links of a released message', () {
+    BlockedSms hidden(String verdict) => BlockedSms(
+      sender: '0500000001',
+      body: 'see https://news.example/$verdict',
+      timestamp: DateTime(2026, 12, 1, 9),
+      verdict: verdict,
+    );
+    String keyOf(BlockedSms sms) =>
+        ReleasedMessages.keyOf(sms.sender, sms.timestamp, sms.body);
+
+    for (final verdict in ['malicious', 'suspicious', 'timeout', 'error']) {
+      test('stay closed after "$verdict"', () async {
+        await released.add(hidden(verdict));
+        expect(await released.readScams(), {keyOf(hidden(verdict))});
+      });
+    }
+
+    for (final verdict in ['unknown_sender', 'save_failed']) {
+      test('can open after "$verdict"', () async {
+        await released.add(hidden(verdict));
+        expect(await released.readScams(), isEmpty);
+        expect(await released.read(), contains(keyOf(hidden(verdict))));
+      });
+    }
+
+    test('stay closed when an older version released it', () async {
+      final key = keyOf(hidden('unknown_sender'));
+      await released.file.writeAsString('\n$key\n');
+      expect(await released.readScams(), {key});
+    });
   });
 }
 
