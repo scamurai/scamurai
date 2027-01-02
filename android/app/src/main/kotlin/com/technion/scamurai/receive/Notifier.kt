@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import com.technion.scamurai.MainActivity
 import com.technion.scamurai.R
+import com.technion.scamurai.sms.PhoneKey
 
 /**
  * Shows the "new message" notifications. Called only for safe messages.
@@ -95,16 +96,9 @@ object Notifier {
 
     /**
      * The same sender gets the same key however the number is written
-     * (+972 50…, 050…): phone numbers by their last 9 digits, sender names
-     * such as "Clinic" in lower case. Matches `sameAddress` in Dart.
+     * (+972 50…, 050…); sender names such as "Clinic" in lower case. The
+     * whole number counts: a stranger's can end like a contact's (#222).
+     * Matches `sameAddress` in Dart.
      */
-    private fun key(address: String): String {
-        val digits = address.filter { it.isDigit() }
-        val isNumber = address.matches(Regex("^\\+?[0-9][0-9\\- ]*$"))
-        return when {
-            !isNumber -> address.lowercase()
-            digits.length >= 9 -> digits.takeLast(9)
-            else -> digits
-        }
-    }
+    private fun key(address: String): String = PhoneKey.of(address) ?: address.lowercase()
 }
